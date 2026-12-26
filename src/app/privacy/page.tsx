@@ -46,10 +46,13 @@ export default function PrivacyPage() {
           <h2 className="text-base font-semibold text-[#F2F3F5]">Optional sign-in</h2>
           <p>
             When you verify ownership via a temporary RA motto code, we store only your RA ULID,
-            HMAC-hashed session tokens, pinned home ULID, showcase, title, preferences, chasing
-            list, and last-seen timestamp. Verification codes expire in 10 minutes; sessions expire
-            after 30 days idle (90 days max). You can sign out everywhere or permanently delete your
-            account at any time.
+            HMAC-hashed session tokens, pinned home ULID, showcase (pinned games, highlighted
+            achievements, and optional short plain-text captions), theme, title, preferences,
+            chasing list, last-seen timestamp, daily progress snapshots (points and trophy counts
+            for 30-day deltas), and your saved Friends &amp; Rivals watchlist (up to 10 ULIDs and
+            optional short notes). Verification codes expire in 10 minutes; sessions expire after
+            30 days idle (90 days max). You can sign out everywhere or permanently delete your
+            account at any time—deletion also removes your snapshots and watchlist entries.
           </p>
         </section>
         <section className="space-y-2 border-t border-white/[0.08] pt-6">

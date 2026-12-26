@@ -34,8 +34,35 @@ function cleanTruncate(str: string, max: number): string {
   return `${(lastSpace >= Math.floor(max * 0.42) ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
 }
 
-function safeAccent(raw: string | null | undefined): string {
-  return raw && /^#[0-9a-f]{6}$/i.test(raw) ? raw : '#6D7F9C';
+const FALLBACK_PALETTE = [
+  '#7D96B8',
+  '#8FA68B',
+  '#B68F72',
+  '#9A86B5',
+  '#6FA3A8',
+  '#B57F8A',
+  '#A89B6E',
+  '#768CA3',
+  '#A97C6A',
+  '#7FA191',
+  '#8B8EB5',
+  '#A69080',
+] as const;
+
+function hashTitle(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+function safeAccent(raw: string | null | undefined, title: string): string {
+  if (raw && /^#[0-9a-f]{6}$/i.test(raw) && raw.toUpperCase() !== '#9FB6DA') {
+    return raw;
+  }
+  return FALLBACK_PALETTE[hashTitle(title) % FALLBACK_PALETTE.length]!;
 }
 
 export async function GET(
@@ -140,7 +167,7 @@ export async function GET(
             <div key={rIdx} style={{ display: 'flex', gap: 18 }}>
               {row.map((t) => {
                 const artUri = artMap.get(t.gameId);
-                const accent = safeAccent(t.accentColor);
+                const accent = safeAccent(t.accentColor, t.title);
                 return (
                   <div
                     key={t.gameId}

@@ -116,7 +116,6 @@ export async function GET(
                   alignItems: 'flex-end',
                   justifyContent: 'center',
                   marginBottom: -14,
-                  zIndex: 2,
                 }}
               >
                 {displayAssets.map((item, idx) => (

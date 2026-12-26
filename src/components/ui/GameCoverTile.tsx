@@ -32,11 +32,20 @@ export function shortConsoleName(name: string): string {
   return CONSOLE_SHORT[name] ?? (name.length > 10 ? name.slice(0, 9).trim() : name);
 }
 
-/** Deterministic subtle hue tint for original procedural demo covers (no RA art committed). */
-function safeHex(raw: string | null | undefined, fallback = '#6D7F9C'): string {
-  if (raw && /^#[0-9a-f]{6}$/i.test(raw)) return raw;
-  return fallback;
-}
+const FALLBACK_PALETTE = [
+  '#7D96B8', // slate blue
+  '#8FA68B', // sage moss
+  '#B68F72', // warm sandstone
+  '#9A86B5', // muted plum
+  '#6FA3A8', // dusty teal
+  '#B57F8A', // muted rose
+  '#A89B6E', // antique olive
+  '#768CA3', // steel harbor
+  '#A97C6A', // terracotta clay
+  '#7FA191', // seafoam slate
+  '#8B8EB5', // soft indigo
+  '#A69080', // warm taupe
+] as const;
 
 function hashSeed(str: string): number {
   let h = 2166136261;
@@ -45,6 +54,17 @@ function hashSeed(str: string): number {
     h = Math.imul(h, 16777619);
   }
   return Math.abs(h);
+}
+
+/**
+ * Returns a valid explicit artwork/demo accent hex, or a deterministic per-title
+ * muted gallery color when artwork is missing or only the generic fallback was returned.
+ */
+function resolveCoverAccent(raw: string | null | undefined, seed: number): string {
+  if (raw && /^#[0-9a-f]{6}$/i.test(raw) && raw.toUpperCase() !== '#9FB6DA') {
+    return raw;
+  }
+  return FALLBACK_PALETTE[seed % FALLBACK_PALETTE.length]!;
 }
 
 /**
@@ -87,8 +107,8 @@ export function GameCoverTile({
   }
 
   // Original minimal geometric cover sleeve (used in Demo Mode or when RA lacks artwork)
-  const accent = safeHex(accentColor);
   const seed = hashSeed(title);
+  const accent = resolveCoverAccent(accentColor, seed);
   const circleX = 28 + (seed % 44);
   const circleY = 26 + ((seed >> 4) % 34);
   const ringScale = 0.72 + ((seed >> 8) % 32) / 100;

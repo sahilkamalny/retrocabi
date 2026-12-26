@@ -7,11 +7,21 @@ export const SESSION_COOKIE_NAME = 'rc_session';
 export const CHALLENGE_NONCE_COOKIE_NAME = 'rc_chal_nonce';
 export const CHALLENGE_ID_COOKIE_NAME = 'rc_chal_id';
 
-const globalSecret = globalThis as unknown as { __rcDevSecret?: string };
+const globalSecret = globalThis as unknown as { __rcDevSecret?: string; __rcWarnedSecret?: boolean };
 
 function getSigningSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured && configured.length >= 16) return configured;
+  if (
+    process.env.NODE_ENV === 'production' &&
+    process.env.DEMO_MODE !== 'true' &&
+    !globalSecret.__rcWarnedSecret
+  ) {
+    globalSecret.__rcWarnedSecret = true;
+    console.error(
+      '[SECURITY WARNING] SESSION_SECRET is unset or shorter than 16 chars in production. Sessions and motto challenges will invalidate across restarts/replicas.',
+    );
+  }
   if (!globalSecret.__rcDevSecret) {
     globalSecret.__rcDevSecret = randomBytes(32).toString('hex');
   }

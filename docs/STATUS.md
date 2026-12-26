@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-26 (MIT License, Logged-In Features & Full P2 Complete)
+Updated: 2026-12-26 (Triple-Check Audit Polish Complete)
 
 ## Done
 - Live RA API verified (`docs/API.md`, `docs/RESEARCH.md`), safety hooks, `.agents/skills/verify/`, MIT `LICENSE` added (repo audit clean for public release).
