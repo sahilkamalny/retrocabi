@@ -157,7 +157,7 @@ export function TrophyCanvas({ kind, label, className, onStatusChange }: TrophyC
         <img
           src={`/trophies/${kind}.webp`}
           alt={label}
-          className="h-full max-h-60 w-auto object-contain object-bottom"
+          className="h-full w-auto object-contain object-bottom"
         />
       </div>
     );

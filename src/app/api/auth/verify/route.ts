@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { APP_CONFIG, safeRelativeRedirect } from '@/lib/config';
 import { DEFAULT_USER_PREFERENCES, getDatabase } from '@/lib/db/database';
-import { checkVisitorRateLimit, fetchProfileFreshForAuth, RaError } from '@/lib/ra/client';
+import { checkVisitorRateLimit, fetchProfileFreshForAuth, invalidateProfileCache, RaError } from '@/lib/ra/client';
 import {
   CHALLENGE_ID_COOKIE_NAME,
   CHALLENGE_NONCE_COOKIE_NAME,
@@ -12,6 +12,7 @@ import {
   isSecureCookie,
   privateNoStoreHeaders,
   SESSION_COOKIE_NAME,
+  SESSION_HINT_COOKIE_NAME,
   verifySameOriginMutation,
 } from '@/lib/security/auth';
 
@@ -110,9 +111,13 @@ export async function POST(req: NextRequest) {
     });
 
     await db.cleanupExpired(nowIso);
+    // Drop cached profile so the owner's shelf immediately reflects the updated RA motto
+    await invalidateProfileCache(challenge.ulid, fresh.username);
 
     const body = (await req.json().catch(() => ({}))) as { next?: string };
-    const nextPath = safeRelativeRedirect(body?.next, `/u/${encodeURIComponent(fresh.username)}`);
+    const defaultDest = `/u/${encodeURIComponent(fresh.username)}`;
+    const requestedNext = typeof body?.next === 'string' && body.next.trim() !== '/' ? body.next : undefined;
+    const nextPath = safeRelativeRedirect(requestedNext, defaultDest);
     const secure = isSecureCookie(req);
 
     const res = NextResponse.json(
@@ -122,6 +127,14 @@ export async function POST(req: NextRequest) {
 
     res.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
       httpOnly: true,
+      sameSite: 'lax',
+      secure,
+      path: '/',
+      maxAge: Math.floor(APP_CONFIG.sessionIdleTtlMs / 1000),
+    });
+    // Non-secret UI hint cookie (never trusted for auth) so signed-out visitors skip /api/me 401 noise
+    res.cookies.set(SESSION_HINT_COOKIE_NAME, '1', {
+      httpOnly: false,
       sameSite: 'lax',
       secure,
       path: '/',

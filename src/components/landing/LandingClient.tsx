@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Search, X } from 'lucide-react';
+import { ArrowRight, LogOut, Search, X } from 'lucide-react';
 import { APP_CONFIG, isValidHandle } from '@/lib/config';
 import { getSavedHomeProfile, type HomeProfileRef } from '@/lib/client/storage';
 import { Wordmark } from '@/components/ui/Wordmark';
@@ -44,7 +44,28 @@ export function LandingClient({
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [signedInUlid, setSignedInUlid] = useState<string | null>(null);
   const homeProfile = useSyncExternalStore(emptySubscribe, getHomeSnapshot, () => null);
+
+  useEffect(() => {
+    if (!signInEnabled) return;
+    if (!document.cookie.split(';').some((c) => c.trim() === 'rc_signed_in=1')) return;
+    fetch('/api/me', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { authenticated?: boolean; ulid?: string } | null) => {
+        if (d?.authenticated && d.ulid) setSignedInUlid(d.ulid);
+      })
+      .catch(() => {});
+  }, [signInEnabled]);
+
+  const handleSignOut = async () => {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ everywhere: false }),
+    }).catch(() => {});
+    setSignedInUlid(null);
+  };
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,9 +99,28 @@ export function LandingClient({
               About
             </button>
             {signInEnabled && (
-              <Link href="/signin" className="inline-flex min-h-11 items-center transition hover:text-[#F2F3F5]">
-                Sign in
-              </Link>
+              signedInUlid ? (
+                <>
+                  <Link
+                    href={`/u/${encodeURIComponent(signedInUlid)}`}
+                    className="inline-flex min-h-11 items-center text-[#F2F3F5] transition hover:text-white"
+                  >
+                    My shelf
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-1 transition hover:text-[#F2F3F5]"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    Sign out
+                  </button>
+                </>
+              ) : (
+                <Link href="/signin" className="inline-flex min-h-11 items-center transition hover:text-[#F2F3F5]">
+                  Sign in
+                </Link>
+              )
             )}
           </nav>
         </div>

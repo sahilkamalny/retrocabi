@@ -67,7 +67,7 @@ export function LazyTrophyStage({
               height={256}
               fetchPriority={priority ? 'high' : undefined}
               decoding={priority ? 'sync' : 'async'}
-              className="relative z-10 h-full max-h-60 w-auto object-contain object-bottom drop-shadow-[0_8px_14px_rgba(0,0,0,0.4)] transition duration-300 group-hover:-translate-y-1"
+              className="relative z-10 h-full w-auto object-contain object-bottom drop-shadow-[0_8px_14px_rgba(0,0,0,0.4)] transition duration-300 group-hover:-translate-y-1"
             />
           </button>
         )}

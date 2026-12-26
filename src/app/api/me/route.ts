@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { APP_CONFIG } from '@/lib/config';
 import { getDatabase } from '@/lib/db/database';
 import {
   constantTimeEqual,
+  isSecureCookie,
   privateNoStoreHeaders,
   resolveActiveSession,
   SESSION_COOKIE_NAME,
+  SESSION_HINT_COOKIE_NAME,
   verifySameOriginMutation,
 } from '@/lib/security/auth';
 
@@ -20,7 +23,7 @@ export async function GET(req: NextRequest) {
   if (!account) {
     return NextResponse.json({ authenticated: false }, { status: 401, headers: privateNoStoreHeaders() });
   }
-  return NextResponse.json(
+  const res = NextResponse.json(
     {
       authenticated: true,
       ulid: account.ulid,
@@ -31,6 +34,14 @@ export async function GET(req: NextRequest) {
     },
     { headers: privateNoStoreHeaders() },
   );
+  res.cookies.set(SESSION_HINT_COOKIE_NAME, '1', {
+    httpOnly: false,
+    sameSite: 'lax',
+    secure: isSecureCookie(req),
+    path: '/',
+    maxAge: Math.floor(APP_CONFIG.sessionIdleTtlMs / 1000),
+  });
+  return res;
 }
 
 export async function DELETE(req: NextRequest) {
@@ -49,5 +60,6 @@ export async function DELETE(req: NextRequest) {
   await db.deleteAccount(session.ulid);
   const res = NextResponse.json({ ok: true, deleted: true }, { headers: privateNoStoreHeaders() });
   res.cookies.delete({ name: SESSION_COOKIE_NAME, path: '/' });
+  res.cookies.delete({ name: SESSION_HINT_COOKIE_NAME, path: '/' });
   return res;
 }

@@ -1,6 +1,6 @@
 # STATUS
 
-Updated: 2026-12-26 (Triple-Check Audit Polish Complete)
+Updated: 2026-12-26 (Auth UX, Motto Cache, Dev Indicator & 3D Scale Parity Fixed)
 
 ## Done
 - Live RA API verified (`docs/API.md`, `docs/RESEARCH.md`), safety hooks, `.agents/skills/verify/`, MIT `LICENSE` added (repo audit clean for public release).

@@ -4,6 +4,7 @@ import { APP_CONFIG, getSiteUrl } from '@/lib/config';
 import { getDatabase, type SessionRecord } from '@/lib/db/database';
 
 export const SESSION_COOKIE_NAME = 'rc_session';
+export const SESSION_HINT_COOKIE_NAME = 'rc_signed_in';
 export const CHALLENGE_NONCE_COOKIE_NAME = 'rc_chal_nonce';
 export const CHALLENGE_ID_COOKIE_NAME = 'rc_chal_id';
 

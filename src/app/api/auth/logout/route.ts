@@ -4,6 +4,7 @@ import {
   hmacHash,
   privateNoStoreHeaders,
   SESSION_COOKIE_NAME,
+  SESSION_HINT_COOKIE_NAME,
   verifySameOriginMutation,
 } from '@/lib/security/auth';
 
@@ -30,5 +31,6 @@ export async function POST(req: NextRequest) {
   }
   const res = NextResponse.json({ ok: true }, { headers: privateNoStoreHeaders() });
   res.cookies.delete({ name: SESSION_COOKIE_NAME, path: '/' });
+  res.cookies.delete({ name: SESSION_HINT_COOKIE_NAME, path: '/' });
   return res;
 }

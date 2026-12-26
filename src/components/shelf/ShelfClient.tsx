@@ -182,7 +182,7 @@ export function ShelfClient({
       if (latest) setLastSeenAwardedAt(profile.ulid, latest);
     }, 0);
 
-    if (signInEnabled) {
+    if (signInEnabled && document.cookie.split(';').some((c) => c.trim() === 'rc_signed_in=1')) {
       fetch('/api/me', { credentials: 'same-origin' })
         .then((r) => (r.ok ? r.json() : null))
         .then((me: { ulid?: string; csrfToken?: string; preferences?: UserPreferences } | null) => {
@@ -965,13 +965,16 @@ export function ShelfClient({
                   )}
                 </div>
 
-                {monthlyDelta.hasSnapshot && (
-                  <p className="mt-1.5 font-mono text-[11px] text-[#9FB6DA] tabular-nums">
-                    {monthlyDelta.delta
-                      ? `Last ${monthlyDelta.delta.daysSpan}d: ${monthlyDelta.delta.platinum >= 0 ? '+' : ''}${monthlyDelta.delta.platinum} Platinum · ${monthlyDelta.delta.hardcorePoints >= 0 ? '+' : ''}${monthlyDelta.delta.hardcorePoints.toLocaleString()} pts`
-                      : 'Snapshot saved — deltas appear as your progress updates.'}
-                  </p>
-                )}
+                {monthlyDelta.delta &&
+                  (monthlyDelta.delta.hardcorePoints !== 0 || monthlyDelta.delta.totalTrophies !== 0) && (
+                    <p className="mt-1.5 font-mono text-[11px] text-[#9FB6DA] tabular-nums">
+                      Last {monthlyDelta.delta.daysSpan}d:{' '}
+                      {monthlyDelta.delta.platinum >= 0 ? '+' : ''}
+                      {monthlyDelta.delta.platinum} Platinum ·{' '}
+                      {monthlyDelta.delta.hardcorePoints >= 0 ? '+' : ''}
+                      {monthlyDelta.delta.hardcorePoints.toLocaleString()} pts
+                    </p>
+                  )}
 
                 {initialData.ownerShowcase?.equippedTitle?.label && (
                   <p className="mt-0.5 text-xs text-[#9FB6DA]">
@@ -979,7 +982,7 @@ export function ShelfClient({
                   </p>
                 )}
 
-                {profile.motto && (
+                {profile.motto && !/^retrocabi-[0-9A-F]{4}-[0-9A-F]{4}$/i.test(profile.motto.trim()) && (
                   <p className="mt-2 max-w-xl text-sm text-[#A4AAB4] [overflow-wrap:anywhere]">
                     {profile.motto}
                   </p>

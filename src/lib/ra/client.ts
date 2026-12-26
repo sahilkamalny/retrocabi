@@ -300,6 +300,14 @@ async function getNonGameConsoleIds(): Promise<Set<number>> {
   }
 }
 
+export async function invalidateProfileCache(ulid: string, username?: string): Promise<void> {
+  const store = getSharedStore();
+  await store.del(`ra:API_GetUserProfile.php:u=${ulid.trim().toLowerCase()}`);
+  if (username?.trim()) {
+    await store.del(`ra:API_GetUserProfile.php:u=${username.trim().toLowerCase()}`);
+  }
+}
+
 export async function fetchProfileFreshForAuth(handle: string): Promise<{
   username: string;
   ulid: string;

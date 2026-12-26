@@ -3,6 +3,7 @@ import type { NextConfig } from 'next';
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  devIndicators: false,
   serverExternalPackages: ['sharp', 'pg'],
   experimental: {
     optimizePackageImports: ['lucide-react', '@base-ui/react', 'motion'],

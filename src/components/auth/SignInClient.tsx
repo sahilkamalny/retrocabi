@@ -71,27 +71,30 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
     setLoading(true);
     setError(null);
     try {
+      const requestedNext = nextParam && nextParam !== '/' ? safeRelativeRedirect(nextParam, '') : '';
       const res = await fetch('/api/auth/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ next: safeRelativeRedirect(nextParam, '/') }),
+        body: JSON.stringify({ next: requestedNext || undefined }),
       });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error ?? 'Verification failed.');
       } else {
-        setStatusMsg('Verified. You can restore your original RA motto now.');
+        setStatusMsg('Verified. Redirecting to your shelf…');
         setAccount({
           authenticated: true,
           ulid: data.ulid,
           csrfToken: data.csrfToken,
           pinnedHomeUlid: data.ulid,
         });
+        const dest = safeRelativeRedirect(
+          data.next && data.next !== '/' ? data.next : undefined,
+          `/u/${encodeURIComponent(data.username)}`,
+        );
         window.setTimeout(() => {
-          window.location.assign(
-            safeRelativeRedirect(data.next, `/u/${encodeURIComponent(data.username)}`),
-          );
-        }, 1100);
+          window.location.assign(dest);
+        }, 700);
       }
     } catch {
       setError('Network error while checking motto.');

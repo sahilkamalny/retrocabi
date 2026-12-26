@@ -65,15 +65,17 @@ export function GameDetailClient({
     const t = window.setTimeout(() => {
       setPinnedAchs(getGuestPreferences().showcase.pinnedAchievements);
     }, 0);
-    fetch('/api/me', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((me: { csrfToken?: string; preferences?: UserPreferences } | null) => {
-        if (me?.csrfToken) setCsrfToken(me.csrfToken);
-        if (me?.preferences?.showcase?.pinnedAchievements) {
-          setPinnedAchs(me.preferences.showcase.pinnedAchievements);
-        }
-      })
-      .catch(() => {});
+    if (document.cookie.split(';').some((c) => c.trim() === 'rc_signed_in=1')) {
+      fetch('/api/me', { credentials: 'same-origin' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((me: { csrfToken?: string; preferences?: UserPreferences } | null) => {
+          if (me?.csrfToken) setCsrfToken(me.csrfToken);
+          if (me?.preferences?.showcase?.pinnedAchievements) {
+            setPinnedAchs(me.preferences.showcase.pinnedAchievements);
+          }
+        })
+        .catch(() => {});
+    }
     return () => window.clearTimeout(t);
   }, []);
 

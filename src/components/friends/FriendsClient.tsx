@@ -35,6 +35,10 @@ export function FriendsClient({ signInEnabled }: { signInEnabled: boolean }) {
 
   useEffect(() => {
     if (!signInEnabled) return;
+    if (!document.cookie.split(';').some((c) => c.trim() === 'rc_signed_in=1')) {
+      const t = window.setTimeout(() => setCheckedAuth(true), 0);
+      return () => window.clearTimeout(t);
+    }
     fetch('/api/me', { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : null))
       .then(async (data: ActiveMe | null) => {
