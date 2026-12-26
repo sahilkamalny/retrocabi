@@ -285,52 +285,8 @@ export function ShelfClient({
     [sheetGameId, trophies],
   );
 
-  // Gentle background queue loading real RA box art for the first 6 visible games (1 cached call each)
+  // Gentle background queue ref (populated after virtualizer calculates visible rows)
   const boxArtQueuedRef = useRef<Set<number>>(new Set());
-  useEffect(() => {
-    if (profile.isDemo) return;
-    const targets = filteredTrophies
-      .slice(0, 6)
-      .filter((t) => !t.boxArtUrl && !boxArtQueuedRef.current.has(t.gameId));
-    if (targets.length === 0) return;
-
-    const ctrl = new AbortController();
-    let active = true;
-    const queue = [...targets];
-    queue.forEach((t) => boxArtQueuedRef.current.add(t.gameId));
-
-    const worker = async () => {
-      while (active && queue.length > 0) {
-        const next = queue.shift();
-        if (!next) break;
-        try {
-          const r = await fetch(`/api/game/${next.gameId}/enrich?lite=1`, { signal: ctrl.signal });
-          if (!r.ok) continue;
-          const lite: { boxArtUrl?: string | null; accentColor?: string | null } = await r.json();
-          if (!active || (!lite.boxArtUrl && !lite.accentColor)) continue;
-          setTrophies((prev) =>
-            prev.map((item) =>
-              item.gameId === next.gameId
-                ? {
-                    ...item,
-                    boxArtUrl: lite.boxArtUrl ?? item.boxArtUrl,
-                    accentColor: lite.accentColor ?? item.accentColor,
-                  }
-                : item,
-            ),
-          );
-        } catch {
-          boxArtQueuedRef.current.delete(next.gameId);
-        }
-      }
-    };
-
-    void Promise.all([worker(), worker()]);
-    return () => {
-      active = false;
-      ctrl.abort();
-    };
-  }, [filteredTrophies, profile.isDemo]);
 
   // Debounced (300ms) lazy enrichment for focused trophy
   useEffect(() => {
@@ -444,6 +400,68 @@ export function ShelfClient({
     overscan: 4,
     scrollMargin,
   });
+
+  // Load real RA box art (`?lite=1`, 7d cache, max 2 concurrent) for visible shelf rows as user scrolls
+  const visibleRowIds = virtualizer
+    .getVirtualItems()
+    .flatMap((v) => {
+      const row = rows[v.index];
+      return row?.type === 'row' ? row.items.map((item) => item.gameId) : [];
+    })
+    .join(',');
+
+  useEffect(() => {
+    if (profile.isDemo || !visibleRowIds) return;
+    if (boxArtQueuedRef.current.size >= 36) return;
+    const ids = visibleRowIds
+      .split(',')
+      .map(Number)
+      .filter((id) => Number.isFinite(id) && id > 0 && !boxArtQueuedRef.current.has(id));
+    if (ids.length === 0) return;
+
+    const trophyMap = new Map(trophies.map((t) => [t.gameId, t]));
+    const queue = ids.filter((id) => !trophyMap.get(id)?.boxArtUrl).slice(0, 12);
+    if (queue.length === 0) return;
+
+    const ctrl = new AbortController();
+    let active = true;
+    queue.forEach((id) => boxArtQueuedRef.current.add(id));
+
+    const timer = window.setTimeout(() => {
+      const worker = async () => {
+        while (active && queue.length > 0) {
+          const nextId = queue.shift();
+          if (!nextId) break;
+          try {
+            const r = await fetch(`/api/game/${nextId}/enrich?lite=1`, { signal: ctrl.signal });
+            if (!r.ok) continue;
+            const lite: { boxArtUrl?: string | null; accentColor?: string | null } = await r.json();
+            if (!active || (!lite.boxArtUrl && !lite.accentColor)) continue;
+            setTrophies((prev) =>
+              prev.map((item) =>
+                item.gameId === nextId
+                  ? {
+                      ...item,
+                      boxArtUrl: lite.boxArtUrl ?? item.boxArtUrl,
+                      accentColor: lite.accentColor ?? item.accentColor,
+                    }
+                  : item,
+              ),
+            );
+          } catch {
+            boxArtQueuedRef.current.delete(nextId);
+          }
+        }
+      };
+      void Promise.all([worker(), worker()]);
+    }, 150);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [profile.isDemo, trophies, visibleRowIds]);
 
   const moveSelection = useCallback(
     (delta: number) => {

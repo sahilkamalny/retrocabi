@@ -240,9 +240,11 @@ describe('shelf building, dedup, hidden & event filtering, set-updated', () => {
     expect(result.trophies[0]?.trophyKind).toBe('platinum');
     expect(result.trophies[0]?.setUpdated).toBe(true);
     expect(result.trophies[0]?.masteryIndex).toBe(1);
+    expect(result.trophies[0]?.imageIcon).toBe('https://media.retroachievements.org/Images/001.png');
     expect(result.counts).toEqual({ platinum: 1, completed: 0, gold: 0, silver: 0, total: 1 });
     // Hidden game 777 must NEVER appear in trophies OR unfinished
     expect(result.unfinished.map((u) => u.gameId)).toEqual([20]);
+    expect(result.unfinished[0]?.imageIcon).toBe('https://media.retroachievements.org/Images/020.png');
   });
 
   it('sorts DisplayOrder deterministically with ties, zeros, and negatives', () => {

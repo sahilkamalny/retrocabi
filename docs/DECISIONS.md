@@ -19,6 +19,8 @@
 - 2026-12-26: Order Shelf OG Card display trophies via `pickShelfDisplayKinds()` — up to 3 distinct **earned** categories ordered strictly ascending left-to-right (`silver -> gold -> completed -> platinum`), centering 1/2/3 trophies or rendering an empty shelf for 0 earned. Omit Bronze from game shelves/OG (RA defines only 4 game-level award tiers; Bronze represents 0–5 pt individual achievements inside game pages).
 - 2026-12-26: Show game cover art across desktop + mobile shelf rows, spotlight, focus sheet, and Game Detail hero: real RA `ImageBoxArt` via rate-limit-safe `?lite=1` (7-day cached `API_GetGame.php` for first 6 visible live games), crisp pixel-art `ImageIcon` fallback for remaining games, and restrained original procedural sleeves in Demo Mode (never committing RA copyrighted art).
 - 2026-12-26: Declutter shelf/spotlight/game headers: keep Rank, pts, Join date + 4 trophy counts on `/u/[handle]`, remove duplicate `Mastered` / `All unlocks` labels when equal to Hardcore, and move secondary metrics (`RetroPts`, `Casual pts`, `Completion %`, `Shelf level`) to the `Stats` room.
+- 2026-12-26: Normalize `imageIcon` through `toRaMediaUrl()` inside `buildShelfFromAwardsAndProgress()` — fixed a live HTTP 404 where raw `/Images/*.png` paths resolved against localhost instead of `https://media.retroachievements.org`. Replace Game Detail checkmarks with earned-only tier trophy art (`bronze`/`silver`/`gold` in demo/fallback, `15px` badge accent on live RA); keep locked rows trophy-free.
+
 
 
 

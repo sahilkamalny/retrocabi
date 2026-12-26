@@ -755,8 +755,10 @@ export function buildDemoGameDetail(gameId: number): GameDetailPayload {
   ];
 
   const totalCount = Math.min(24, Math.max(8, achTemplates.length));
-  const earnedTarget = Math.min(totalCount, Math.round((seed.numAwarded / Math.max(1, seed.maxPossible)) * totalCount));
-  const hcTarget = Math.min(totalCount, Math.round((seed.numAwardedHardcore / Math.max(1, seed.maxPossible)) * totalCount));
+  const rawEarnedTarget = Math.min(totalCount, Math.round((seed.numAwarded / Math.max(1, seed.maxPossible)) * totalCount));
+  const rawHcTarget = Math.min(totalCount, Math.round((seed.numAwardedHardcore / Math.max(1, seed.maxPossible)) * totalCount));
+  const earnedTarget = seed.numAwarded < seed.maxPossible ? Math.min(totalCount - 1, rawEarnedTarget) : totalCount;
+  const hcTarget = seed.numAwardedHardcore < seed.maxPossible ? Math.min(totalCount - 1, rawHcTarget) : totalCount;
 
   const achievements = achTemplates.slice(0, totalCount).map((tpl, idx) => {
     const isEarnedHc = idx < hcTarget;

@@ -61,8 +61,9 @@ export function GameCoverTile({
   accentColor,
   className = '',
 }: GameCoverTileProps) {
-  const [imgError, setImgError] = useState(false);
-  const src = !imgError ? boxArtUrl || iconUrl : null;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const candidateSrc = boxArtUrl || iconUrl || null;
+  const src = candidateSrc && candidateSrc !== failedSrc ? candidateSrc : null;
 
   if (src) {
     const isSmallIcon = !boxArtUrl && Boolean(iconUrl);
@@ -76,7 +77,7 @@ export function GameCoverTile({
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
-          onError={() => setImgError(true)}
+          onError={() => setFailedSrc(candidateSrc)}
           className={`h-full w-full ${
             isSmallIcon ? 'pixel-art object-contain p-1' : 'object-contain'
           }`}

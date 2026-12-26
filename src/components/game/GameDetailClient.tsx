@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Check,
-  CheckCircle2,
   Clock,
   ExternalLink,
   Lock,
@@ -419,6 +418,7 @@ export function GameDetailClient({
           <ul className="divide-y divide-white/[0.06]">
             {filtered.map((ach) => {
               const badgeSrc = ach.earned ? ach.badgeUrl : ach.lockedBadgeUrl;
+              const showingRealBadge = Boolean(badgeSrc && detail.isDemo === false);
               const ratioLabel = formatRetroRatio(ach.retroRatio);
               return (
                 <li
@@ -427,11 +427,11 @@ export function GameDetailClient({
                     ach.earned ? '' : 'opacity-75'
                   }`}
                 >
-                  {/* Pixel-art 64x64 badge */}
+                  {/* Pixel-art 64x64 RA badge (live), or 3D tier trophy when earned (demo/fallback), or Lock when locked */}
                   <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-sm bg-[#17191D] ring-1 ring-white/[0.08] sm:h-16 sm:w-16">
-                    {badgeSrc && detail.isDemo === false ? (
+                    {showingRealBadge ? (
                       <img
-                        src={badgeSrc}
+                        src={badgeSrc!}
                         alt=""
                         width={64}
                         height={64}
@@ -441,9 +441,17 @@ export function GameDetailClient({
                         className="pixel-art h-full w-full object-contain"
                       />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center">
+                      <div className="flex h-full w-full items-center justify-center p-1">
                         {ach.earned ? (
-                          <CheckCircle2 className="h-6 w-6 text-[#E3E9F2]" aria-hidden="true" />
+                          <img
+                            src={`/trophies/${ach.tier}.webp`}
+                            alt={`${ach.tier} trophy earned`}
+                            width={52}
+                            height={52}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-12 w-12 object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.45)]"
+                          />
                         ) : (
                           <Lock className="h-5 w-5 text-[#838A96]/70" aria-hidden="true" />
                         )}
@@ -452,11 +460,22 @@ export function GameDetailClient({
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                       <h2 className="text-sm font-medium text-[#F2F3F5] sm:text-[15px] [overflow-wrap:anywhere]">
                         {ach.title}
                       </h2>
-                      <span className={`text-[11px] font-medium capitalize ${TIER_DOT[ach.tier]}`}>
+                      <span className={`inline-flex items-center gap-1 text-[11px] font-medium capitalize ${TIER_DOT[ach.tier]}`}>
+                        {ach.earned && showingRealBadge && (
+                          <img
+                            src={`/trophies/${ach.tier}.webp`}
+                            alt=""
+                            width={15}
+                            height={15}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-[15px] w-[15px] object-contain"
+                          />
+                        )}
                         {ach.tier}
                       </span>
                       {ach.type === 'missable' && (
