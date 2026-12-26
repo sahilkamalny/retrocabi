@@ -40,6 +40,7 @@ import { APP_CONFIG } from '@/lib/config';
 import { Wordmark } from '@/components/ui/Wordmark';
 import { Footer } from '@/components/ui/Footer';
 import { LocalTime } from '@/components/ui/LocalTime';
+import { ShelfLedge } from '@/components/ui/ShelfLedge';
 import { GameCoverTile, shortConsoleName } from '@/components/ui/GameCoverTile';
 import { TrophyKindChip } from '@/components/ui/TrophyBadgeIcon';
 import { useAnnounce } from '@/components/ui/LiveAnnouncer';
@@ -389,9 +390,9 @@ export function ShelfClient({
     count: rows.length,
     estimateSize: (idx) => {
       const row = rows[idx];
-      if (!row) return 248;
+      if (!row) return 276;
       if (row.type === 'header') return 52;
-      return prefs.defaultView === 'list' ? 68 : 252;
+      return prefs.defaultView === 'list' ? 68 : 276;
     },
     overscan: 4,
     scrollMargin,
@@ -1089,10 +1090,10 @@ export function ShelfClient({
                                 })}
                               </div>
                             ) : (
-                              /* Spacious Gallery Shelf Row — ZERO overlap between trophy and cover */
-                              <div className="pb-12">
+                              /* Continuous wall-mounted gallery display shelf spanning the full row */
+                              <div className="pb-10">
                                 <div
-                                  className="grid gap-x-5 gap-y-2 pb-1 sm:gap-x-8"
+                                  className="relative z-10 -mb-[10px] grid gap-x-5 px-3 sm:gap-x-8 sm:px-5"
                                   style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
                                 >
                                   {row.items.map((t) => {
@@ -1112,45 +1113,64 @@ export function ShelfClient({
                                         }}
                                         onClick={(e) => handleTileActivate(t, e.currentTarget)}
                                         aria-label={`${t.title}, ${t.consoleName}, ${t.trophyLabel}, item ${pos} of ${filteredTrophies.length}`}
-                                        className={`group flex cursor-pointer flex-col items-start text-left transition duration-200 focus-visible:outline-[#9FB6DA] ${
+                                        className={`group relative flex h-[132px] w-full cursor-pointer items-end justify-center gap-3 px-1 transition duration-200 focus-visible:outline-[#9FB6DA] ${
                                           isFocused ? 'opacity-100' : 'opacity-90 hover:opacity-100'
                                         }`}
                                       >
-                                        <div className="flex h-[132px] w-full items-end justify-center gap-3 px-1">
-                                          <GameCoverTile
-                                            title={t.title}
-                                            consoleName={t.consoleName}
-                                            boxArtUrl={t.boxArtUrl}
-                                            iconUrl={t.imageIcon}
-                                            className="hidden h-[96px] w-[72px] shrink-0 sm:flex"
-                                          />
+                                        <GameCoverTile
+                                          title={t.title}
+                                          consoleName={t.consoleName}
+                                          boxArtUrl={t.boxArtUrl}
+                                          iconUrl={t.imageIcon}
+                                          className="hidden h-[96px] w-[72px] shrink-0 shadow-[0_8px_14px_rgba(0,0,0,0.55)] sm:flex"
+                                        />
+                                        <div className="relative flex h-[116px] w-[116px] shrink-0 items-end justify-center">
+                                          <div className="trophy-contact-shadow h-[10px] w-[62%]" aria-hidden="true" />
                                           <img
                                             src={`/trophies/${t.trophyKind}.webp`}
                                             alt=""
                                             width={116}
                                             height={116}
                                             loading={vRow.index < 2 ? 'eager' : 'lazy'}
-                                            className={`h-[116px] w-[116px] shrink-0 object-contain object-bottom drop-shadow-[0_12px_18px_rgba(0,0,0,0.45)] transition duration-200 ${
+                                            className={`relative z-10 h-[116px] w-[116px] object-contain object-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,0.42)] transition duration-200 ${
                                               isFocused ? '-translate-y-1' : 'group-hover:-translate-y-1'
                                             }`}
                                           />
                                         </div>
-                                        <div className="shelf-ledge w-full" aria-hidden="true" />
-                                        <div className="mt-3 w-full px-0.5">
-                                          <div className="flex items-baseline justify-between gap-2">
-                                            <p className={`truncate text-sm font-medium ${isFocused ? 'text-[#F2F3F5]' : 'text-[#D7DBE0]'}`}>
-                                              {t.title}
-                                            </p>
-                                            {prefs.showMasteryNumbers && t.masteryIndex && (
-                                              <span className="shrink-0 font-mono text-[11px] text-[#838A96]">#{t.masteryIndex}</span>
-                                            )}
-                                          </div>
-                                          <p className="mt-0.5 text-xs text-[#838A96]">
-                                            {shortConsoleName(t.consoleName)}
-                                            {t.setUpdated ? ' · Updated' : ''}
-                                          </p>
-                                        </div>
                                       </button>
+                                    );
+                                  })}
+                                </div>
+
+                                <ShelfLedge />
+
+                                <div
+                                  className="-mt-1 grid gap-x-5 px-3 sm:gap-x-8 sm:px-5"
+                                  style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+                                >
+                                  {row.items.map((t) => {
+                                    const isFocused = focusedTrophy?.gameId === t.gameId;
+                                    return (
+                                      <div
+                                        key={`lbl-${t.gameId}`}
+                                        role="presentation"
+                                        onMouseEnter={() => setFocusedGameId(t.gameId)}
+                                        onClick={() => handleTileActivate(t, null)}
+                                        className="min-w-0 cursor-pointer text-left"
+                                      >
+                                        <div className="flex items-baseline justify-between gap-2">
+                                          <p className={`truncate text-sm font-medium ${isFocused ? 'text-[#F2F3F5]' : 'text-[#D7DBE0]'}`}>
+                                            {t.title}
+                                          </p>
+                                          {prefs.showMasteryNumbers && t.masteryIndex && (
+                                            <span className="shrink-0 font-mono text-[11px] text-[#838A96]">#{t.masteryIndex}</span>
+                                          )}
+                                        </div>
+                                        <p className="mt-0.5 text-xs text-[#838A96]">
+                                          {shortConsoleName(t.consoleName)}
+                                          {t.setUpdated ? ' · Updated' : ''}
+                                        </p>
+                                      </div>
                                     );
                                   })}
                                 </div>

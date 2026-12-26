@@ -26,6 +26,31 @@ export const AWARD_RANK: Record<ApiHighestAwardKind, number> = {
   'beaten-softcore': 1,
 };
 
+/** Game-level shelf categories ordered strictly ascending (left-to-right). */
+export const SHELF_DISPLAY_ORDER: readonly TrophyKind[] = [
+  'silver',
+  'gold',
+  'completed',
+  'platinum',
+];
+
+/**
+ * Selects up to `max` (default 3) distinct earned game-trophy categories — choosing
+ * the highest earned tiers first — then orders the result strictly ascending
+ * left-to-right (`silver -> gold -> completed -> platinum`).
+ */
+export function pickShelfDisplayKinds(
+  counts: Pick<TrophyCounts, TrophyKind>,
+  max = 3,
+): TrophyKind[] {
+  if (max <= 0) return [];
+  const earnedDescending = [...SHELF_DISPLAY_ORDER]
+    .reverse()
+    .filter((kind) => counts[kind] > 0)
+    .slice(0, max);
+  return earnedDescending.reverse();
+}
+
 export const TROPHY_META: Record<
   TrophyKind,
   {

@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
 import { APP_CONFIG, isValidHandle } from '@/lib/config';
+import { pickShelfDisplayKinds } from '@/lib/domain/rules';
 import { loadTrophyPngDataUri } from '@/lib/og/trophy-png';
 import { getProfileShelf } from '@/lib/ra/client';
 
@@ -21,9 +22,11 @@ export async function GET(
     return new Response('Profile unavailable', { status: 404 });
   }
 
-  const platUri = loadTrophyPngDataUri('platinum');
-  const goldUri = loadTrophyPngDataUri('gold');
   const c = data.profile.trophyCounts;
+  const earnedKinds = pickShelfDisplayKinds(c, 4);
+  const topKind = earnedKinds.length > 0 ? earnedKinds[earnedKinds.length - 1] : null;
+  const topUri = topKind ? loadTrophyPngDataUri(topKind) : null;
+  const footerIconUri = topUri ?? loadTrophyPngDataUri('silver');
 
   const img = new ImageResponse(
     (
@@ -47,17 +50,44 @@ export async function GET(
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <img src={platUri} width={460} height={460} alt="" />
+          {topUri ? (
+            <img src={topUri} width={440} height={440} alt="" style={{ marginBottom: -28 }} />
+          ) : (
+            <div style={{ display: 'flex', fontSize: 32, color: '#838A96', marginBottom: 48 }}>
+              No trophies yet
+            </div>
+          )}
+
+          {/* Physical floating display shelf */}
           <div
             style={{
               display: 'flex',
-              width: 380,
-              height: 3,
-              background:
-                'linear-gradient(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.3), rgba(255,255,255,0.04))',
-              marginBottom: 80,
+              width: 480,
+              height: 28,
+              background: 'linear-gradient(180deg, #16181C 0%, #242830 55%, #2E323C 100%)',
+              borderTop: '1px solid rgba(255,255,255,0.06)',
             }}
           />
+          <div
+            style={{
+              display: 'flex',
+              width: 520,
+              height: 20,
+              borderRadius: '0 0 4px 4px',
+              background: 'linear-gradient(180deg, #3D424D 0%, #292D36 25%, #1A1D23 80%, #121418 100%)',
+              borderTop: '1px solid rgba(255,255,255,0.2)',
+            }}
+          />
+          <div
+            style={{
+              display: 'flex',
+              width: 520,
+              height: 36,
+              background: 'linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0) 100%)',
+              marginBottom: 56,
+            }}
+          />
+
           <div
             style={{
               display: 'flex',
@@ -95,7 +125,7 @@ export async function GET(
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 26, color: '#838A96' }}>
-          <img src={goldUri} width={44} height={44} alt="" />
+          {topUri && <img src={footerIconUri} width={44} height={44} alt="" />}
           <span>
             {APP_CONFIG.domain}/u/{data.profile.username}
           </span>

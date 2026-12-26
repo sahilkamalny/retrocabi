@@ -71,14 +71,32 @@ export async function GET(
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <img src={trophyUri} width={340} height={340} alt="" />
+          <img src={trophyUri} width={340} height={340} alt="" style={{ marginBottom: -22 }} />
           <div
             style={{
               display: 'flex',
-              width: 240,
-              height: 2,
-              background:
-                'linear-gradient(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.3), rgba(255,255,255,0.04))',
+              width: 280,
+              height: 20,
+              background: 'linear-gradient(180deg, #16181C 0%, #242830 55%, #2E323C 100%)',
+              borderTop: '1px solid rgba(255,255,255,0.06)',
+            }}
+          />
+          <div
+            style={{
+              display: 'flex',
+              width: 304,
+              height: 14,
+              borderRadius: '0 0 3px 3px',
+              background: 'linear-gradient(180deg, #3D424D 0%, #292D36 25%, #1A1D23 80%, #121418 100%)',
+              borderTop: '1px solid rgba(255,255,255,0.2)',
+            }}
+          />
+          <div
+            style={{
+              display: 'flex',
+              width: 304,
+              height: 24,
+              background: 'linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0) 100%)',
             }}
           />
         </div>

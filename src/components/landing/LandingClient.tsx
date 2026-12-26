@@ -8,6 +8,7 @@ import { APP_CONFIG, isValidHandle } from '@/lib/config';
 import { getSavedHomeProfile, type HomeProfileRef } from '@/lib/client/storage';
 import { Wordmark } from '@/components/ui/Wordmark';
 import { Footer } from '@/components/ui/Footer';
+import { ShelfLedge } from '@/components/ui/ShelfLedge';
 
 const emptySubscribe = () => () => {};
 let cachedHomeRaw: string | null | undefined;
@@ -160,11 +161,12 @@ export function LandingClient({
           </div>
         </div>
 
-        {/* All 5 unified round-base trophies sharing one exact architectural shelf baseline */}
+        {/* All 5 unified round-base trophies standing on one floating gallery shelf */}
         <section aria-label="Trophy tiers" className="mt-16 sm:mt-20">
-          <div className="grid grid-cols-5 items-end gap-1 sm:gap-4 px-1">
+          <div className="relative z-10 -mb-[14px] grid grid-cols-5 items-end gap-1 px-4 sm:-mb-[16px] sm:gap-4 sm:px-8">
             {LINEUP.map((piece) => (
-              <div key={piece.kind} className="flex flex-col items-center">
+              <div key={piece.kind} className="relative flex flex-col items-center">
+                <div className="trophy-contact-shadow h-[9px] w-[58%] sm:h-[12px]" aria-hidden="true" />
                 <img
                   src={`/trophies/${piece.kind}.webp`}
                   alt={`${piece.label} trophy`}
@@ -172,13 +174,13 @@ export function LandingClient({
                   height={220}
                   fetchPriority={piece.kind === 'platinum' ? 'high' : undefined}
                   decoding={piece.kind === 'platinum' ? 'sync' : 'async'}
-                  className="aspect-square w-full max-w-[180px] object-contain object-bottom drop-shadow-[0_14px_22px_rgba(0,0,0,0.45)]"
+                  className="relative z-10 aspect-square w-full max-w-[180px] object-contain object-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.4)]"
                 />
               </div>
             ))}
           </div>
-          <div className="shelf-ledge w-full" aria-hidden="true" />
-          <div className="mt-3 grid grid-cols-5 gap-1 sm:gap-4 text-center text-[11px] sm:text-xs text-[#838A96]">
+          <ShelfLedge size="hero" />
+          <div className="-mt-1 grid grid-cols-5 gap-1 px-4 text-center text-[11px] text-[#838A96] sm:gap-4 sm:px-8 sm:text-xs">
             {LINEUP.map((piece) => (
               <span key={`lbl-${piece.kind}`} className="truncate font-medium">
                 {piece.label}

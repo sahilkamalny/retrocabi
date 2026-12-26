@@ -4,6 +4,7 @@ import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type * as THREE from 'three';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { buildTrophyGroup, type TrophyVisualKind } from '@/lib/trophy3d/geometry';
 
 const emptySubscribe = () => () => {};
@@ -11,10 +12,12 @@ const emptySubscribe = () => () => {};
 function TrophyModel({
   kind,
   tiltRef,
+  draggingRef,
   reducedMotion,
 }: {
   kind: TrophyVisualKind;
   tiltRef: React.MutableRefObject<{ x: number; y: number }>;
+  draggingRef: React.MutableRefObject<boolean>;
   reducedMotion: boolean;
 }) {
   const { invalidate } = useThree();
@@ -28,13 +31,13 @@ function TrophyModel({
     };
   }, [dispose, invalidate]);
 
-  // Ref-driven damping: zero React re-renders; stops invalidating once settled
+  // Ref-driven subtle hover tilt when NOT dragging OrbitControls (zero React re-renders)
   useFrame((_, delta) => {
     const obj = modelRef.current;
     if (!obj || reducedMotion) return;
     const step = Math.min(1, delta * 8);
-    const targetX = tiltRef.current.y * 0.1;
-    const targetY = tiltRef.current.x * 0.24;
+    const targetX = draggingRef.current ? 0 : tiltRef.current.y * 0.08;
+    const targetY = draggingRef.current ? 0 : tiltRef.current.x * 0.16;
     const dx = targetX - obj.rotation.x;
     const dy = targetY - obj.rotation.y;
     if (Math.abs(dx) > 0.0008 || Math.abs(dy) > 0.0008) {
@@ -70,6 +73,7 @@ export interface TrophyCanvasProps {
   kind: TrophyVisualKind;
   label: string;
   className?: string;
+  onStatusChange?: (status: 'live' | 'fallback') => void;
 }
 
 function InvalidateBridge({
@@ -84,9 +88,11 @@ function InvalidateBridge({
   return null;
 }
 
-export function TrophyCanvas({ kind, label, className }: TrophyCanvasProps) {
+export function TrophyCanvas({ kind, label, className, onStatusChange }: TrophyCanvasProps) {
   const [contextLost, setContextLost] = useState(false);
   const tiltRef = useRef({ x: 0, y: 0 });
+  const draggingRef = useRef(false);
+  const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const invalidateRef = useRef<() => void>(() => {});
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -101,10 +107,15 @@ export function TrophyCanvas({ kind, label, className }: TrophyCanvasProps) {
     () => false,
   );
 
+  useEffect(() => {
+    onStatusChange?.(contextLost || !webglReady ? 'fallback' : 'live');
+  }, [contextLost, webglReady, onStatusChange]);
+
   // Device orientation tilt updates ref directly (zero React re-renders!)
   useEffect(() => {
     if (reducedMotion || !webglReady) return;
     const onOrientation = (e: DeviceOrientationEvent) => {
+      if (draggingRef.current) return;
       const gamma = Math.max(-25, Math.min(25, e.gamma ?? 0)) / 25;
       const beta = Math.max(-25, Math.min(25, (e.beta ?? 45) - 45)) / 25;
       tiltRef.current.x = gamma;
@@ -117,11 +128,11 @@ export function TrophyCanvas({ kind, label, className }: TrophyCanvasProps) {
 
   if (contextLost || !webglReady) {
     return (
-      <div className={`relative flex items-center justify-center ${className ?? ''}`}>
+      <div className={`relative flex flex-col items-center justify-end ${className ?? ''}`}>
         <img
           src={`/trophies/${kind}.webp`}
           alt={label}
-          className="h-full w-full object-contain"
+          className="h-full w-auto object-contain object-bottom"
         />
       </div>
     );
@@ -130,9 +141,9 @@ export function TrophyCanvas({ kind, label, className }: TrophyCanvasProps) {
   return (
     <div
       ref={containerRef}
-      className={`relative h-full w-full touch-pan-y ${className ?? ''}`}
+      className={`relative h-full w-full cursor-grab touch-none active:cursor-grabbing ${className ?? ''}`}
       onPointerMove={(e) => {
-        if (reducedMotion || !containerRef.current) return;
+        if (reducedMotion || draggingRef.current || !containerRef.current) return;
         const rect = containerRef.current.getBoundingClientRect();
         tiltRef.current.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
         tiltRef.current.y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
@@ -143,7 +154,11 @@ export function TrophyCanvas({ kind, label, className }: TrophyCanvasProps) {
         tiltRef.current.y = 0;
         invalidateRef.current();
       }}
-      aria-label={`Interactive 3D trophy: ${label}. Drag to rotate.`}
+      onDoubleClick={() => {
+        controlsRef.current?.reset();
+        invalidateRef.current();
+      }}
+      aria-label={`Interactive 3D trophy: ${label}. Drag to orbit 360 degrees. Double-click to reset.`}
     >
       <Canvas
         frameloop="demand"
@@ -180,13 +195,30 @@ export function TrophyCanvas({ kind, label, className }: TrophyCanvasProps) {
           <Lightformer form="rect" intensity={0.35} position={[0, -3.5, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[8, 8, 1]} color="#16181C" />
         </Environment>
 
-        <TrophyModel kind={kind} tiltRef={tiltRef} reducedMotion={reducedMotion} />
+        <TrophyModel
+          kind={kind}
+          tiltRef={tiltRef}
+          draggingRef={draggingRef}
+          reducedMotion={reducedMotion}
+        />
         <OrbitControls
+          ref={controlsRef}
+          enableDamping
           enableZoom={false}
           enablePan={false}
           dampingFactor={0.08}
-          minPolarAngle={Math.PI * 0.26}
-          maxPolarAngle={Math.PI * 0.58}
+          minPolarAngle={Math.PI * 0.14}
+          maxPolarAngle={Math.PI * 0.62}
+          onStart={() => {
+            draggingRef.current = true;
+            tiltRef.current.x = 0;
+            tiltRef.current.y = 0;
+            invalidateRef.current();
+          }}
+          onEnd={() => {
+            draggingRef.current = false;
+            invalidateRef.current();
+          }}
         />
       </Canvas>
     </div>

@@ -14,6 +14,7 @@ import {
   normalizeAchievement,
   parseGameTitle,
   parseRaDate,
+  pickShelfDisplayKinds,
   sortByDisplayOrder,
   translateMode,
 } from './rules';
@@ -34,6 +35,32 @@ describe('mode translation & labels', () => {
     expect(translateMode(1)).toBe('hardcore');
     expect(formatModeLabel('casual')).toBe('Casual');
     expect(formatModeLabel('hardcore')).toBe('Hardcore');
+  });
+
+  it('picks up to 3 distinct earned shelf categories ordered strictly ascending', () => {
+    // All 4 earned -> drops silver, displays gold -> completed -> platinum
+    expect(pickShelfDisplayKinds({ platinum: 10, completed: 2, gold: 4, silver: 2 })).toEqual([
+      'gold',
+      'completed',
+      'platinum',
+    ]);
+    // 3 earned -> exact ascending order
+    expect(pickShelfDisplayKinds({ platinum: 3, completed: 0, gold: 1, silver: 5 })).toEqual([
+      'silver',
+      'gold',
+      'platinum',
+    ]);
+    // 2 earned -> ascending pair
+    expect(pickShelfDisplayKinds({ platinum: 0, completed: 0, gold: 2, silver: 4 })).toEqual([
+      'silver',
+      'gold',
+    ]);
+    // 1 earned -> solo
+    expect(pickShelfDisplayKinds({ platinum: 1, completed: 0, gold: 0, silver: 0 })).toEqual([
+      'platinum',
+    ]);
+    // 0 earned -> empty (never fake trophies)
+    expect(pickShelfDisplayKinds({ platinum: 0, completed: 0, gold: 0, silver: 0 })).toEqual([]);
   });
 });
 

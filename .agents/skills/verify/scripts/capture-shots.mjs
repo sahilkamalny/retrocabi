@@ -154,9 +154,11 @@ try {
   const shelf360Overflow = await sp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   await sp.screenshot({ path: join(OUT, 'shelf-360.png'), fullPage: false });
 
-  // Save all 4 OG PNGs for visual inspection
+  // Save all OG PNGs including ascending 0/1/3 shelf states for visual inspection
   for (const [name, path] of [
     ['shelf.png', '/api/og/shelf/VaultKeeper'],
+    ['shelf-one.png', '/api/og/shelf/OneGamePlayer'],
+    ['shelf-empty.png', '/api/og/shelf/EmptyPlayer'],
     ['trophy.png', '/api/og/trophy/VaultKeeper/1001'],
     ['story.png', '/api/og/story/VaultKeeper'],
     ['mosaic.png', '/api/og/mosaic/VaultKeeper'],

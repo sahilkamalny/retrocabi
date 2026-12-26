@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
 import { APP_CONFIG, isValidHandle } from '@/lib/config';
+import { pickShelfDisplayKinds } from '@/lib/domain/rules';
 import { loadTrophyPngDataUri } from '@/lib/og/trophy-png';
 import { getProfileShelf } from '@/lib/ra/client';
 
@@ -23,11 +24,18 @@ export async function GET(
     return new Response('Profile unavailable', { status: 404 });
   }
 
-  const platUri = loadTrophyPngDataUri('platinum');
-  const goldUri = loadTrophyPngDataUri('gold');
-  const silverUri = loadTrophyPngDataUri('silver');
-  const completedUri = loadTrophyPngDataUri('completed');
   const c = data.profile.trophyCounts;
+  // Top 3 distinct earned categories ordered strictly ascending: silver -> gold -> completed -> platinum
+  const displayKinds = pickShelfDisplayKinds(c, 3);
+  const displayAssets = displayKinds.map((kind) => ({
+    kind,
+    uri: loadTrophyPngDataUri(kind),
+  }));
+
+  // Keep consistent scale hierarchy (B=S=G < C=P) by sizing each box identically per count
+  const trophySize = displayAssets.length === 1 ? 248 : displayAssets.length === 2 ? 214 : 186;
+  const overlap = displayAssets.length === 3 ? -36 : displayAssets.length === 2 ? -10 : 0;
+  const shelfWidth = displayAssets.length === 1 ? 300 : displayAssets.length === 2 ? 410 : 454;
 
   const img = new ImageResponse(
     (
@@ -38,7 +46,7 @@ export async function GET(
           height: '630px',
           background: '#111214',
           color: '#F2F3F5',
-          padding: '56px 64px',
+          padding: '54px 64px',
           flexDirection: 'column',
           justifyContent: 'space-between',
           fontFamily: 'sans-serif',
@@ -63,11 +71,11 @@ export async function GET(
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 620 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 590 }}>
             <div
               style={{
                 display: 'flex',
-                fontSize: 64,
+                fontSize: 62,
                 fontWeight: 700,
                 letterSpacing: '-0.03em',
                 lineHeight: 1.05,
@@ -79,7 +87,7 @@ export async function GET(
               {data.profile.hardcorePoints.toLocaleString()} HC pts ·{' '}
               {data.profile.retroPoints.toLocaleString()} RetroPts
             </div>
-            <div style={{ display: 'flex', gap: 40, marginTop: 40 }}>
+            <div style={{ display: 'flex', gap: 36, marginTop: 40 }}>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
                 <span style={{ fontSize: 38, fontWeight: 700, color: '#E3E9F2' }}>{c.platinum}</span>
                 <span style={{ fontSize: 15, color: '#838A96' }}>Platinum</span>
@@ -99,26 +107,82 @@ export async function GET(
             </div>
           </div>
 
-          {/* Equal box dimensions preserve the exact real 3D camera scale hierarchy (B=S=G < C=P) */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-              <img src={goldUri} width={186} height={186} alt="" style={{ marginRight: -54 }} />
-              <img src={platUri} width={186} height={186} alt="" />
-              <img
-                src={c.completed > 0 ? completedUri : silverUri}
-                width={186}
-                height={186}
-                alt=""
-                style={{ marginLeft: -54 }}
-              />
-            </div>
+          {/* Physical wall-mounted gallery display shelf */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 470 }}>
+            {displayAssets.length > 0 ? (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  justifyContent: 'center',
+                  marginBottom: -14,
+                  zIndex: 2,
+                }}
+              >
+                {displayAssets.map((item, idx) => (
+                  <div
+                    key={item.kind}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      position: 'relative',
+                      marginLeft: idx === 0 ? 0 : overlap,
+                    }}
+                  >
+                    <img
+                      src={item.uri}
+                      width={trophySize}
+                      height={trophySize}
+                      alt=""
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  height: 150,
+                  fontSize: 18,
+                  color: '#838A96',
+                }}
+              >
+                No trophies yet
+              </div>
+            )}
+
+            {/* Shelf top deck (lighter rear-to-front surface) */}
             <div
               style={{
                 display: 'flex',
-                width: 400,
-                height: 2,
-                background:
-                  'linear-gradient(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.3), rgba(255,255,255,0.04))',
+                width: shelfWidth - 20,
+                height: 18,
+                background: 'linear-gradient(180deg, #16181C 0%, #242830 55%, #2E323C 100%)',
+                borderTop: '1px solid rgba(255,255,255,0.06)',
+              }}
+            />
+            {/* Thick beveled front fascia slab */}
+            <div
+              style={{
+                display: 'flex',
+                width: shelfWidth,
+                height: 13,
+                borderRadius: '0 0 3px 3px',
+                background: 'linear-gradient(180deg, #3D424D 0%, #292D36 25%, #1A1D23 80%, #121418 100%)',
+                borderTop: '1px solid rgba(255,255,255,0.2)',
+                borderBottom: '1px solid rgba(0,0,0,0.85)',
+              }}
+            />
+            {/* Soft cast shadow underneath shelf */}
+            <div
+              style={{
+                display: 'flex',
+                width: shelfWidth,
+                height: 22,
+                background: 'linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.26) 45%, rgba(0,0,0,0) 100%)',
               }}
             />
           </div>
