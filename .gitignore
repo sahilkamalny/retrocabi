@@ -25,6 +25,7 @@ next-env.d.ts
 # Testing & QA outputs
 /coverage/
 /test-results/
+/playwright-shots/
 /playwright-report/
 /blob-report/
 /lighthouse-reports/

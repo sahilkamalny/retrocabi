@@ -24,7 +24,10 @@ export function useGamepadNav({ enabled, onAction, onConnectedChange }: UseGamep
   const onActionRef = useRef(onAction);
   const lastFiredRef = useRef<number>(0);
   const prevButtonsRef = useRef<boolean[]>([]);
-  onActionRef.current = onAction;
+
+  useEffect(() => {
+    onActionRef.current = onAction;
+  }, [onAction]);
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined' || !('getGamepads' in navigator)) return;

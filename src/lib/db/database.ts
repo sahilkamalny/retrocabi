@@ -85,7 +85,6 @@ class SqliteDatabase implements DurableDatabase {
       mkdirSync(dirname(filePath), { recursive: true });
     }
     // Load Node's built-in node:sqlite dynamically so bundlers don't choke on it.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const sqlite = process.getBuiltinModule('node:sqlite') as {
       DatabaseSync: new (path: string) => SqliteDbLike;
     };

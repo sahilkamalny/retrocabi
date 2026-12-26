@@ -72,7 +72,7 @@ export function GameCoverTile({
 
   return (
     <div
-      className={`relative flex flex-col justify-between overflow-hidden rounded-md p-2.5 text-left ring-1 ring-white/15 ${className}`}
+      className={`relative flex flex-col justify-between overflow-hidden rounded-md p-2 text-left ring-1 ring-white/15 ${className}`}
       style={{
         background: `linear-gradient(155deg, color-mix(in srgb, ${accent} 34%, #101933) 0%, #0B1226 58%, #070B18 100%)`,
       }}
@@ -83,15 +83,15 @@ export function GameCoverTile({
         style={{ backgroundColor: accent }}
       />
       <div className="relative z-10 flex items-center justify-between gap-1">
-        <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[9px] font-medium tracking-wide text-[#DDE7F3]/90">
+        <span className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[8.5px] font-medium tracking-wide text-[#DDE7F3]/95">
           {shortConsoleName(consoleName)}
         </span>
       </div>
-      <p className="relative z-10 line-clamp-3 font-display text-[11px] font-semibold leading-snug text-[#F0F4FA] drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)] [overflow-wrap:anywhere]">
+      <p className="relative z-10 line-clamp-3 font-display text-[9.5px] font-semibold leading-[1.2] text-[#F0F4FA] drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)] [overflow-wrap:anywhere]">
         {title}
       </p>
       <div
-        className="relative z-10 h-0.5 w-8 rounded-full opacity-80"
+        className="relative z-10 h-0.5 w-7 rounded-full opacity-85"
         style={{ backgroundColor: accent }}
       />
     </div>

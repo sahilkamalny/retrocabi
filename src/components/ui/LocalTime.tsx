@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
+
+const emptySubscribe = () => () => {};
 
 interface LocalTimeProps {
   iso: string | null | undefined;
@@ -9,22 +11,22 @@ interface LocalTimeProps {
 }
 
 /**
- * SSR-safe timestamp formatter: renders deterministic UTC ISO date on SSR,
- * then updates to the visitor's local timezone after hydration so React never mismatches.
+ * SSR-safe timestamp formatter using useSyncExternalStore: renders deterministic
+ * UTC ISO date on SSR and initial hydration, then local timezone on client with zero mismatch.
  */
 export function LocalTime({ iso, includeTime = false, className }: LocalTimeProps) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
 
   const ssrFallback = iso.slice(0, 10);
-  const formatted = mounted
+  const formatted = isClient
     ? new Intl.DateTimeFormat(
         undefined,
         includeTime
@@ -36,7 +38,7 @@ export function LocalTime({ iso, includeTime = false, className }: LocalTimeProp
   return (
     <time
       dateTime={iso}
-      title={mounted ? `${formatted} (local time)` : `${ssrFallback} UTC`}
+      title={isClient ? `${formatted} (local time)` : `${ssrFallback} UTC`}
       className={className}
       suppressHydrationWarning
     >

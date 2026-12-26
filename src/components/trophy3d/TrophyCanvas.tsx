@@ -2,7 +2,7 @@
 
 import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { buildTrophyGroup, type TrophyVisualKind } from '@/lib/trophy3d/geometry';
 
 function TrophyModel({
@@ -68,17 +68,23 @@ export interface TrophyCanvasProps {
   className?: string;
 }
 
+const emptySubscribe = () => () => {};
+
 export function TrophyCanvas({ kind, accentColor, label, className }: TrophyCanvasProps) {
   const [contextLost, setContextLost] = useState(false);
-  const [webglReady, setWebglReady] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setReducedMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    setWebglReady(!isSoftwareOrLowData());
-  }, []);
+  const reducedMotion = useSyncExternalStore(
+    emptySubscribe,
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    () => false,
+  );
+  const webglReady = useSyncExternalStore(
+    emptySubscribe,
+    () => !isSoftwareOrLowData(),
+    () => false,
+  );
 
   // Optional device orientation reflection tilt (non-blocking)
   useEffect(() => {
