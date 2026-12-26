@@ -102,6 +102,44 @@ test.describe('retrocabi.net core flows', () => {
     expect((await request.get('/privacy')).status()).toBe(200);
     expect((await request.get('/terms')).status()).toBe(200);
     expect((await request.get('/sitemap.xml')).status()).toBe(200);
+    expect((await request.get('/sw.js')).status()).toBe(200);
+
+    // P2: embeddable SVG badge (full + compact) & box-art mosaic
+    for (const badgePath of ['/api/badge/VaultKeeper', '/api/badge/VaultKeeper?style=compact']) {
+      const bRes = await request.get(badgePath);
+      expect(bRes.status(), badgePath).toBe(200);
+      expect(bRes.headers()['content-type']).toContain('image/svg+xml');
+      const svg = await bRes.text();
+      expect(svg).toContain('<svg');
+      expect(svg).toContain('VaultKeeper');
+    }
+
+    const boxMosaic = await request.get('/api/og/mosaic/VaultKeeper?mode=boxart');
+    expect(boxMosaic.status()).toBe(200);
+    expect(boxMosaic.headers()['content-type']).toContain('image/png');
+
+    // New authenticated owner endpoints fail closed with private, no-store
+    for (const authPath of ['/api/me/snapshots', '/api/me/watchlist']) {
+      const aRes = await request.get(authPath);
+      expect(aRes.status(), authPath).toBe(401);
+      expect(aRes.headers()['cache-control']).toContain('private');
+      expect(aRes.headers()['cache-control']).toContain('no-store');
+    }
+  });
+
+  test('compare players, friends watchlist, easy-to-finish filter, and theme switching', async ({ page }) => {
+    await page.goto('/compare?a=VaultKeeper&b=StarRunner');
+    await expect(page.getByRole('heading', { name: /Compare players/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Shared games' })).toBeVisible();
+    await expect(page.getByText(/both Platinum/i)).toBeVisible();
+
+    await page.goto('/friends');
+    await expect(page.getByRole('heading', { name: /Friends & Rivals/i })).toBeVisible();
+
+    await page.goto('/u/VaultKeeper');
+    await page.getByRole('tab', { name: /Unfinished/i }).click();
+    await page.getByRole('button', { name: /Easy to finish/i }).click();
+    await expect(page.getByRole('button', { name: /Easy to finish/i })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('code-splitting: three.js is not loaded on initial shelf render', async ({ page }) => {

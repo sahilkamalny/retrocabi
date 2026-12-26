@@ -6,7 +6,8 @@
     <img src="https://img.shields.io/badge/React-19.3-111214?style=flat-square&logo=react&logoColor=61DAFB" alt="React 19.3" />
     <img src="https://img.shields.io/badge/TypeScript-5.9-111214?style=flat-square&logo=typescript&logoColor=3178C6" alt="TypeScript 5.9" />
     <img src="https://img.shields.io/badge/Three.js-0.188-111214?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js 0.188" />
-    <img src="https://img.shields.io/badge/Playwright-28%2F28_passing-111214?style=flat-square&logo=playwright&logoColor=45BA4B" alt="Playwright 28/28 passing" />
+    <img src="https://img.shields.io/badge/Playwright-32%2F32_passing-111214?style=flat-square&logo=playwright&logoColor=45BA4B" alt="Playwright 32/32 passing" />
+    <img src="https://img.shields.io/badge/License-MIT-111214?style=flat-square" alt="MIT License" />
   </p>
   <p>
     <a href="#visual-showcase">Showcase</a> ·
@@ -54,6 +55,8 @@ Server-rendered PNG exports via `next/og` (Satori): **Shelf Card** (`1200×630`)
 | **Performance & Virtualization** | `three.js` is completely code-split out of initial shelf loads (`~157–192 KB` JS, `10–11 KB` CSS transferred). `useWindowVirtualizer` renders only `~392` DOM nodes for a `1,050`-game profile; achievement rows use `content-visibility: auto`; stacked `backdrop-filter` blurs are eliminated. |
 | **Resilient RA API Adapter** | All external requests sit behind `src/lib/ra/` with Zod runtime validation, `MAX_IN_FLIGHT = 3` concurrency semaphore, parallel completion pagination, singleflight deduplication, negative caching (`120s`), `Retry-After` backoff, `7d`-cached `?lite=1` box-art loading, and automatic `y=` secret redaction. |
 | **Honest Domain Rules** | Translates API `softcore` to `Casual` in one place; builds counts strictly from `VisibleUserAwards` (never leaks hidden titles); excludes `Events`/`Hubs` (`IsGameSystem: false`); preserves set-updated trophies; separates hardcore mastery and casual completion denominators verified live. |
+| **Share, Compare & Watchlist** | Four `next/og` PNG routes (Shelf, Trophy, Story, Trophy/Box-Art Mosaic), pure-SVG embeddable `/api/badge/[handle]` (`card` + `compact`, `frame-ancestors 'none'` intact), side-by-side `/compare`, owner showcase captions & reordering, server-verified daily progress snapshots (`30d` deltas), and a capped 10-profile `/friends` watchlist. |
+| **Themes & Offline PWA** | Four calm shelf material themes (`vault`, `obsidian`, `brass`, `frost`), `Easy to finish` discovery filter, and a strict `public/sw.js` service worker that pre-caches static trophy assets while never caching `/api/` responses. |
 | **Passwordless Auth & Security** | Zero-login browsing + durable `/u/<ULID>` links. Optional sign-in verifies account ownership via a single-use, 10-minute RA motto code (never asking for passwords or API keys), storing only ULID-keyed accounts, HMAC-hashed tokens, CSRF protection, `Cache-Control: private, no-store` on `/api/auth/*` & `/api/me/*`, strict CSP + SSRF image allowlist, and a server-side ULID opt-out blocklist. |
 
 ---
@@ -121,8 +124,8 @@ npm audit --audit-level=moderate
 | Check | Status |
 | :--- | :--- |
 | `tsc --noEmit` + `eslint .` | **PASS** (0 errors, 0 warnings) |
-| Vitest unit & `Box3` geometry invariants | **17 / 17 PASS** |
-| Playwright E2E (`Chromium`, `WebKit iPhone`, `Android`, `Firefox`) | **28 / 28 PASS** |
+| Vitest unit, DB v2 & `Box3` geometry invariants | **20 / 20 PASS** |
+| Playwright E2E (`Chromium`, `WebKit iPhone`, `Android`, `Firefox`) | **32 / 32 PASS** |
 | Secret-leak scan + `npm audit --audit-level=moderate` | **PASS** (`0` vulnerabilities) |
 
 ---
@@ -130,5 +133,5 @@ npm audit --audit-level=moderate
 ## Documentation & Naming
 
 - **Displayed brand**: `retrocabi.net` everywhere user-facing; **internal slug**: `retrocabi` for `package.json`, repository, folder, DB path, and storage keys.
-- Reference docs: [`docs/PLAN.md`](docs/PLAN.md) · [`docs/RESEARCH.md`](docs/RESEARCH.md) · [`docs/API.md`](docs/API.md) · [`docs/DECISIONS.md`](docs/DECISIONS.md) · [`docs/STATUS.md`](docs/STATUS.md) · [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+- Licensed under the [MIT License](LICENSE). Reference docs: [`docs/PLAN.md`](docs/PLAN.md) · [`docs/RESEARCH.md`](docs/RESEARCH.md) · [`docs/API.md`](docs/API.md) · [`docs/DECISIONS.md`](docs/DECISIONS.md) · [`docs/STATUS.md`](docs/STATUS.md) · [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 - Before heavy public traffic, check in with **`#coders` on the official RetroAchievements Discord** regarding rate-limit etiquette.

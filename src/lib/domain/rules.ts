@@ -3,12 +3,17 @@ import type {
   AchievementTier,
   AchievementTypeTag,
   ApiHighestAwardKind,
+  ComparePayload,
   MasteryRarity,
   MilestoneEntry,
   NormalizedAchievement,
   ParsedTitle,
   PlayMode,
+  ProfileShelfPayload,
+  ProgressDelta,
+  ProgressSnapshot,
   RarityLabel,
+  SharedGameComparison,
   ShelfLevel,
   ShelfTrophy,
   TitleChip,
@@ -677,4 +682,174 @@ export function computeStreaks(datesIso: string[], todayIsoDate?: string): {
   }
 
   return { longestStreakDays: longest, currentStreakDays: current };
+}
+
+export function buildSnapshotFromShelf(
+  shelf: ProfileShelfPayload,
+  now = new Date(),
+): ProgressSnapshot {
+  return {
+    snapshotDate: now.toISOString().slice(0, 10),
+    hardcorePoints: shelf.profile.hardcorePoints,
+    casualPoints: shelf.profile.casualPoints,
+    retroPoints: shelf.profile.retroPoints,
+    platinum: shelf.profile.trophyCounts.platinum,
+    completed: shelf.profile.trophyCounts.completed,
+    gold: shelf.profile.trophyCounts.gold,
+    silver: shelf.profile.trophyCounts.silver,
+    earnedHc: shelf.profile.earnedAchievementsHardcore,
+    earnedAll: shelf.profile.earnedAchievementsAll,
+    capturedAt: now.toISOString(),
+  };
+}
+
+/**
+ * Computes progress delta between the latest snapshot and a baseline snapshot
+ * (typically ~30 days ago, or the oldest snapshot available when account history < 30d).
+ */
+export function computeProgressDelta(
+  snapshotsDesc: ProgressSnapshot[],
+  targetDays = 30,
+): { latest: ProgressSnapshot | null; baseline: ProgressSnapshot | null; delta: ProgressDelta | null } {
+  if (snapshotsDesc.length === 0) return { latest: null, baseline: null, delta: null };
+  const sorted = [...snapshotsDesc].sort((a, b) => b.snapshotDate.localeCompare(a.snapshotDate));
+  const latest = sorted[0]!;
+  if (sorted.length === 1) return { latest, baseline: latest, delta: null };
+
+  const latestMs = Date.parse(`${latest.snapshotDate}T00:00:00Z`);
+  const cutoffMs = latestMs - targetDays * 86_400_000;
+
+  // Prefer the newest snapshot that is at least `targetDays` old; otherwise fall back to oldest available.
+  let baseline = sorted[sorted.length - 1]!;
+  for (const snap of sorted) {
+    const snapMs = Date.parse(`${snap.snapshotDate}T00:00:00Z`);
+    if (snapMs <= cutoffMs) {
+      baseline = snap;
+      break;
+    }
+  }
+  if (baseline.snapshotDate === latest.snapshotDate) {
+    return { latest, baseline, delta: null };
+  }
+
+  const daysSpan = Math.max(
+    1,
+    Math.round((latestMs - Date.parse(`${baseline.snapshotDate}T00:00:00Z`)) / 86_400_000),
+  );
+  const baseTotal = baseline.platinum + baseline.completed + baseline.gold + baseline.silver;
+  const latestTotal = latest.platinum + latest.completed + latest.gold + latest.silver;
+
+  return {
+    latest,
+    baseline,
+    delta: {
+      baselineDate: baseline.snapshotDate,
+      latestDate: latest.snapshotDate,
+      daysSpan,
+      hardcorePoints: latest.hardcorePoints - baseline.hardcorePoints,
+      casualPoints: latest.casualPoints - baseline.casualPoints,
+      retroPoints: latest.retroPoints - baseline.retroPoints,
+      platinum: latest.platinum - baseline.platinum,
+      completed: latest.completed - baseline.completed,
+      gold: latest.gold - baseline.gold,
+      silver: latest.silver - baseline.silver,
+      totalTrophies: latestTotal - baseTotal,
+      earnedHc: latest.earnedHc - baseline.earnedHc,
+    },
+  };
+}
+
+const TROPHY_RANK: Record<TrophyKind, number> = {
+  platinum: 4,
+  completed: 3,
+  gold: 2,
+  silver: 1,
+};
+
+/** Pure comparison between two public RetroAchievements shelves. */
+export function buildComparePayload(
+  aShelf: ProfileShelfPayload,
+  bShelf: ProfileShelfPayload,
+): ComparePayload {
+  const aTrophies = new Map(aShelf.trophies.map((t) => [t.gameId, t]));
+  const bTrophies = new Map(bShelf.trophies.map((t) => [t.gameId, t]));
+  const aProg = new Map(aShelf.unfinished.map((u) => [u.gameId, u]));
+  const bProg = new Map(bShelf.unfinished.map((u) => [u.gameId, u]));
+
+  const allGameIds = new Set<number>([
+    ...aTrophies.keys(),
+    ...bTrophies.keys(),
+    ...aProg.keys(),
+    ...bProg.keys(),
+  ]);
+
+  const sharedGames: SharedGameComparison[] = [];
+  let bothMasteredCount = 0;
+  let aLeadsCount = 0;
+  let bLeadsCount = 0;
+
+  for (const gameId of allGameIds) {
+    const at = aTrophies.get(gameId);
+    const bt = bTrophies.get(gameId);
+    const au = aProg.get(gameId);
+    const bu = bProg.get(gameId);
+    const hasA = Boolean(at || au);
+    const hasB = Boolean(bt || bu);
+    if (!hasA || !hasB) continue;
+
+    const aRank = at ? TROPHY_RANK[at.trophyKind] : 0;
+    const bRank = bt ? TROPHY_RANK[bt.trophyKind] : 0;
+    const aHc = at?.numAwardedHardcore ?? au?.numAwardedHardcore ?? 0;
+    const bHc = bt?.numAwardedHardcore ?? bu?.numAwardedHardcore ?? 0;
+    const maxPossible = Math.max(at?.maxPossible ?? 0, bt?.maxPossible ?? 0, au?.maxPossible ?? 0, bu?.maxPossible ?? 0);
+
+    let leader: 'a' | 'b' | 'tie' = 'tie';
+    if (aRank > bRank || (aRank === bRank && aHc > bHc)) {
+      leader = 'a';
+      aLeadsCount += 1;
+    } else if (bRank > aRank || (aRank === bRank && bHc > aHc)) {
+      leader = 'b';
+      bLeadsCount += 1;
+    }
+    if (at?.trophyKind === 'platinum' && bt?.trophyKind === 'platinum') {
+      bothMasteredCount += 1;
+    }
+
+    const ref = at ?? bt ?? au ?? bu!;
+    sharedGames.push({
+      gameId,
+      title: ref.title,
+      consoleName: ref.consoleName,
+      aKind: at?.trophyKind ?? null,
+      bKind: bt?.trophyKind ?? null,
+      aHardcore: aHc,
+      bHardcore: bHc,
+      maxPossible,
+      leader,
+    });
+  }
+
+  sharedGames.sort((x, y) => {
+    const score = (g: SharedGameComparison) => (g.aKind ? TROPHY_RANK[g.aKind] : 0) + (g.bKind ? TROPHY_RANK[g.bKind] : 0);
+    return score(y) - score(x) || x.title.localeCompare(y.title);
+  });
+
+  const aUniqueMasteries = aShelf.trophies.filter(
+    (t) => t.trophyKind === 'platinum' && bTrophies.get(t.gameId)?.trophyKind !== 'platinum',
+  );
+  const bUniqueMasteries = bShelf.trophies.filter(
+    (t) => t.trophyKind === 'platinum' && aTrophies.get(t.gameId)?.trophyKind !== 'platinum',
+  );
+
+  return {
+    a: aShelf.profile,
+    b: bShelf.profile,
+    sharedCount: sharedGames.length,
+    bothMasteredCount,
+    aLeadsCount,
+    bLeadsCount,
+    sharedGames: sharedGames.slice(0, 60),
+    aUniqueMasteries: aUniqueMasteries.slice(0, 12),
+    bUniqueMasteries: bUniqueMasteries.slice(0, 12),
+  };
 }

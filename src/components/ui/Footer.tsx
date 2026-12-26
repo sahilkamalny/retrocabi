@@ -17,7 +17,13 @@ export function Footer() {
           </a>{' '}
           data. Not affiliated with RetroAchievements or Sony.
         </p>
-        <nav aria-label="Footer links" className="flex items-center gap-6">
+        <nav aria-label="Footer links" className="flex flex-wrap items-center gap-5">
+          <Link href="/compare" className="hover:text-[#F2F3F5] transition">
+            Compare
+          </Link>
+          <Link href="/friends" className="hover:text-[#F2F3F5] transition">
+            Watchlist
+          </Link>
           <Link href="/privacy" className="hover:text-[#F2F3F5] transition">
             Privacy
           </Link>

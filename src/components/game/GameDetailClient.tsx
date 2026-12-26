@@ -9,9 +9,11 @@ import {
   ExternalLink,
   Lock,
   MessageSquare,
+  Pin,
   Share2,
 } from 'lucide-react';
-import type { GameDetailPayload, NormalizedAchievement, UserPreferences } from '@/lib/domain/types';
+import type { GameDetailPayload, NormalizedAchievement, PinnedAchievementItem, UserPreferences } from '@/lib/domain/types';
+import { APP_CONFIG } from '@/lib/config';
 import { formatDurationCompact, formatRetroRatio } from '@/lib/domain/rules';
 import {
   getGuestPreferences,
@@ -54,6 +56,46 @@ export function GameDetailClient({
   const [filter, setFilter] = useState<AchFilter>('all');
   const [showToast, setShowToast] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [pinnedAchs, setPinnedAchs] = useState<PinnedAchievementItem[]>([]);
+  const [csrfToken, setCsrfToken] = useState<string | null>(null);
+  const [editingNoteAchId, setEditingNoteAchId] = useState<number | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setPinnedAchs(getGuestPreferences().showcase.pinnedAchievements);
+    }, 0);
+    fetch('/api/me', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((me: { csrfToken?: string; preferences?: UserPreferences } | null) => {
+        if (me?.csrfToken) setCsrfToken(me.csrfToken);
+        if (me?.preferences?.showcase?.pinnedAchievements) {
+          setPinnedAchs(me.preferences.showcase.pinnedAchievements);
+        }
+      })
+      .catch(() => {});
+    return () => window.clearTimeout(t);
+  }, []);
+
+  const persistPinnedAchs = (nextList: PinnedAchievementItem[]) => {
+    setPinnedAchs(nextList);
+    const current = getGuestPreferences();
+    const updatedPrefs: UserPreferences = {
+      ...current,
+      showcase: { ...current.showcase, pinnedAchievements: nextList },
+    };
+    saveGuestPreferences(updatedPrefs);
+    if (csrfToken) {
+      fetch('/api/me/preferences', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-csrf-token': csrfToken,
+        },
+        body: JSON.stringify({ preferences: updatedPrefs }),
+      }).catch(() => {});
+    }
+  };
 
   useEffect(() => {
     const saved = getGuestPreferences();
@@ -515,7 +557,78 @@ export function GameDetailClient({
                         RA
                         <ExternalLink className="h-3 w-3" aria-hidden="true" />
                       </a>
+                      {ach.earned && (
+                        (() => {
+                          const isPinned = pinnedAchs.some((p) => p.achievementId === ach.id && p.gameId === detail.gameId);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isPinned) {
+                                  persistPinnedAchs(pinnedAchs.filter((p) => !(p.achievementId === ach.id && p.gameId === detail.gameId)));
+                                  setEditingNoteAchId(null);
+                                } else {
+                                  const existingNote = '';
+                                  setNoteDraft(existingNote);
+                                  setEditingNoteAchId(ach.id);
+                                }
+                              }}
+                              className={`inline-flex cursor-pointer items-center gap-1 transition ${
+                                isPinned ? 'text-[#9FB6DA]' : 'text-[#838A96] hover:text-[#F2F3F5]'
+                              }`}
+                            >
+                              <Pin className="h-3 w-3" aria-hidden="true" />
+                              {isPinned ? 'Highlighted' : 'Highlight'}
+                            </button>
+                          );
+                        })()
+                      )}
                     </div>
+                    {ach.earned && editingNoteAchId === ach.id && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const nextItem: PinnedAchievementItem = {
+                            gameId: detail.gameId,
+                            achievementId: ach.id,
+                            title: ach.title,
+                            gameTitle: detail.title,
+                            badgeUrl: detail.isDemo ? null : ach.badgeUrl,
+                            note: noteDraft.trim().slice(0, APP_CONFIG.maxShowcaseNoteLen) || undefined,
+                          };
+                          const deduped = pinnedAchs.filter(
+                            (p) => !(p.achievementId === ach.id && p.gameId === detail.gameId),
+                          );
+                          persistPinnedAchs([...deduped, nextItem].slice(0, APP_CONFIG.maxSharePins));
+                          setEditingNoteAchId(null);
+                          setNoteDraft('');
+                        }}
+                        className="mt-2.5 flex flex-wrap items-center gap-2"
+                      >
+                        <input
+                          type="text"
+                          value={noteDraft}
+                          onChange={(e) => setNoteDraft(e.target.value)}
+                          maxLength={APP_CONFIG.maxShowcaseNoteLen}
+                          placeholder='Optional caption (e.g. "First no-damage clear")'
+                          aria-label="Showcase caption note"
+                          className="h-8 min-w-[210px] flex-1 rounded-md border border-white/14 bg-[#111214] px-2.5 text-xs text-[#F2F3F5] placeholder:text-[#838A96]"
+                        />
+                        <button
+                          type="submit"
+                          className="h-8 cursor-pointer rounded-md bg-[#F2F3F5] px-3 text-xs font-semibold text-[#111214]"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingNoteAchId(null)}
+                          className="h-8 cursor-pointer px-2 text-xs text-[#838A96] hover:text-[#F2F3F5]"
+                        >
+                          Cancel
+                        </button>
+                      </form>
+                    )}
                   </div>
                 </li>
               );

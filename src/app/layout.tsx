@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Instrument_Sans, JetBrains_Mono } from 'next/font/google';
 import { APP_CONFIG, getSiteUrl } from '@/lib/config';
 import { LiveAnnouncerProvider } from '@/components/ui/LiveAnnouncer';
+import { ServiceWorkerRegister } from '@/components/ui/ServiceWorkerRegister';
 import './globals.css';
 
 const instrumentSans = Instrument_Sans({
@@ -79,6 +80,7 @@ export default function RootLayout({
           Skip to content
         </a>
         <LiveAnnouncerProvider>
+          <ServiceWorkerRegister />
           <div id="main-content" className="flex min-h-dvh flex-col">
             {children}
           </div>

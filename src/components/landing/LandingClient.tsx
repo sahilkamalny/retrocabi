@@ -67,6 +67,9 @@ export function LandingClient({
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4">
           <Wordmark />
           <nav aria-label="Primary" className="flex items-center gap-6 text-sm text-[#A4AAB4]">
+            <Link href="/compare" className="inline-flex min-h-11 items-center transition hover:text-[#F2F3F5]">
+              Compare
+            </Link>
             <button
               type="button"
               onClick={() => setAboutOpen(true)}

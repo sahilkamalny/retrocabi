@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Download, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Download, ExternalLink } from 'lucide-react';
 import type { ProfileShelfPayload, StatsPayload } from '@/lib/domain/types';
+import { APP_CONFIG } from '@/lib/config';
 import { Wordmark } from '@/components/ui/Wordmark';
 import { Footer } from '@/components/ui/Footer';
 import { LocalTime } from '@/components/ui/LocalTime';
@@ -20,6 +21,9 @@ export function StatsClient({
 }) {
   const [mosaicNumbers, setMosaicNumbers] = useState(true);
   const [mosaicWatermark, setMosaicWatermark] = useState(true);
+  const [mosaicMode, setMosaicMode] = useState<'trophies' | 'boxart'>('trophies');
+  const [badgeCompact, setBadgeCompact] = useState(false);
+  const [copiedBadge, setCopiedBadge] = useState(false);
 
   const groupedLog = useMemo(() => {
     const map = new Map<string, StatsPayload['trophyLog']>();
@@ -36,9 +40,10 @@ export function StatsClient({
   const maxYearCount = Math.max(1, ...stats.byYear.map((y) => y.count));
   const maxActivity = Math.max(1, ...stats.activityDays.map((d) => d.count));
 
-  const mosaicUrl = `/api/og/mosaic/${encodeURIComponent(routeHandle)}?nums=${mosaicNumbers ? 1 : 0}&wm=${mosaicWatermark ? 1 : 0}`;
+  const mosaicUrl = `/api/og/mosaic/${encodeURIComponent(routeHandle)}?nums=${mosaicNumbers ? 1 : 0}&wm=${mosaicWatermark ? 1 : 0}&mode=${mosaicMode}`;
   const storyUrl = `/api/og/story/${encodeURIComponent(routeHandle)}`;
   const shelfCardUrl = `/api/og/shelf/${encodeURIComponent(routeHandle)}`;
+  const badgePath = `/api/badge/${encodeURIComponent(routeHandle)}${badgeCompact ? '?style=compact' : ''}`;
 
   return (
     <div className="flex min-h-dvh flex-col bg-[#111214]">
@@ -132,6 +137,26 @@ export function StatsClient({
               <p className="mt-1 text-xs text-[#838A96]">Shareable PNG snapshots.</p>
             </div>
             <div className="flex flex-wrap items-center gap-4 text-xs text-[#A4AAB4]">
+              <div className="inline-flex rounded-md border border-white/[0.1] p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setMosaicMode('trophies')}
+                  className={`cursor-pointer rounded px-2 py-1 transition ${
+                    mosaicMode === 'trophies' ? 'bg-white/[0.1] text-[#F2F3F5]' : 'text-[#838A96]'
+                  }`}
+                >
+                  3D trophies
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMosaicMode('boxart')}
+                  className={`cursor-pointer rounded px-2 py-1 transition ${
+                    mosaicMode === 'boxart' ? 'bg-white/[0.1] text-[#F2F3F5]' : 'text-[#838A96]'
+                  }`}
+                >
+                  Box art
+                </button>
+              </div>
               <label className="flex cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
@@ -164,7 +189,7 @@ export function StatsClient({
             </a>
             <a
               href={mosaicUrl}
-              download={`${shelf.profile.username}-mosaic.png`}
+              download={`${shelf.profile.username}-mosaic-${mosaicMode}.png`}
               className="inline-flex min-h-10 items-center gap-2 rounded-md border border-white/14 px-4 text-xs font-medium text-[#F2F3F5] transition hover:bg-white/[0.05]"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -178,6 +203,49 @@ export function StatsClient({
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Story PNG
             </a>
+          </div>
+
+          {/* Embeddable pure-SVG badge */}
+          <div className="mt-8 border-t border-white/[0.06] pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-medium text-[#F2F3F5]">Embeddable SVG badge</h3>
+                <p className="mt-0.5 text-xs text-[#838A96]">
+                  Drop into a GitHub README or forum signature via <code className="font-mono text-[#A4AAB4]">&lt;img&gt;</code>.
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[#A4AAB4]">
+                  <input
+                    type="checkbox"
+                    checked={badgeCompact}
+                    onChange={(e) => setBadgeCompact(e.target.checked)}
+                    className="accent-[#E3E9F2]"
+                  />
+                  Compact
+                </label>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const md = `[![${shelf.profile.username} on ${APP_CONFIG.name}](${APP_CONFIG.defaultSiteUrl}${badgePath})](${APP_CONFIG.defaultSiteUrl}/u/${encodeURIComponent(routeHandle)})`;
+                    await navigator.clipboard.writeText(md).catch(() => {});
+                    setCopiedBadge(true);
+                    window.setTimeout(() => setCopiedBadge(false), 1800);
+                  }}
+                  className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-white/14 px-3 text-xs text-[#F2F3F5] hover:bg-white/[0.05]"
+                >
+                  {copiedBadge ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedBadge ? 'Copied' : 'Copy Markdown'}
+                </button>
+              </div>
+            </div>
+            <div className="mt-4 overflow-x-auto">
+              <img
+                src={badgePath}
+                alt={`${shelf.profile.username} embeddable trophy badge`}
+                className="max-w-full"
+              />
+            </div>
           </div>
         </section>
 

@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import type { UserPreferences } from '@/lib/domain/types';
+import type { ProgressSnapshot, UserPreferences, WatchlistEntry } from '@/lib/domain/types';
 
 export interface AccountRecord {
   ulid: string;
@@ -65,6 +65,11 @@ export interface DurableDatabase {
   revokeAllSessionsForUser(ulid: string, revokedAt: string): Promise<void>;
   isOptedOut(ulid: string): Promise<boolean>;
   addOptOut(ulid: string, reason?: string): Promise<void>;
+  upsertProgressSnapshot(ulid: string, snapshot: ProgressSnapshot): Promise<void>;
+  getProgressSnapshots(ulid: string, limit?: number): Promise<ProgressSnapshot[]>;
+  getWatchlist(ownerUlid: string): Promise<WatchlistEntry[]>;
+  upsertWatchlistEntry(ownerUlid: string, entry: WatchlistEntry): Promise<void>;
+  removeWatchlistEntry(ownerUlid: string, friendUlid: string): Promise<void>;
   cleanupExpired(nowIso: string): Promise<void>;
   ping(): Promise<boolean>;
 }
@@ -74,6 +79,7 @@ interface SqliteDbLike {
   prepare(sql: string): {
     run(...params: unknown[]): { changes: number };
     get(...params: unknown[]): Record<string, unknown> | undefined;
+    all(...params: unknown[]): Array<Record<string, unknown>>;
   };
 }
 
@@ -145,6 +151,41 @@ class SqliteDatabase implements DurableDatabase {
         INSERT INTO schema_migrations (version, applied_at) VALUES (1, '${new Date().toISOString()}');
       `);
     }
+    const v2 = this.db
+      .prepare('SELECT version FROM schema_migrations WHERE version = 2')
+      .get();
+    if (!v2) {
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS progress_snapshots (
+          ulid TEXT NOT NULL,
+          snapshot_date TEXT NOT NULL,
+          hardcore_points INTEGER NOT NULL,
+          casual_points INTEGER NOT NULL,
+          retro_points INTEGER NOT NULL,
+          platinum INTEGER NOT NULL,
+          completed INTEGER NOT NULL,
+          gold INTEGER NOT NULL,
+          silver INTEGER NOT NULL,
+          earned_hc INTEGER NOT NULL,
+          earned_all INTEGER NOT NULL,
+          captured_at TEXT NOT NULL,
+          PRIMARY KEY (ulid, snapshot_date),
+          FOREIGN KEY (ulid) REFERENCES accounts(ulid) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_snapshots_ulid_date ON progress_snapshots(ulid, snapshot_date DESC);
+        CREATE TABLE IF NOT EXISTS friends_watchlist (
+          owner_ulid TEXT NOT NULL,
+          friend_ulid TEXT NOT NULL,
+          friend_username TEXT NOT NULL,
+          note TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL,
+          PRIMARY KEY (owner_ulid, friend_ulid),
+          FOREIGN KEY (owner_ulid) REFERENCES accounts(ulid) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_watchlist_owner ON friends_watchlist(owner_ulid, created_at ASC);
+        INSERT INTO schema_migrations (version, applied_at) VALUES (2, '${new Date().toISOString()}');
+      `);
+    }
   }
 
   async getAccount(ulid: string): Promise<AccountRecord | null> {
@@ -185,6 +226,8 @@ class SqliteDatabase implements DurableDatabase {
 
   async deleteAccount(ulid: string): Promise<void> {
     const key = ulid.toUpperCase();
+    this.db.prepare('DELETE FROM friends_watchlist WHERE owner_ulid = ? OR friend_ulid = ?').run(key, key);
+    this.db.prepare('DELETE FROM progress_snapshots WHERE ulid = ?').run(key);
     this.db.prepare('DELETE FROM sessions WHERE ulid = ?').run(key);
     this.db.prepare('DELETE FROM challenges WHERE ulid = ?').run(key);
     this.db.prepare('DELETE FROM accounts WHERE ulid = ?').run(key);
@@ -298,6 +341,96 @@ class SqliteDatabase implements DurableDatabase {
     await this.deleteAccount(key);
   }
 
+  async upsertProgressSnapshot(ulid: string, snapshot: ProgressSnapshot): Promise<void> {
+    this.db
+      .prepare(`
+        INSERT INTO progress_snapshots (
+          ulid, snapshot_date, hardcore_points, casual_points, retro_points,
+          platinum, completed, gold, silver, earned_hc, earned_all, captured_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(ulid, snapshot_date) DO UPDATE SET
+          hardcore_points = excluded.hardcore_points,
+          casual_points = excluded.casual_points,
+          retro_points = excluded.retro_points,
+          platinum = excluded.platinum,
+          completed = excluded.completed,
+          gold = excluded.gold,
+          silver = excluded.silver,
+          earned_hc = excluded.earned_hc,
+          earned_all = excluded.earned_all,
+          captured_at = excluded.captured_at
+      `)
+      .run(
+        ulid.toUpperCase(),
+        snapshot.snapshotDate,
+        snapshot.hardcorePoints,
+        snapshot.casualPoints,
+        snapshot.retroPoints,
+        snapshot.platinum,
+        snapshot.completed,
+        snapshot.gold,
+        snapshot.silver,
+        snapshot.earnedHc,
+        snapshot.earnedAll,
+        snapshot.capturedAt,
+      );
+  }
+
+  async getProgressSnapshots(ulid: string, limit = 60): Promise<ProgressSnapshot[]> {
+    const rows = this.db
+      .prepare('SELECT * FROM progress_snapshots WHERE ulid = ? ORDER BY snapshot_date DESC LIMIT ?')
+      .all(ulid.toUpperCase(), Math.max(1, Math.min(365, Math.trunc(limit))));
+    return rows.map((r) => ({
+      snapshotDate: String(r.snapshot_date),
+      hardcorePoints: Number(r.hardcore_points),
+      casualPoints: Number(r.casual_points),
+      retroPoints: Number(r.retro_points),
+      platinum: Number(r.platinum),
+      completed: Number(r.completed),
+      gold: Number(r.gold),
+      silver: Number(r.silver),
+      earnedHc: Number(r.earned_hc),
+      earnedAll: Number(r.earned_all),
+      capturedAt: String(r.captured_at),
+    }));
+  }
+
+  async getWatchlist(ownerUlid: string): Promise<WatchlistEntry[]> {
+    const rows = this.db
+      .prepare('SELECT * FROM friends_watchlist WHERE owner_ulid = ? ORDER BY created_at ASC')
+      .all(ownerUlid.toUpperCase());
+    return rows.map((r) => ({
+      friendUlid: String(r.friend_ulid),
+      friendUsername: String(r.friend_username),
+      note: String(r.note ?? ''),
+      createdAt: String(r.created_at),
+    }));
+  }
+
+  async upsertWatchlistEntry(ownerUlid: string, entry: WatchlistEntry): Promise<void> {
+    this.db
+      .prepare(`
+        INSERT INTO friends_watchlist (owner_ulid, friend_ulid, friend_username, note, created_at)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(owner_ulid, friend_ulid) DO UPDATE SET
+          friend_username = excluded.friend_username,
+          note = excluded.note
+      `)
+      .run(
+        ownerUlid.toUpperCase(),
+        entry.friendUlid.toUpperCase(),
+        entry.friendUsername,
+        entry.note,
+        entry.createdAt,
+      );
+  }
+
+  async removeWatchlistEntry(ownerUlid: string, friendUlid: string): Promise<void> {
+    this.db
+      .prepare('DELETE FROM friends_watchlist WHERE owner_ulid = ? AND friend_ulid = ?')
+      .run(ownerUlid.toUpperCase(), friendUlid.toUpperCase());
+  }
+
   async cleanupExpired(nowIso: string): Promise<void> {
     this.db
       .prepare('DELETE FROM challenges WHERE expires_at < ? OR consumed_at IS NOT NULL')
@@ -371,6 +504,37 @@ class PostgresDatabase implements DurableDatabase {
         INSERT INTO schema_migrations (version, applied_at) VALUES (1, NOW()) ON CONFLICT DO NOTHING;
       `);
     }
+    const v2 = await pool.query('SELECT version FROM schema_migrations WHERE version = 2');
+    if (v2.rows.length === 0) {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS progress_snapshots (
+          ulid TEXT NOT NULL REFERENCES accounts(ulid) ON DELETE CASCADE,
+          snapshot_date TEXT NOT NULL,
+          hardcore_points INTEGER NOT NULL,
+          casual_points INTEGER NOT NULL,
+          retro_points INTEGER NOT NULL,
+          platinum INTEGER NOT NULL,
+          completed INTEGER NOT NULL,
+          gold INTEGER NOT NULL,
+          silver INTEGER NOT NULL,
+          earned_hc INTEGER NOT NULL,
+          earned_all INTEGER NOT NULL,
+          captured_at TIMESTAMPTZ NOT NULL,
+          PRIMARY KEY (ulid, snapshot_date)
+        );
+        CREATE INDEX IF NOT EXISTS idx_snapshots_ulid_date ON progress_snapshots(ulid, snapshot_date DESC);
+        CREATE TABLE IF NOT EXISTS friends_watchlist (
+          owner_ulid TEXT NOT NULL REFERENCES accounts(ulid) ON DELETE CASCADE,
+          friend_ulid TEXT NOT NULL,
+          friend_username TEXT NOT NULL,
+          note TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL,
+          PRIMARY KEY (owner_ulid, friend_ulid)
+        );
+        CREATE INDEX IF NOT EXISTS idx_watchlist_owner ON friends_watchlist(owner_ulid, created_at ASC);
+        INSERT INTO schema_migrations (version, applied_at) VALUES (2, NOW()) ON CONFLICT DO NOTHING;
+      `);
+    }
     this.migrated = true;
     return pool;
   }
@@ -407,6 +571,8 @@ class PostgresDatabase implements DurableDatabase {
   async deleteAccount(ulid: string): Promise<void> {
     const pool = await this.ensureMigrated();
     const key = ulid.toUpperCase();
+    await pool.query('DELETE FROM friends_watchlist WHERE owner_ulid = $1 OR friend_ulid = $1', [key]);
+    await pool.query('DELETE FROM progress_snapshots WHERE ulid = $1', [key]);
     await pool.query('DELETE FROM sessions WHERE ulid = $1', [key]);
     await pool.query('DELETE FROM challenges WHERE ulid = $1', [key]);
     await pool.query('DELETE FROM accounts WHERE ulid = $1', [key]);
@@ -509,6 +675,96 @@ class PostgresDatabase implements DurableDatabase {
       [key, reason],
     );
     await this.deleteAccount(key);
+  }
+
+  async upsertProgressSnapshot(ulid: string, snapshot: ProgressSnapshot): Promise<void> {
+    const pool = await this.ensureMigrated();
+    await pool.query(
+      `INSERT INTO progress_snapshots (
+        ulid, snapshot_date, hardcore_points, casual_points, retro_points,
+        platinum, completed, gold, silver, earned_hc, earned_all, captured_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      ON CONFLICT (ulid, snapshot_date) DO UPDATE SET
+        hardcore_points = EXCLUDED.hardcore_points,
+        casual_points = EXCLUDED.casual_points,
+        retro_points = EXCLUDED.retro_points,
+        platinum = EXCLUDED.platinum,
+        completed = EXCLUDED.completed,
+        gold = EXCLUDED.gold,
+        silver = EXCLUDED.silver,
+        earned_hc = EXCLUDED.earned_hc,
+        earned_all = EXCLUDED.earned_all,
+        captured_at = EXCLUDED.captured_at`,
+      [
+        ulid.toUpperCase(),
+        snapshot.snapshotDate,
+        snapshot.hardcorePoints,
+        snapshot.casualPoints,
+        snapshot.retroPoints,
+        snapshot.platinum,
+        snapshot.completed,
+        snapshot.gold,
+        snapshot.silver,
+        snapshot.earnedHc,
+        snapshot.earnedAll,
+        snapshot.capturedAt,
+      ],
+    );
+  }
+
+  async getProgressSnapshots(ulid: string, limit = 60): Promise<ProgressSnapshot[]> {
+    const pool = await this.ensureMigrated();
+    const { rows } = await pool.query(
+      'SELECT * FROM progress_snapshots WHERE ulid = $1 ORDER BY snapshot_date DESC LIMIT $2',
+      [ulid.toUpperCase(), Math.max(1, Math.min(365, Math.trunc(limit)))],
+    );
+    return rows.map((r) => ({
+      snapshotDate: r.snapshot_date,
+      hardcorePoints: Number(r.hardcore_points),
+      casualPoints: Number(r.casual_points),
+      retroPoints: Number(r.retro_points),
+      platinum: Number(r.platinum),
+      completed: Number(r.completed),
+      gold: Number(r.gold),
+      silver: Number(r.silver),
+      earnedHc: Number(r.earned_hc),
+      earnedAll: Number(r.earned_all),
+      capturedAt: new Date(r.captured_at).toISOString(),
+    }));
+  }
+
+  async getWatchlist(ownerUlid: string): Promise<WatchlistEntry[]> {
+    const pool = await this.ensureMigrated();
+    const { rows } = await pool.query(
+      'SELECT * FROM friends_watchlist WHERE owner_ulid = $1 ORDER BY created_at ASC',
+      [ownerUlid.toUpperCase()],
+    );
+    return rows.map((r) => ({
+      friendUlid: r.friend_ulid,
+      friendUsername: r.friend_username,
+      note: r.note ?? '',
+      createdAt: new Date(r.created_at).toISOString(),
+    }));
+  }
+
+  async upsertWatchlistEntry(ownerUlid: string, entry: WatchlistEntry): Promise<void> {
+    const pool = await this.ensureMigrated();
+    await pool.query(
+      `INSERT INTO friends_watchlist (owner_ulid, friend_ulid, friend_username, note, created_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (owner_ulid, friend_ulid) DO UPDATE SET
+         friend_username = EXCLUDED.friend_username,
+         note = EXCLUDED.note`,
+      [ownerUlid.toUpperCase(), entry.friendUlid.toUpperCase(), entry.friendUsername, entry.note, entry.createdAt],
+    );
+  }
+
+  async removeWatchlistEntry(ownerUlid: string, friendUlid: string): Promise<void> {
+    const pool = await this.ensureMigrated();
+    await pool.query(
+      'DELETE FROM friends_watchlist WHERE owner_ulid = $1 AND friend_ulid = $2',
+      [ownerUlid.toUpperCase(), friendUlid.toUpperCase()],
+    );
   }
 
   async cleanupExpired(nowIso: string): Promise<void> {

@@ -56,4 +56,4 @@ Static renders share **one fixed camera** (`fov: 30, pos: [0, 1.48, 5.15], lookA
 ## 5. Milestones & Gate
 1. **M1–M6 (Done)**: Repo memory, live RA verification, full P0 + P1 app, motto sign-in, 4 `next/og` routes, legal/ops pages, CI.
 2. **Pre-P2 Revisions (Done)**: Unified round 3D plinths (`1.75`/`2.28`), calm graphite gallery, physical `<ShelfLedge />`, conflict-free 360° orbit, ascending OG cards, cover art everywhere, earned-only achievement trophy art, decluttered stats, docs/README sync, `17/17` Vitest & `28/28` 4-browser E2E pass, pushed to private GitHub repo `sahilkamalny/retrocabi`.
-3. **P2 (Held until approved)**: Compare two players, embeddable badge, optional themes, offline service worker.
+3. **P2 + Logged-In Features (Done)**: MIT `LICENSE`, DB v2 (`progress_snapshots` + `friends_watchlist`), showcase achievement captions & favorite ordering, `/compare`, `/friends`, `/api/badge/[handle]` pure-SVG badge, `?mode=boxart` mosaic toggle, 4 shelf material themes (`vault`/`obsidian`/`brass`/`frost`), `Easy to finish` discovery filter, offline service worker (`public/sw.js`).

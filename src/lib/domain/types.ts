@@ -265,11 +265,97 @@ export interface StatsPayload {
   isDemo: boolean;
 }
 
+export type ShelfTheme = 'vault' | 'obsidian' | 'brass' | 'frost';
+
+export interface PinnedAchievementItem {
+  gameId: number;
+  achievementId: number;
+  title?: string;
+  gameTitle?: string;
+  badgeUrl?: string | null;
+  note?: string;
+}
+
 export interface OwnerShowcase {
   pinnedGameIds: number[];
-  pinnedAchievements: Array<{ gameId: number; achievementId: number; title?: string; badgeUrl?: string | null }>;
+  pinnedAchievements: PinnedAchievementItem[];
   equippedTitle: { gameId: number; achievementId: number; label: string } | null;
-  theme: 'vault' | 'obsidian' | 'brass' | 'frost';
+  theme: ShelfTheme;
+}
+
+export interface ProgressSnapshot {
+  snapshotDate: string; // YYYY-MM-DD (UTC)
+  hardcorePoints: number;
+  casualPoints: number;
+  retroPoints: number;
+  platinum: number;
+  completed: number;
+  gold: number;
+  silver: number;
+  earnedHc: number;
+  earnedAll: number;
+  capturedAt: string;
+}
+
+export interface ProgressDelta {
+  baselineDate: string;
+  latestDate: string;
+  daysSpan: number;
+  hardcorePoints: number;
+  casualPoints: number;
+  retroPoints: number;
+  platinum: number;
+  completed: number;
+  gold: number;
+  silver: number;
+  totalTrophies: number;
+  earnedHc: number;
+}
+
+export interface WatchlistEntry {
+  friendUlid: string;
+  friendUsername: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface WatchlistFeedItem extends WatchlistEntry {
+  avatarUrl: string | null;
+  hardcorePoints: number;
+  shelfLevel: number;
+  trophyCounts: TrophyCounts;
+  recentTrophies: Array<{
+    gameId: number;
+    title: string;
+    consoleName: string;
+    trophyKind: TrophyKind;
+    awardedAt: string | null;
+  }>;
+  unavailable?: boolean;
+}
+
+export interface SharedGameComparison {
+  gameId: number;
+  title: string;
+  consoleName: string;
+  aKind: TrophyKind | null;
+  bKind: TrophyKind | null;
+  aHardcore: number;
+  bHardcore: number;
+  maxPossible: number;
+  leader: 'a' | 'b' | 'tie';
+}
+
+export interface ComparePayload {
+  a: ProfileSummary;
+  b: ProfileSummary;
+  sharedCount: number;
+  bothMasteredCount: number;
+  aLeadsCount: number;
+  bLeadsCount: number;
+  sharedGames: SharedGameComparison[];
+  aUniqueMasteries: ShelfTrophy[];
+  bUniqueMasteries: ShelfTrophy[];
 }
 
 export interface UserPreferences {

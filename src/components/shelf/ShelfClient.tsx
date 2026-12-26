@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import {
+  ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
   BarChart3,
   Bookmark,
@@ -17,11 +19,21 @@ import {
   Share2,
   SlidersHorizontal,
   Star,
+  UserPlus,
+  Users,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import type { ProfileShelfPayload, ShelfTrophy, UnfinishedGame, UserPreferences } from '@/lib/domain/types';
+import type {
+  PinnedAchievementItem,
+  ProfileShelfPayload,
+  ProgressDelta,
+  ShelfTheme,
+  ShelfTrophy,
+  UnfinishedGame,
+  UserPreferences,
+} from '@/lib/domain/types';
 import { formatDurationCompact, sortByDisplayOrder } from '@/lib/domain/rules';
 import {
   getGuestPreferences,
@@ -121,6 +133,14 @@ export function ShelfClient({
   const [newAwardsCeremony, setNewAwardsCeremony] = useState<ShelfTrophy[]>([]);
   const [gamepadConnected, setGamepadConnected] = useState(false);
   const [signedInUser, setSignedInUser] = useState<string | null>(null);
+  const [csrfToken, setCsrfToken] = useState<string | null>(null);
+  const [monthlyDelta, setMonthlyDelta] = useState<{ hasSnapshot: boolean; delta: ProgressDelta | null }>({
+    hasSnapshot: false,
+    delta: null,
+  });
+  const [isWatching, setIsWatching] = useState(false);
+  const [editingShowcase, setEditingShowcase] = useState(false);
+  const [easyOnlyUnfinished, setEasyOnlyUnfinished] = useState(false);
   const [nowMs, setNowMs] = useState(0);
   const [scrollMargin, setScrollMargin] = useState(0);
 
@@ -165,11 +185,35 @@ export function ShelfClient({
     if (signInEnabled) {
       fetch('/api/me', { credentials: 'same-origin' })
         .then((r) => (r.ok ? r.json() : null))
-        .then((me: { ulid?: string; preferences?: UserPreferences } | null) => {
+        .then((me: { ulid?: string; csrfToken?: string; preferences?: UserPreferences } | null) => {
           if (me?.ulid) {
             setSignedInUser(me.ulid);
-            if (me.preferences && me.ulid.toUpperCase() === profile.ulid.toUpperCase()) {
+            if (me.csrfToken) setCsrfToken(me.csrfToken);
+            const isOwner = me.ulid.toUpperCase() === profile.ulid.toUpperCase();
+            if (me.preferences && isOwner) {
               setPrefs(me.preferences);
+            }
+            if (isOwner && me.csrfToken && !profile.isDemo) {
+              fetch('/api/me/snapshots', {
+                method: 'POST',
+                headers: { 'x-csrf-token': me.csrfToken },
+              })
+                .then((sr) => (sr.ok ? sr.json() : null))
+                .then((sd: { latest?: unknown; delta30d?: ProgressDelta | null } | null) => {
+                  if (sd?.latest) {
+                    setMonthlyDelta({ hasSnapshot: true, delta: sd.delta30d ?? null });
+                  }
+                })
+                .catch(() => {});
+            } else if (!isOwner && !profile.isDemo) {
+              fetch('/api/me/watchlist', { credentials: 'same-origin' })
+                .then((wr) => (wr.ok ? wr.json() : null))
+                .then((wd: { entries?: Array<{ friendUlid: string }> } | null) => {
+                  if (wd?.entries?.some((e) => e.friendUlid.toUpperCase() === profile.ulid.toUpperCase())) {
+                    setIsWatching(true);
+                  }
+                })
+                .catch(() => {});
             }
           }
         })
@@ -177,7 +221,7 @@ export function ShelfClient({
     }
 
     return () => window.clearTimeout(hydrateTimer);
-  }, [initialData.trophies, profile.ulid, announce, signInEnabled]);
+  }, [initialData.trophies, profile.isDemo, profile.ulid, announce, signInEnabled]);
 
   useEffect(() => {
     if (profile.rank !== null || profile.isDemo) return;
@@ -196,17 +240,20 @@ export function ShelfClient({
       setPrefs((prev) => {
         const next = updater(prev);
         saveGuestPreferences(next);
-        if (signedInUser) {
+        if (signedInUser && csrfToken) {
           fetch('/api/me/preferences', {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'x-csrf-token': csrfToken,
+            },
             body: JSON.stringify({ preferences: next }),
           }).catch(() => {});
         }
         return next;
       });
     },
-    [signedInUser],
+    [csrfToken, signedInUser],
   );
 
   const filteredTrophies = useMemo(() => {
@@ -261,11 +308,38 @@ export function ShelfClient({
     [initialData.unfinished, prefs.chasingGameIds],
   );
 
+  const isProfileOwner = Boolean(signedInUser && signedInUser.toUpperCase() === profile.ulid.toUpperCase());
+
   const showcaseIds = useMemo(() => {
     if (previewPinGameIds.length > 0) return previewPinGameIds;
+    if (isProfileOwner) {
+      return prefs.showcase.pinnedGameIds.length > 0
+        ? prefs.showcase.pinnedGameIds
+        : (initialData.ownerShowcase?.pinnedGameIds ?? []);
+    }
     if (initialData.ownerShowcase?.pinnedGameIds?.length) return initialData.ownerShowcase.pinnedGameIds;
     return prefs.showcase.pinnedGameIds;
-  }, [initialData.ownerShowcase, prefs.showcase.pinnedGameIds, previewPinGameIds]);
+  }, [initialData.ownerShowcase, isProfileOwner, prefs.showcase.pinnedGameIds, previewPinGameIds]);
+
+  const showcaseAchievements = useMemo<PinnedAchievementItem[]>(() => {
+    if (isProfileOwner) {
+      return prefs.showcase.pinnedAchievements;
+    }
+    if (initialData.ownerShowcase?.pinnedAchievements?.length) {
+      return initialData.ownerShowcase.pinnedAchievements;
+    }
+    return prefs.showcase.pinnedAchievements;
+  }, [initialData.ownerShowcase, isProfileOwner, prefs.showcase.pinnedAchievements]);
+
+  const activeTheme: ShelfTheme =
+    isProfileOwner || profile.isDemo || !initialData.ownerShowcase?.theme
+      ? prefs.showcase.theme
+      : initialData.ownerShowcase.theme;
+
+  const filteredUnfinished = useMemo(() => {
+    if (!easyOnlyUnfinished) return initialData.unfinished;
+    return initialData.unfinished.filter((u) => u.completionPct >= 75 || u.remaining <= 5);
+  }, [easyOnlyUnfinished, initialData.unfinished]);
 
   const showcaseTrophies = useMemo(() => {
     const map = new Map(trophies.map((t) => [t.gameId, t]));
@@ -532,6 +606,85 @@ export function ShelfClient({
     });
   };
 
+  const handleMovePinGame = (index: number, delta: -1 | 1) => {
+    updatePrefs((prev) => {
+      const base = prev.showcase.pinnedGameIds.length > 0 ? prev.showcase.pinnedGameIds : showcaseIds;
+      const next = [...base];
+      const target = index + delta;
+      if (target < 0 || target >= next.length) return prev;
+      [next[index], next[target]] = [next[target]!, next[index]!];
+      return { ...prev, showcase: { ...prev.showcase, pinnedGameIds: next } };
+    });
+  };
+
+  const handleMovePinAch = (index: number, delta: -1 | 1) => {
+    updatePrefs((prev) => {
+      const source = prev.showcase.pinnedAchievements.length > 0 ? prev.showcase.pinnedAchievements : showcaseAchievements;
+      const next = [...source];
+      const target = index + delta;
+      if (target < 0 || target >= next.length) return prev;
+      [next[index], next[target]] = [next[target]!, next[index]!];
+      return { ...prev, showcase: { ...prev.showcase, pinnedAchievements: next } };
+    });
+  };
+
+  const handleUpdateAchNote = (achId: number, gameId: number, note: string) => {
+    updatePrefs((prev) => {
+      const source = prev.showcase.pinnedAchievements.length > 0 ? prev.showcase.pinnedAchievements : showcaseAchievements;
+      return {
+        ...prev,
+        showcase: {
+          ...prev.showcase,
+          pinnedAchievements: source.map((item) =>
+            item.achievementId === achId && item.gameId === gameId
+              ? { ...item, note: note.slice(0, APP_CONFIG.maxShowcaseNoteLen) }
+              : item,
+          ),
+        },
+      };
+    });
+  };
+
+  const handleRemovePinAch = (achId: number, gameId: number) => {
+    updatePrefs((prev) => {
+      const source = prev.showcase.pinnedAchievements.length > 0 ? prev.showcase.pinnedAchievements : showcaseAchievements;
+      return {
+        ...prev,
+        showcase: {
+          ...prev.showcase,
+          pinnedAchievements: source.filter(
+            (item) => !(item.achievementId === achId && item.gameId === gameId),
+          ),
+        },
+      };
+    });
+  };
+
+  const handleToggleWatch = async () => {
+    if (!signedInUser || !csrfToken || isProfileOwner || profile.isDemo) return;
+    if (isWatching) {
+      const r = await fetch('/api/me/watchlist', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+        body: JSON.stringify({ friendUlid: profile.ulid }),
+      });
+      if (r.ok) {
+        setIsWatching(false);
+        announce('Removed from watchlist.');
+      }
+    } else {
+      const r = await fetch('/api/me/watchlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+        body: JSON.stringify({ handle: profile.ulid }),
+      });
+      if (r.ok) {
+        setIsWatching(true);
+        announce('Added to watchlist.');
+      }
+    }
+  };
+
   const handleSignOut = async () => {
     try {
       await fetch('/api/auth/logout', {
@@ -603,7 +756,7 @@ export function ShelfClient({
     : null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#111214]">
+    <div data-shelf-theme={activeTheme} className="shelf-theme-root flex min-h-dvh flex-col">
       {/* Quiet single-blur sticky header */}
       <header className="overlay-glass sticky top-0 z-30 border-b border-white/[0.08] px-safe pt-safe">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4">
@@ -657,6 +810,22 @@ export function ShelfClient({
             >
               Stats
             </Link>
+            <Link
+              href={`/compare?a=${encodeURIComponent(routeHandle)}`}
+              className="hidden min-h-9 items-center gap-1 px-2.5 text-xs font-medium text-[#A4AAB4] transition hover:text-[#F2F3F5] lg:inline-flex"
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+              Compare
+            </Link>
+            {signedInUser && (
+              <Link
+                href="/friends"
+                className="hidden min-h-9 items-center gap-1 px-2.5 text-xs font-medium text-[#A4AAB4] transition hover:text-[#F2F3F5] lg:inline-flex"
+              >
+                <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                Friends
+              </Link>
+            )}
             {signInEnabled && (
               signedInUser ? (
                 <>
@@ -782,7 +951,27 @@ export function ShelfClient({
                     <Bookmark className={`h-3.5 w-3.5 ${isHome ? 'fill-current' : ''}`} aria-hidden="true" />
                     {isHome ? 'Saved' : 'Save as mine'}
                   </button>
+                  {signedInUser && !isProfileOwner && !profile.isDemo && (
+                    <button
+                      type="button"
+                      onClick={handleToggleWatch}
+                      className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-xs transition ${
+                        isWatching ? 'text-[#5499F0]' : 'text-[#838A96] hover:text-[#F2F3F5]'
+                      }`}
+                    >
+                      <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                      {isWatching ? 'Watching' : 'Watch'}
+                    </button>
+                  )}
                 </div>
+
+                {monthlyDelta.hasSnapshot && (
+                  <p className="mt-1.5 font-mono text-[11px] text-[#9FB6DA] tabular-nums">
+                    {monthlyDelta.delta
+                      ? `Last ${monthlyDelta.delta.daysSpan}d: ${monthlyDelta.delta.platinum >= 0 ? '+' : ''}${monthlyDelta.delta.platinum} Platinum · ${monthlyDelta.delta.hardcorePoints >= 0 ? '+' : ''}${monthlyDelta.delta.hardcorePoints.toLocaleString()} pts`
+                      : 'Snapshot saved — deltas appear as your progress updates.'}
+                  </p>
+                )}
 
                 {initialData.ownerShowcase?.equippedTitle?.label && (
                   <p className="mt-0.5 text-xs text-[#9FB6DA]">
@@ -849,44 +1038,157 @@ export function ShelfClient({
           </div>
         </section>
 
-        {/* Quiet Showcase row */}
-        {showcaseTrophies.length > 0 && (
+        {/* Quiet Showcase row (pinned games + highlighted achievements with notes & ordering) */}
+        {(showcaseTrophies.length > 0 || showcaseAchievements.length > 0) && (
           <section aria-label="Pinned showcase" className="border-b border-white/[0.08] py-4 lg:py-6">
             <div className="flex items-center justify-between gap-3">
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#838A96]">
                 <Pin className="h-3 w-3" aria-hidden="true" />
                 Pinned
               </span>
-              {signInEnabled && !signedInUser && (
-                <Link href={`/signin?next=${encodeURIComponent(`/u/${routeHandle}`)}`} className="text-xs text-[#A4AAB4] underline decoration-white/20 underline-offset-4 hover:text-[#F2F3F5]">
-                  Sign in to sync
-                </Link>
-              )}
+              <div className="flex items-center gap-4">
+                {(isProfileOwner || profile.isDemo || (!signedInUser && !initialData.ownerShowcase)) && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingShowcase((v) => !v)}
+                    className="cursor-pointer text-xs text-[#A4AAB4] hover:text-[#F2F3F5]"
+                  >
+                    {editingShowcase ? 'Done' : 'Edit'}
+                  </button>
+                )}
+                {signInEnabled && !signedInUser && (
+                  <Link href={`/signin?next=${encodeURIComponent(`/u/${routeHandle}`)}`} className="text-xs text-[#A4AAB4] underline decoration-white/20 underline-offset-4 hover:text-[#F2F3F5]">
+                    Sign in to sync
+                  </Link>
+                )}
+              </div>
             </div>
-            <div className="mt-3 flex gap-6 overflow-x-auto pb-1 pr-6 snap-x snap-mandatory [mask-image:linear-gradient(90deg,#000_88%,transparent)] lg:[mask-image:none] lg:pr-0">
-              {showcaseTrophies.map((t) => (
-                <button
-                  key={`pin-${t.gameId}`}
-                  type="button"
-                  onClick={() => openGamePage(t.gameId)}
-                  className="group snap-start flex shrink-0 cursor-pointer items-center gap-2.5 text-left"
-                >
-                  <img
-                    src={`/trophies/${t.trophyKind}.webp`}
-                    alt=""
-                    width={40}
-                    height={40}
-                    className="h-10 w-10 shrink-0 object-contain object-bottom transition group-hover:-translate-y-0.5 lg:h-11 lg:w-11"
-                  />
-                  <div className="min-w-0">
-                    <p className="max-w-[190px] truncate text-sm font-medium text-[#F2F3F5] group-hover:underline underline-offset-4 sm:max-w-[260px] lg:max-w-none">
-                      {t.title}
-                    </p>
-                    <p className="text-xs text-[#838A96]">{shortConsoleName(t.consoleName)}</p>
+
+            {showcaseTrophies.length > 0 && (
+              <div className="mt-3 flex gap-6 overflow-x-auto pb-1 pr-6 snap-x snap-mandatory [mask-image:linear-gradient(90deg,#000_88%,transparent)] lg:[mask-image:none] lg:pr-0">
+                {showcaseTrophies.map((t, idx) => (
+                  <div key={`pin-${t.gameId}`} className="snap-start flex shrink-0 items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openGamePage(t.gameId)}
+                      className="group flex cursor-pointer items-center gap-2.5 text-left"
+                    >
+                      <img
+                        src={`/trophies/${t.trophyKind}.webp`}
+                        alt=""
+                        width={40}
+                        height={40}
+                        className="h-10 w-10 shrink-0 object-contain object-bottom transition group-hover:-translate-y-0.5 lg:h-11 lg:w-11"
+                      />
+                      <div className="min-w-0">
+                        <p className="max-w-[190px] truncate text-sm font-medium text-[#F2F3F5] group-hover:underline underline-offset-4 sm:max-w-[260px] lg:max-w-none">
+                          {t.title}
+                        </p>
+                        <p className="text-xs text-[#838A96]">{shortConsoleName(t.consoleName)}</p>
+                      </div>
+                    </button>
+                    {editingShowcase && (
+                      <div className="flex items-center gap-1 text-[#838A96]">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMovePinGame(idx, -1)}
+                          aria-label={`Move ${t.title} left`}
+                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#F2F3F5] disabled:opacity-30"
+                        >
+                          <ArrowLeft className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === showcaseTrophies.length - 1}
+                          onClick={() => handleMovePinGame(idx, 1)}
+                          aria-label={`Move ${t.title} right`}
+                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#F2F3F5] disabled:opacity-30"
+                        >
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePin(t.gameId)}
+                          aria-label={`Unpin ${t.title}`}
+                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#E58A8A]"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    )}
                   </div>
-                </button>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
+
+            {showcaseAchievements.length > 0 && (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {showcaseAchievements.map((ach, idx) => (
+                  <div
+                    key={`pach-${ach.gameId}-${ach.achievementId}`}
+                    className="rounded-lg border border-white/[0.08] bg-[#17191D] p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <Link
+                        href={`/u/${encodeURIComponent(routeHandle)}/game/${ach.gameId}`}
+                        className="min-w-0 flex-1 hover:underline"
+                      >
+                        <p className="truncate text-xs font-semibold text-[#F2F3F5]">
+                          {ach.title ?? `Achievement #${ach.achievementId}`}
+                        </p>
+                        {ach.gameTitle && (
+                          <p className="truncate text-[11px] text-[#838A96]">{ach.gameTitle}</p>
+                        )}
+                      </Link>
+                      {editingShowcase && (
+                        <div className="flex shrink-0 items-center gap-1 text-[#838A96]">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMovePinAch(idx, -1)}
+                            aria-label="Move highlight earlier"
+                            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded border border-white/[0.1] disabled:opacity-30"
+                          >
+                            <ArrowLeft className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === showcaseAchievements.length - 1}
+                            onClick={() => handleMovePinAch(idx, 1)}
+                            aria-label="Move highlight later"
+                            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded border border-white/[0.1] disabled:opacity-30"
+                          >
+                            <ArrowRight className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePinAch(ach.achievementId, ach.gameId)}
+                            aria-label="Remove highlight"
+                            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#E58A8A]"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    {editingShowcase ? (
+                      <input
+                        type="text"
+                        value={ach.note ?? ''}
+                        maxLength={APP_CONFIG.maxShowcaseNoteLen}
+                        onChange={(e) => handleUpdateAchNote(ach.achievementId, ach.gameId, e.target.value)}
+                        placeholder="Add a short caption…"
+                        aria-label="Edit highlight caption"
+                        className="mt-2 h-8 w-full rounded border border-white/[0.12] bg-[#111214] px-2 text-xs text-[#F2F3F5] placeholder:text-[#838A96]"
+                      />
+                    ) : ach.note ? (
+                      <p className="mt-1.5 text-xs text-[#A4AAB4] [overflow-wrap:anywhere]">{ach.note}</p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         )}
 
@@ -1289,11 +1591,31 @@ export function ShelfClient({
             )}
 
             {tab === 'almost' && (
-              <div className="divide-y divide-white/[0.08]">
-                {initialData.unfinished.length === 0 ? (
-                  <p className="py-12 text-center text-sm text-[#838A96]">No unfinished games.</p>
-                ) : (
-                  initialData.unfinished.slice(0, 40).map((u) => {
+              <div>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-[#838A96]">
+                    {filteredUnfinished.length} games
+                  </span>
+                  <button
+                    type="button"
+                    aria-pressed={easyOnlyUnfinished}
+                    onClick={() => setEasyOnlyUnfinished((v) => !v)}
+                    className={`cursor-pointer rounded-md border px-2.5 py-1 transition ${
+                      easyOnlyUnfinished
+                        ? 'border-[#DCB65D]/60 bg-[#DCB65D]/10 text-[#DCB65D]'
+                        : 'border-white/[0.1] text-[#A4AAB4] hover:text-[#F2F3F5]'
+                    }`}
+                  >
+                    Easy to finish (≥75% or ≤5 left)
+                  </button>
+                </div>
+                <div className="divide-y divide-white/[0.08]">
+                  {filteredUnfinished.length === 0 ? (
+                    <p className="py-12 text-center text-sm text-[#838A96]">
+                      {easyOnlyUnfinished ? 'No games near completion yet.' : 'No unfinished games.'}
+                    </p>
+                  ) : (
+                    filteredUnfinished.slice(0, 40).map((u) => {
                     const chasing = prefs.chasingGameIds.includes(u.gameId);
                     return (
                       <div key={u.gameId} className="flex items-center gap-4 py-4">
@@ -1329,6 +1651,7 @@ export function ShelfClient({
                     );
                   })
                 )}
+                </div>
               </div>
             )}
 
@@ -1499,6 +1822,25 @@ export function ShelfClient({
                       {c.name} ({c.count})
                     </option>
                   ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="theme-select" className="mb-1.5 block text-xs text-[#838A96]">Shelf material</label>
+                <select
+                  id="theme-select"
+                  value={prefs.showcase.theme}
+                  onChange={(e) =>
+                    updatePrefs((p) => ({
+                      ...p,
+                      showcase: { ...p.showcase, theme: e.target.value as ShelfTheme },
+                    }))
+                  }
+                  className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] sm:text-xs text-[#F2F3F5]"
+                >
+                  <option value="vault">Graphite Vault (default)</option>
+                  <option value="obsidian">Obsidian Matte</option>
+                  <option value="brass">Warm Brass Gallery</option>
+                  <option value="frost">Frost Slate</option>
                 </select>
               </div>
               <div className="space-y-2 border-t border-white/[0.08] pt-3">

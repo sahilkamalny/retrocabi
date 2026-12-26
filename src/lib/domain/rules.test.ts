@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildComparePayload,
   buildShelfFromAwardsAndProgress,
   computeCompletionTotals,
   computeMasteryRarity,
   computeMilestones,
+  computeProgressDelta,
   computeShelfLevel,
   computeStreaks,
   formatDurationCompact,
@@ -18,6 +20,7 @@ import {
   sortByDisplayOrder,
   translateMode,
 } from './rules';
+import { buildDemoProfileShelf } from '@/lib/demo/demo-data';
 import {
   isValidHandle,
   isValidRaImagePath,
@@ -387,5 +390,71 @@ describe('security config helpers', () => {
     expect(redactSecret('GET /API/test?y=SUPERSECRET123&u=bob')).toBe(
       'GET /API/test?y=[REDACTED]&u=bob',
     );
+  });
+});
+
+describe('progress snapshots & player compare', () => {
+  it('computes 30-day delta from snapshots cleanly', () => {
+    const empty = computeProgressDelta([]);
+    expect(empty.delta).toBeNull();
+
+    const one = computeProgressDelta([
+      {
+        snapshotDate: '2026-12-26',
+        hardcorePoints: 1000,
+        casualPoints: 0,
+        retroPoints: 2000,
+        platinum: 2,
+        completed: 0,
+        gold: 1,
+        silver: 0,
+        earnedHc: 50,
+        earnedAll: 50,
+        capturedAt: '2026-12-26T00:00:00Z',
+      },
+    ]);
+    expect(one.delta).toBeNull();
+
+    const pair = computeProgressDelta([
+      {
+        snapshotDate: '2026-12-26',
+        hardcorePoints: 1340,
+        casualPoints: 20,
+        retroPoints: 3000,
+        platinum: 4,
+        completed: 1,
+        gold: 2,
+        silver: 0,
+        earnedHc: 78,
+        earnedAll: 80,
+        capturedAt: '2026-12-26T00:00:00Z',
+      },
+      {
+        snapshotDate: '2026-11-26',
+        hardcorePoints: 1000,
+        casualPoints: 20,
+        retroPoints: 2100,
+        platinum: 2,
+        completed: 1,
+        gold: 1,
+        silver: 0,
+        earnedHc: 50,
+        earnedAll: 52,
+        capturedAt: '2026-11-26T00:00:00Z',
+      },
+    ]);
+    expect(pair.delta?.daysSpan).toBe(30);
+    expect(pair.delta?.platinum).toBe(2);
+    expect(pair.delta?.hardcorePoints).toBe(340);
+    expect(pair.delta?.totalTrophies).toBe(3);
+  });
+
+  it('compares two demo shelves honestly with shared and unique Platinums', () => {
+    const a = buildDemoProfileShelf('VaultKeeper');
+    const b = buildDemoProfileShelf('StarRunner');
+    const cmp = buildComparePayload(a, b);
+    expect(cmp.sharedCount).toBeGreaterThan(0);
+    expect(cmp.bothMasteredCount).toBeGreaterThan(0);
+    expect(cmp.aUniqueMasteries.length).toBeGreaterThan(0);
   });
 });

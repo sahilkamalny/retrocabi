@@ -23,6 +23,54 @@
 :root {
   color-scheme: dark;
   --vault-accent: #9FB6DA;
+  --shelf-canvas: #111214;
+  --shelf-surface: #17191D;
+  --shelf-deck-top: #14161A;
+  --shelf-deck-mid: #1E2127;
+  --shelf-deck-bot: #2A2E37;
+  --shelf-fascia-top: #3B404B;
+  --shelf-fascia-mid: #292D36;
+  --shelf-fascia-low: #1B1E24;
+  --shelf-fascia-bot: #121418;
+}
+
+[data-shelf-theme='obsidian'] {
+  --vault-accent: #C6CBD4;
+  --shelf-canvas: #0D0E10;
+  --shelf-surface: #141619;
+  --shelf-deck-top: #101114;
+  --shelf-deck-mid: #181A1E;
+  --shelf-deck-bot: #22252B;
+  --shelf-fascia-top: #2F333B;
+  --shelf-fascia-mid: #1F2228;
+  --shelf-fascia-low: #15171B;
+  --shelf-fascia-bot: #0E0F12;
+}
+
+[data-shelf-theme='brass'] {
+  --vault-accent: #DCB65D;
+  --shelf-canvas: #141210;
+  --shelf-surface: #1B1815;
+  --shelf-deck-top: #1E1A16;
+  --shelf-deck-mid: #2C251D;
+  --shelf-deck-bot: #3A3024;
+  --shelf-fascia-top: #5C4C35;
+  --shelf-fascia-mid: #3C3122;
+  --shelf-fascia-low: #261F16;
+  --shelf-fascia-bot: #18130E;
+}
+
+[data-shelf-theme='frost'] {
+  --vault-accent: #8AB8F0;
+  --shelf-canvas: #111419;
+  --shelf-surface: #171C24;
+  --shelf-deck-top: #18202B;
+  --shelf-deck-mid: #232E3E;
+  --shelf-deck-bot: #314056;
+  --shelf-fascia-top: #4A5E7A;
+  --shelf-fascia-mid: #334359;
+  --shelf-fascia-low: #222D3D;
+  --shelf-fascia-bot: #161E29;
 }
 
 html,
@@ -33,6 +81,10 @@ body {
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+.shelf-theme-root {
+  background-color: var(--shelf-canvas);
 }
 
 /* Solid quiet elevated surface — zero expensive blur stacking on content cards */
@@ -70,9 +122,9 @@ body {
   width: 100%;
   background: linear-gradient(
     180deg,
-    #14161A 0%,
-    #1E2127 42%,
-    #2A2E37 100%
+    var(--shelf-deck-top) 0%,
+    var(--shelf-deck-mid) 42%,
+    var(--shelf-deck-bot) 100%
   );
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
@@ -100,10 +152,10 @@ body {
   border-radius: 0 0 2px 2px;
   background: linear-gradient(
     180deg,
-    #3B404B 0%,
-    #292D36 22%,
-    #1B1E24 78%,
-    #121418 100%
+    var(--shelf-fascia-top) 0%,
+    var(--shelf-fascia-mid) 22%,
+    var(--shelf-fascia-low) 78%,
+    var(--shelf-fascia-bot) 100%
   );
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),

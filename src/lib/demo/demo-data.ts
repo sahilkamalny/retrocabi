@@ -565,7 +565,8 @@ export function isDemoHandle(handle: string): boolean {
     lower === 'emptyplayer' ||
     lower === 'onegameplayer' ||
     lower === 'unrankedplayer' ||
-    lower === 'megalibrary1000'
+    lower === 'megalibrary1000' ||
+    lower === 'starrunner'
   );
 }
 
@@ -579,11 +580,30 @@ export function buildDemoProfileShelf(handle: string): ProfileShelfPayload {
   const isOneGame = key === 'onegameplayer';
   const isUnranked = key === 'unrankedplayer';
   const isMega = key === 'megalibrary1000';
+  const isRival = key === 'starrunner';
 
   let sourceGames = DEMO_GAMES;
   if (isEmpty) sourceGames = DEMO_GAMES.filter((g) => g.award === null);
   else if (isOneGame) sourceGames = DEMO_GAMES.slice(0, 1);
-  else if (isMega) {
+  else if (isRival) {
+    // Distinct demo rival with overlapping + swapped awards for /compare demos
+    sourceGames = DEMO_GAMES.slice(0, 14).map((g, idx) => ({
+      ...g,
+      award:
+        idx === 0 || idx === 1 || idx === 4 || idx === 7
+          ? 'mastered'
+          : idx === 2 || idx === 5
+            ? 'beaten-hardcore'
+            : idx === 6
+              ? 'completed'
+              : idx === 9
+                ? 'beaten-softcore'
+                : idx < 11
+                  ? 'mastered'
+                  : null,
+      numAwardedHardcore: idx === 2 || idx === 5 ? Math.max(1, Math.floor(g.maxPossible * 0.72)) : g.numAwardedHardcore,
+    }));
+  } else if (isMega) {
     // Generate 1,050 deterministic games for virtualization verification
     sourceGames = Array.from({ length: 1050 }, (_, idx) => {
       const base = DEMO_GAMES[idx % 18]!;
@@ -669,9 +689,9 @@ export function buildDemoProfileShelf(handle: string): ProfileShelfPayload {
   });
 
   const totals = computeCompletionTotals(completionProgress);
-  const hardcorePoints = isEmpty ? 1240 : isOneGame ? 1680 : isMega ? 184250 : 28450;
-  const casualPoints = isEmpty ? 0 : isOneGame ? 0 : isMega ? 14200 : 4120;
-  const retroPoints = Math.round(hardcorePoints * 2.48);
+  const hardcorePoints = isEmpty ? 1240 : isOneGame ? 1680 : isRival ? 22140 : isMega ? 184250 : 28450;
+  const casualPoints = isEmpty ? 0 : isOneGame ? 0 : isRival ? 1980 : isMega ? 14200 : 4120;
+  const retroPoints = Math.round(hardcorePoints * (isRival ? 2.15 : 2.48));
 
   const consoleMap = new Map<number, { id: number; name: string; count: number }>();
   for (const t of enrichedTrophies) {
@@ -688,20 +708,24 @@ export function buildDemoProfileShelf(handle: string): ProfileShelfPayload {
           ? 'OneGamePlayer'
           : isUnranked
             ? 'UnrankedPlayer'
-            : isMega
-              ? 'MegaLibrary1000'
-              : APP_CONFIG.demoUsername,
-      ulid: APP_CONFIG.demoUlid,
+            : isRival
+              ? 'StarRunner'
+              : isMega
+                ? 'MegaLibrary1000'
+                : APP_CONFIG.demoUsername,
+      ulid: isRival ? '01JRETROCAB1DEMO00000000R1' : APP_CONFIG.demoUlid,
       avatarUrl: null,
       motto: isEmpty
         ? 'Warming up the cabinet — first Platinum incoming.'
-        : 'Curating classic RPGs, arcade runs, and late-night masteries.',
-      memberSince: '2021-04-12T18:00:00.000Z',
+        : isRival
+          ? 'Routing 16-bit speedruns and no-damage boss clears.'
+          : 'Curating classic RPGs, arcade runs, and late-night masteries.',
+      memberSince: isRival ? '2022-09-03T12:00:00.000Z' : '2021-04-12T18:00:00.000Z',
       richPresenceMsg: 'Demo showcase shelf — enter any real RA username above',
       hardcorePoints,
       casualPoints,
       retroPoints,
-      rank: isUnranked || isEmpty ? null : isMega ? 142 : 4821,
+      rank: isUnranked || isEmpty ? null : isRival ? 7412 : isMega ? 142 : 4821,
       totalRanked: 177787,
       contribCount: isEmpty ? 0 : 14,
       contribYield: isEmpty ? 0 : 1240,
@@ -727,7 +751,14 @@ export function buildDemoProfileShelf(handle: string): ProfileShelfPayload {
       : {
           pinnedGameIds: enrichedTrophies.slice(0, 3).map((t) => t.gameId),
           pinnedAchievements: [
-            { gameId: 1001, achievementId: 100105, title: 'Zero-Save Timekeeper', badgeUrl: null },
+            {
+              gameId: 1001,
+              achievementId: 100105,
+              title: 'Zero-Save Timekeeper',
+              gameTitle: 'Chrono Vault: Echoes of Time',
+              note: 'First no-save clear under 45 minutes.',
+              badgeUrl: null,
+            },
           ],
           equippedTitle: { gameId: 1001, achievementId: 100105, label: 'Zero-Save Timekeeper' },
           theme: 'vault',

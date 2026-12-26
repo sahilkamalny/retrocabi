@@ -4,9 +4,8 @@ import { APP_CONFIG } from '@/lib/config';
 import { getDatabase } from '@/lib/db/database';
 import {
   constantTimeEqual,
-  hmacHash,
   privateNoStoreHeaders,
-  SESSION_COOKIE_NAME,
+  resolveActiveSession,
   verifySameOriginMutation,
 } from '@/lib/security/auth';
 
@@ -29,7 +28,9 @@ const PreferencesSchema = z.object({
           gameId: z.number().int().positive(),
           achievementId: z.number().int().positive(),
           title: z.string().max(120).optional(),
+          gameTitle: z.string().max(120).optional(),
           badgeUrl: z.string().max(240).nullable().optional(),
+          note: z.string().max(APP_CONFIG.maxShowcaseNoteLen).optional(),
         }),
       )
       .max(APP_CONFIG.maxSharePins),
@@ -48,15 +49,11 @@ export async function PATCH(req: NextRequest) {
   if (!verifySameOriginMutation(req)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403, headers: privateNoStoreHeaders() });
   }
-  const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-  if (!token) {
+  const session = await resolveActiveSession(req);
+  if (!session) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: privateNoStoreHeaders() });
   }
   const db = getDatabase();
-  const session = await db.getSession(hmacHash(token));
-  if (!session || session.revokedAt || Date.parse(session.expiresAt) < Date.now()) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: privateNoStoreHeaders() });
-  }
   const csrfHeader = req.headers.get('x-csrf-token') ?? '';
   if (!constantTimeEqual(csrfHeader, session.csrfToken)) {
     return NextResponse.json({ error: 'Invalid CSRF token.' }, { status: 403, headers: privateNoStoreHeaders() });

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { NextRequest } from 'next/server';
-import { getSiteUrl } from '@/lib/config';
+import { APP_CONFIG, getSiteUrl } from '@/lib/config';
+import { getDatabase, type SessionRecord } from '@/lib/db/database';
 
 export const SESSION_COOKIE_NAME = 'rc_session';
 export const CHALLENGE_NONCE_COOKIE_NAME = 'rc_chal_nonce';
@@ -94,4 +95,22 @@ export function privateNoStoreHeaders(extra?: Record<string, string>): HeadersIn
     Vary: 'Cookie',
     ...extra,
   };
+}
+
+export async function resolveActiveSession(req: NextRequest): Promise<SessionRecord | null> {
+  const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  if (!token) return null;
+  const db = getDatabase();
+  const tokenHash = hmacHash(token);
+  const session = await db.getSession(tokenHash);
+  if (!session || session.revokedAt) return null;
+  const now = Date.now();
+  if (Date.parse(session.expiresAt) < now || Date.parse(session.absoluteExpiresAt) < now) {
+    return null;
+  }
+  const idleExpiry = new Date(
+    Math.min(now + APP_CONFIG.sessionIdleTtlMs, Date.parse(session.absoluteExpiresAt)),
+  ).toISOString();
+  await db.touchSession(tokenHash, new Date(now).toISOString(), idleExpiry);
+  return session;
 }

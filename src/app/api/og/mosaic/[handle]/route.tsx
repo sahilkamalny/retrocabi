@@ -2,7 +2,8 @@ import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
 import { APP_CONFIG, isValidHandle } from '@/lib/config';
 import { loadTrophyPngDataUri } from '@/lib/og/trophy-png';
-import { getProfileShelf } from '@/lib/ra/client';
+import { getBoxArtOnly, getProfileShelf } from '@/lib/ra/client';
+import { fetchRaImageAsPngDataUri } from '@/lib/security/safe-media';
 
 export const runtime = 'nodejs';
 
@@ -33,6 +34,10 @@ function cleanTruncate(str: string, max: number): string {
   return `${(lastSpace >= Math.floor(max * 0.42) ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
 }
 
+function safeAccent(raw: string | null | undefined): string {
+  return raw && /^#[0-9a-f]{6}$/i.test(raw) ? raw : '#6D7F9C';
+}
+
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ handle: string }> },
@@ -43,6 +48,7 @@ export async function GET(
 
   const showNums = req.nextUrl.searchParams.get('nums') !== '0';
   const showWatermark = req.nextUrl.searchParams.get('wm') !== '0';
+  const mode = req.nextUrl.searchParams.get('mode') === 'boxart' ? 'boxart' : 'trophies';
 
   let data;
   try {
@@ -58,8 +64,30 @@ export async function GET(
     silver: loadTrophyPngDataUri('silver'),
   };
 
-  // Equal image box dimensions preserve real 3D scale (B=S=G < C=P) across the 5x4 Flexbox mosaic
   const items = data.trophies.slice(0, 20);
+
+  // When mode=boxart on live profiles, fetch allowlisted PNG box art in bounded batches
+  const artMap = new Map<number, string>();
+  if (mode === 'boxart' && !data.profile.isDemo) {
+    const queue = [...items];
+    const worker = async () => {
+      while (queue.length > 0) {
+        const next = queue.shift();
+        if (!next) break;
+        const lite = await getBoxArtOnly(next.gameId).catch(() => null);
+        const pathCandidate = lite?.boxArtUrl
+          ? new URL(lite.boxArtUrl).pathname
+          : next.imageIcon
+            ? new URL(next.imageIcon).pathname
+            : null;
+        if (!pathCandidate) continue;
+        const dataUri = await fetchRaImageAsPngDataUri(pathCandidate, 200);
+        if (dataUri) artMap.set(next.gameId, dataUri);
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+  }
+
   const rows = [];
   for (let i = 0; i < items.length; i += 5) {
     rows.push(items.slice(i, i + 5));
@@ -76,7 +104,7 @@ export async function GET(
           justifyContent: 'space-between',
           background: '#111214',
           color: '#F2F3F5',
-          padding: '44px 52px',
+          padding: '32px 48px',
           fontFamily: 'sans-serif',
         }}
       >
@@ -86,78 +114,140 @@ export async function GET(
             justifyContent: 'space-between',
             alignItems: 'center',
             borderBottom: '1px solid rgba(255,255,255,0.08)',
-            paddingBottom: '18px',
+            paddingBottom: '14px',
           }}
         >
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', fontSize: 36, fontWeight: 700, letterSpacing: '-0.025em' }}>
+            <div style={{ display: 'flex', fontSize: 32, fontWeight: 700, letterSpacing: '-0.025em' }}>
               {data.profile.username}
             </div>
-            <div style={{ display: 'flex', fontSize: 17, color: '#A4AAB4', marginTop: 4 }}>
+            <div style={{ display: 'flex', fontSize: 16, color: '#A4AAB4', marginTop: 4 }}>
               {data.profile.trophyCounts.platinum} Platinum · {data.profile.trophyCounts.completed}{' '}
               Completed · {data.profile.trophyCounts.gold} Gold · {data.profile.trophyCounts.silver}{' '}
               Silver
             </div>
           </div>
           {showWatermark && (
-            <div style={{ display: 'flex', fontSize: 20, fontWeight: 700, color: '#F2F3F5' }}>
+            <div style={{ display: 'flex', fontSize: 19, fontWeight: 700, color: '#F2F3F5' }}>
               <span>retrocabi</span>
               <span style={{ color: '#838A96' }}>.net</span>
             </div>
           )}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 22, marginBottom: 22 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 18, marginBottom: 18 }}>
           {rows.map((row, rIdx) => (
             <div key={rIdx} style={{ display: 'flex', gap: 18 }}>
-              {row.map((t) => (
-                <div
-                  key={t.gameId}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    width: '204px',
-                    height: '162px',
-                    borderRadius: '8px',
-                    padding: '12px',
-                    background: '#17191D',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                  }}
-                >
+              {row.map((t) => {
+                const artUri = artMap.get(t.gameId);
+                const accent = safeAccent(t.accentColor);
+                return (
                   <div
+                    key={t.gameId}
                     style={{
                       display: 'flex',
-                      width: '100%',
+                      flexDirection: 'column',
+                      alignItems: 'center',
                       justifyContent: 'space-between',
-                      fontSize: 11,
-                      color: '#838A96',
+                      width: '206px',
+                      height: '154px',
+                      borderRadius: '8px',
+                      padding: '10px 12px',
+                      background: mode === 'boxart' && !artUri ? '#15171C' : '#17191D',
+                      border:
+                        mode === 'boxart'
+                          ? `1px solid ${accent}55`
+                          : '1px solid rgba(255,255,255,0.08)',
                     }}
                   >
-                    <span>{shortSys(t.consoleName)}</span>
-                    {showNums && t.masteryIndex ? (
-                      <span style={{ color: '#A4AAB4' }}>#{t.masteryIndex}</span>
+                    <div
+                      style={{
+                        display: 'flex',
+                        width: '100%',
+                        justifyContent: 'space-between',
+                        fontSize: 11,
+                        color: '#838A96',
+                      }}
+                    >
+                      <span>{shortSys(t.consoleName)}</span>
+                      {showNums && t.masteryIndex ? (
+                        <span style={{ color: '#A4AAB4' }}>#{t.masteryIndex}</span>
+                      ) : (
+                        <span />
+                      )}
+                    </div>
+                    {mode === 'boxart' ? (
+                      artUri ? (
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 10,
+                            height: '86px',
+                          }}
+                        >
+                          <img
+                            src={artUri}
+                            width={72}
+                            height={86}
+                            style={{ objectFit: 'contain', borderRadius: 4 }}
+                            alt=""
+                          />
+                          <img src={icons[t.trophyKind]} width={50} height={50} alt="" />
+                        </div>
+                      ) : (
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: '100%',
+                            height: '86px',
+                            gap: 10,
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              justifyContent: 'space-between',
+                              width: '66px',
+                              height: '82px',
+                              padding: '7px',
+                              borderRadius: 4,
+                              background: `linear-gradient(155deg, ${accent}55 0%, #16191F 70%)`,
+                              borderLeft: `3px solid ${accent}`,
+                              color: '#F2F3F5',
+                              fontSize: 9,
+                              fontWeight: 600,
+                            }}
+                          >
+                            <span style={{ color: '#A4AAB4', fontSize: 8 }}>{shortSys(t.consoleName)}</span>
+                            <span>{cleanTruncate(t.title, 18)}</span>
+                          </div>
+                          <img src={icons[t.trophyKind]} width={54} height={54} alt="" />
+                        </div>
+                      )
                     ) : (
-                      <span />
+                      <img src={icons[t.trophyKind]} width={82} height={82} alt="" />
                     )}
+                    <div
+                      style={{
+                        display: 'flex',
+                        fontSize: 12,
+                        fontWeight: 500,
+                        color: '#F2F3F5',
+                        textAlign: 'center',
+                        maxWidth: '180px',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {cleanTruncate(t.title, 24)}
+                    </div>
                   </div>
-                  <img src={icons[t.trophyKind]} width={82} height={82} alt="" />
-                  <div
-                    style={{
-                      display: 'flex',
-                      fontSize: 12,
-                      fontWeight: 500,
-                      color: '#F2F3F5',
-                      textAlign: 'center',
-                      maxWidth: '180px',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    {cleanTruncate(t.title, 24)}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ))}
         </div>
@@ -172,7 +262,7 @@ export async function GET(
             paddingTop: '14px',
           }}
         >
-          <span>RetroAchievements snapshot</span>
+          <span>RetroAchievements {mode === 'boxart' ? 'box-art mosaic' : 'trophy mosaic'}</span>
           <span>{showWatermark ? `${APP_CONFIG.domain}/u/${data.profile.username}` : ''}</span>
         </div>
       </div>
