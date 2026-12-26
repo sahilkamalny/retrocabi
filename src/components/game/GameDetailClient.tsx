@@ -407,8 +407,8 @@ export function GameDetailClient({
                 onChange={(e) => setSort(e.target.value as UserPreferences['achDefaultSort'])}
                 className="h-9 rounded-md border border-white/12 bg-[#17191D] px-2.5 text-[16px] text-[#F2F3F5] sm:text-xs"
               >
-                <option value="unearned-first">Unearned first</option>
                 <option value="default">Default order</option>
+                <option value="unearned-first">Unearned first</option>
                 <option value="rarest">Rarest first</option>
                 <option value="points">Highest points</option>
               </select>

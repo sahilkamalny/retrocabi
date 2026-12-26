@@ -14,7 +14,7 @@
 | `--color-text-secondary` | `#A4AAB4` | Secondary metadata (~7.7:1 contrast) |
 | `--color-text-muted` | `#838A96` | Subtle labels (~5.2:1 contrast — clears WCAG AA 4.5:1) |
 | `--color-platinum` | `#E3E9F2` | Mastered (mirror chrome) |
-| `--color-completed` | `#6CA4EE` | Completed / Casual (sapphire blue text/glyph, ~7.2:1 on `#111214`) |
+| `--color-completed` | `#3B8DF2` | Completed / Casual (PlayStation royal blue text/glyph, ~5.5:1 on `#111214`) |
 | `--color-gold` | `#DCB65D` | Beaten Hardcore & Gold tier (25+ pts) |
 | `--color-silver` | `#BAC3CF` | Beaten Casual & Silver tier (6–24 pts) |
 | `--color-bronze` | `#BE8357` | Bronze tier (0–5 pts, Game Detail achievements only) |
@@ -32,7 +32,7 @@ Models are **code-authored 3D geometry first**, then photographed offscreen into
 | `bronze` | `standard` | `1.750` | `0.56` | `0.26` | Fluted goblet cup, brushed bronze (`#BE8357`) |
 | `silver` | `standard` | `1.750` | `0.56` | `0.26` | Fluted goblet cup, satin silver (`#BAC3CF`) |
 | `gold` | `standard` | `1.750` | `0.56` | `0.26` | Twin-handled chalice cup, warm gold (`#DCB65D`) |
-| `completed` | `grand` | `2.280` | `0.66` | `0.31` | Spire chalice + orbital collar, anodized sapphire blue (`#4D86D1`) |
+| `completed` | `grand` | `2.280` | `0.66` | `0.31` | Spire chalice + orbital collar, PlayStation royal sapphire blue (`#0B5EC9`) |
 | `platinum` | `grand` | `2.280` | `0.66` | `0.31` | Identical grand silhouette, mirror chrome (`#E3E9F2`) |
 
 Static renders share **one fixed camera** (`fov: 30, pos: [0, 1.48, 5.15], lookAt: [0, 1.08, 0]`) and warm-neutral softbox lighting. Rendering at equal box dimensions preserves the real `1.75 : 2.28` scale hierarchy across UI and OG cards. Live `3D` mode mounts the identical meshes with conflict-free 360° `OrbitControls` (hover-tilt paused while dragging, double-click resets, honest fallback notice if WebGL is unavailable).

@@ -12,7 +12,7 @@ export const GUEST_DEFAULT_PREFS: UserPreferences = {
   defaultView: 'grid',
   defaultGroup: 'none',
   defaultMode: 'all',
-  achDefaultSort: 'unearned-first',
+  achDefaultSort: 'default',
   chimeEnabled: false,
   showMasteryNumbers: true,
   chasingGameIds: [],

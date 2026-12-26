@@ -1,13 +1,38 @@
 'use client';
 
-import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type * as THREE from 'three';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { buildTrophyGroup, type TrophyVisualKind } from '@/lib/trophy3d/geometry';
 
 const emptySubscribe = () => () => {};
+
+/** Exact same RoomEnvironment PMREM setup used by scripts/render-trophies.ts for 1:1 visual parity. */
+function MatchingStudioEnvironment() {
+  const get = useThree((s) => s.get);
+  const invalidate = useThree((s) => s.invalidate);
+
+  useEffect(() => {
+    const { gl, scene } = get();
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const roomEnv = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(roomEnv, 0.06);
+    scene.environment = envTarget.texture;
+    invalidate();
+
+    return () => {
+      if (scene.environment === envTarget.texture) scene.environment = null;
+      envTarget.dispose();
+      roomEnv.dispose();
+      pmrem.dispose();
+    };
+  }, [get, invalidate]);
+
+  return null;
+}
 
 function TrophyModel({
   kind,
@@ -128,11 +153,11 @@ export function TrophyCanvas({ kind, label, className, onStatusChange }: TrophyC
 
   if (contextLost || !webglReady) {
     return (
-      <div className={`relative flex flex-col items-center justify-end ${className ?? ''}`}>
+      <div className={`relative flex h-full w-full flex-col items-center justify-end ${className ?? ''}`}>
         <img
           src={`/trophies/${kind}.webp`}
           alt={label}
-          className="h-full w-auto object-contain object-bottom"
+          className="h-full max-h-60 w-auto object-contain object-bottom"
         />
       </div>
     );
@@ -169,6 +194,9 @@ export function TrophyCanvas({ kind, label, className, onStatusChange }: TrophyC
           alpha: true,
           preserveDrawingBuffer: false,
           powerPreference: 'default',
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.08,
+          outputColorSpace: THREE.SRGBColorSpace,
         }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener(
@@ -182,18 +210,13 @@ export function TrophyCanvas({ kind, label, className, onStatusChange }: TrophyC
         }}
       >
         <InvalidateBridge register={(fn) => { invalidateRef.current = fn; }} />
-        <ambientLight intensity={0.24} color="#D8DCE3" />
-        <directionalLight position={[3, 5, 4]} intensity={2.0} color="#FAF7F2" />
-        <directionalLight position={[-3.5, 2.4, 1.5]} intensity={0.9} color="#C8D4E8" />
-        <directionalLight position={[-2.2, 3.2, -3.5]} intensity={1.1} color="#E8ECF2" />
+        <MatchingStudioEnvironment />
 
-        {/* Procedural studio environment — zero CDN fetches */}
-        <Environment resolution={128} frames={1}>
-          <Lightformer form="rect" intensity={2.2} position={[0, 4.5, 2.5]} rotation={[Math.PI / 2.2, 0, 0]} scale={[7, 2.5, 1]} color="#FAF8F4" />
-          <Lightformer form="rect" intensity={1.1} position={[-4.5, 1.6, 2]} rotation={[0, Math.PI / 2, 0]} scale={[4, 4, 1]} color="#D2DCEB" />
-          <Lightformer form="ring" intensity={0.9} position={[4.2, 1.2, -2]} rotation={[0, -Math.PI / 2.2, 0]} scale={[3, 3, 1]} color="#E6E9EE" />
-          <Lightformer form="rect" intensity={0.35} position={[0, -3.5, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[8, 8, 1]} color="#16181C" />
-        </Environment>
+        {/* Exact same lights, colors, positions & intensities as scripts/render-trophies.ts */}
+        <ambientLight intensity={0.2} color="#D6D9DF" />
+        <directionalLight position={[3.0, 5.0, 4.0]} intensity={2.0} color="#FAF7F2" />
+        <directionalLight position={[-3.5, 2.4, 1.5]} intensity={0.9} color="#C8D4E8" />
+        <directionalLight position={[-2.2, 3.2, -3.5]} intensity={1.15} color="#E8ECF2" />
 
         <TrophyModel
           kind={kind}

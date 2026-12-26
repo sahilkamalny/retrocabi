@@ -62,20 +62,20 @@ export function createTrophyMaterials(kind: TrophyVisualKind): TrophyMaterialSet
         plinth,
       };
     case 'completed':
-      // Same grand silhouette as platinum — distinct satin anodized sapphire/cobalt blue
+      // Same grand silhouette as platinum — deep PlayStation royal sapphire blue
       return {
         primary: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#4D86D1'),
-          metalness: 0.72,
-          roughness: 0.28,
-          clearcoat: 0.45,
-          clearcoatRoughness: 0.24,
+          color: new THREE.Color('#0B5EC9'),
+          metalness: 0.78,
+          roughness: 0.24,
+          clearcoat: 0.58,
+          clearcoatRoughness: 0.18,
         }),
         accent: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#7AAEE8'),
-          metalness: 0.78,
-          roughness: 0.22,
-          clearcoat: 0.52,
+          color: new THREE.Color('#2A7CE6'),
+          metalness: 0.82,
+          roughness: 0.18,
+          clearcoat: 0.65,
         }),
         plinth,
       };

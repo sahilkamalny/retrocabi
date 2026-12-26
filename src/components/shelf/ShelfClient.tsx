@@ -11,6 +11,7 @@ import {
   Check,
   Grid2x2,
   List,
+  LogOut,
   Pin,
   Search,
   Share2,
@@ -531,6 +532,20 @@ export function ShelfClient({
     });
   };
 
+  const handleSignOut = async () => {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ everywhere: false }),
+      });
+    } catch {
+      // ignore network error; clear client indicator
+    }
+    setSignedInUser(null);
+    announce('Signed out.');
+  };
+
   const handleToggleHome = () => {
     if (isHome) {
       saveHomeProfile(null);
@@ -642,6 +657,35 @@ export function ShelfClient({
             >
               Stats
             </Link>
+            {signInEnabled && (
+              signedInUser ? (
+                <>
+                  <Link
+                    href={`/signin?next=${encodeURIComponent(`/u/${routeHandle}`)}`}
+                    className="hidden min-h-9 items-center px-2.5 text-xs font-medium text-[#A4AAB4] transition hover:text-[#F2F3F5] md:inline-flex"
+                  >
+                    Account
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    aria-label="Sign out"
+                    title="Sign out"
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md px-2.5 text-xs font-medium text-[#A4AAB4] transition hover:bg-white/[0.06] hover:text-[#F2F3F5]"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">Sign out</span>
+                  </button>
+                </>
+              ) : (
+                <Link
+                  href={`/signin?next=${encodeURIComponent(`/u/${routeHandle}`)}`}
+                  className="inline-flex min-h-9 items-center px-2.5 text-xs font-medium text-[#A4AAB4] transition hover:text-[#F2F3F5]"
+                >
+                  Sign in
+                </Link>
+              )
+            )}
             <button
               type="button"
               onClick={handleShare}
@@ -776,26 +820,31 @@ export function ShelfClient({
               </div>
             </div>
 
-            {/* Quiet typographic trophy counts */}
+            {/* Quiet typographic trophy counts (click to filter; dim inactive, no sticky underline) */}
             <div className="flex flex-wrap items-center gap-5 sm:gap-7 tabular-nums">
               {[
                 { kind: 'platinum' as const, count: profile.trophyCounts.platinum, label: 'Platinum', color: 'text-[#E3E9F2]' },
-                { kind: 'completed' as const, count: profile.trophyCounts.completed, label: 'Completed', color: 'text-[#6CA4EE]' },
+                { kind: 'completed' as const, count: profile.trophyCounts.completed, label: 'Completed', color: 'text-[#3B8DF2]' },
                 { kind: 'gold' as const, count: profile.trophyCounts.gold, label: 'Gold', color: 'text-[#DCB65D]' },
                 { kind: 'silver' as const, count: profile.trophyCounts.silver, label: 'Silver', color: 'text-[#BAC3CF]' },
-              ].map((c) => (
-                <button
-                  key={c.kind}
-                  type="button"
-                  onClick={() => setKindFilter((prev) => (prev === c.kind ? 'all' : c.kind))}
-                  className={`cursor-pointer text-left transition ${
-                    kindFilter === c.kind ? 'opacity-100 underline decoration-white/40 underline-offset-8' : 'opacity-90 hover:opacity-100'
-                  }`}
-                >
-                  <p className={`text-xl font-semibold tracking-[-0.02em] ${c.color}`}>{c.count}</p>
-                  <p className="text-[11px] text-[#838A96]">{c.label}</p>
-                </button>
-              ))}
+              ].map((c) => {
+                const isSelected = kindFilter === c.kind;
+                const dimmed = kindFilter !== 'all' && !isSelected;
+                return (
+                  <button
+                    key={c.kind}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setKindFilter((prev) => (prev === c.kind ? 'all' : c.kind))}
+                    className={`cursor-pointer text-left transition ${
+                      dimmed ? 'opacity-40 hover:opacity-80' : 'opacity-100 hover:opacity-90'
+                    }`}
+                  >
+                    <p className={`text-xl font-semibold tracking-[-0.02em] ${c.color}`}>{c.count}</p>
+                    <p className="text-[11px] text-[#838A96]">{c.label}</p>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>

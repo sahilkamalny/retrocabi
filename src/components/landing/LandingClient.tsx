@@ -26,11 +26,11 @@ function getHomeSnapshot(): HomeProfileRef | null {
 }
 
 const LINEUP = [
-  { kind: 'bronze' as const, label: 'Bronze' },
-  { kind: 'silver' as const, label: 'Silver' },
-  { kind: 'gold' as const, label: 'Gold' },
-  { kind: 'completed' as const, label: 'Completed' },
-  { kind: 'platinum' as const, label: 'Platinum' },
+  { kind: 'bronze' as const, label: 'Bronze', color: 'text-[#BE8357]' },
+  { kind: 'silver' as const, label: 'Silver', color: 'text-[#BAC3CF]' },
+  { kind: 'gold' as const, label: 'Gold', color: 'text-[#DCB65D]' },
+  { kind: 'completed' as const, label: 'Completed', color: 'text-[#3B8DF2]' },
+  { kind: 'platinum' as const, label: 'Platinum', color: 'text-[#E3E9F2]' },
 ];
 
 export function LandingClient({
@@ -180,12 +180,9 @@ export function LandingClient({
             ))}
           </div>
           <ShelfLedge size="hero" />
-          <div className="-mt-1 grid grid-cols-5 gap-1 px-4 text-center text-[11px] text-[#838A96] sm:gap-4 sm:px-8 sm:text-xs">
+          <div className="-mt-1 grid grid-cols-5 gap-1 px-4 text-center text-[11px] sm:gap-4 sm:px-8 sm:text-xs">
             {LINEUP.map((piece) => (
-              <span
-                key={`lbl-${piece.kind}`}
-                className={`truncate font-medium ${piece.kind === 'completed' ? 'text-[#6CA4EE]' : ''}`}
-              >
+              <span key={`lbl-${piece.kind}`} className={`truncate font-medium ${piece.color}`}>
                 {piece.label}
               </span>
             ))}

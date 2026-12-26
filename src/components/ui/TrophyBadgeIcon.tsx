@@ -26,7 +26,7 @@ export function TrophyKindChip({
       short: 'Completed',
       glyph: (
         <svg viewBox="0 0 10 10" className="h-2.5 w-2.5 shrink-0" aria-hidden="true">
-          <polygon points="5,1.2 8.8,5 5,8.8 1.2,5" fill="none" stroke="#6CA4EE" strokeWidth="1.3" />
+          <polygon points="5,1.2 8.8,5 5,8.8 1.2,5" fill="none" stroke="#3B8DF2" strokeWidth="1.3" />
         </svg>
       ),
     },
@@ -51,7 +51,7 @@ export function TrophyKindChip({
   };
 
   const c = config[kind];
-  const labelColor = kind === 'completed' ? 'text-[#6CA4EE]' : 'text-[#A4AAB4]';
+  const labelColor = kind === 'completed' ? 'text-[#3B8DF2]' : 'text-[#A4AAB4]';
   return (
     <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium leading-none whitespace-nowrap ${labelColor}`}>
       {c.glyph}

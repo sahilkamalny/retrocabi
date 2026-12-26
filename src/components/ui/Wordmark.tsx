@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { APP_CONFIG } from '@/lib/config';
 
 export function Wordmark({
-  compact = false,
   href = '/',
 }: {
   compact?: boolean;
@@ -21,12 +20,8 @@ export function Wordmark({
         <line x1="2.5" y1="16.5" x2="17.5" y2="16.5" stroke="currentColor" strokeOpacity="0.28" strokeWidth="1" />
       </svg>
       <span className="text-[15px] font-semibold tracking-[-0.02em] text-[#F2F3F5]">
-        {compact ? APP_CONFIG.shortName : (
-          <>
-            {APP_CONFIG.shortName}
-            <span className="font-normal text-[#838A96]">.net</span>
-          </>
-        )}
+        {APP_CONFIG.shortName}
+        <span className="font-normal text-[#838A96]">.net</span>
       </span>
     </Link>
   );
