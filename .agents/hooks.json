@@ -1,0 +1,16 @@
+{
+  "env-secret-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "read_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/guard-env.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

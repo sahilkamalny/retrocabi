@@ -1,0 +1,37 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js / Build
+/.next/
+/out/
+/build/
+/dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment & secrets (keep .env.example)
+.env*
+!.env.example
+
+# Local databases & caches
+/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+
+# Testing & QA outputs
+/coverage/
+/test-results/
+/playwright-report/
+/blob-report/
+/lighthouse-reports/
+
+# Logs & OS files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+*.pem
