@@ -824,7 +824,7 @@ export function ShelfClient({
             <div className="flex flex-wrap items-center gap-5 sm:gap-7 tabular-nums">
               {[
                 { kind: 'platinum' as const, count: profile.trophyCounts.platinum, label: 'Platinum', color: 'text-[#E3E9F2]' },
-                { kind: 'completed' as const, count: profile.trophyCounts.completed, label: 'Completed', color: 'text-[#3B8DF2]' },
+                { kind: 'completed' as const, count: profile.trophyCounts.completed, label: 'Completed', color: 'text-[#5499F0]' },
                 { kind: 'gold' as const, count: profile.trophyCounts.gold, label: 'Gold', color: 'text-[#DCB65D]' },
                 { kind: 'silver' as const, count: profile.trophyCounts.silver, label: 'Silver', color: 'text-[#BAC3CF]' },
               ].map((c) => {

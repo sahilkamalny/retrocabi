@@ -29,7 +29,7 @@ const LINEUP = [
   { kind: 'bronze' as const, label: 'Bronze', color: 'text-[#BE8357]' },
   { kind: 'silver' as const, label: 'Silver', color: 'text-[#BAC3CF]' },
   { kind: 'gold' as const, label: 'Gold', color: 'text-[#DCB65D]' },
-  { kind: 'completed' as const, label: 'Completed', color: 'text-[#3B8DF2]' },
+  { kind: 'completed' as const, label: 'Completed', color: 'text-[#5499F0]' },
   { kind: 'platinum' as const, label: 'Platinum', color: 'text-[#E3E9F2]' },
 ];
 

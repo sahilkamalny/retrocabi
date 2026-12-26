@@ -14,7 +14,7 @@
 | `--color-text-secondary` | `#A4AAB4` | Secondary metadata (~7.7:1 contrast) |
 | `--color-text-muted` | `#838A96` | Subtle labels (~5.2:1 contrast — clears WCAG AA 4.5:1) |
 | `--color-platinum` | `#E3E9F2` | Mastered (mirror chrome) |
-| `--color-completed` | `#3B8DF2` | Completed / Casual (PlayStation royal blue text/glyph, ~5.5:1 on `#111214`) |
+| `--color-completed` | `#5499F0` | Completed / Casual (balanced royal-cobalt text/glyph, ~6.3:1 on `#111214`) |
 | `--color-gold` | `#DCB65D` | Beaten Hardcore & Gold tier (25+ pts) |
 | `--color-silver` | `#BAC3CF` | Beaten Casual & Silver tier (6–24 pts) |
 | `--color-bronze` | `#BE8357` | Bronze tier (0–5 pts, Game Detail achievements only) |
@@ -32,7 +32,7 @@ Models are **code-authored 3D geometry first**, then photographed offscreen into
 | `bronze` | `standard` | `1.750` | `0.56` | `0.26` | Fluted goblet cup, brushed bronze (`#BE8357`) |
 | `silver` | `standard` | `1.750` | `0.56` | `0.26` | Fluted goblet cup, satin silver (`#BAC3CF`) |
 | `gold` | `standard` | `1.750` | `0.56` | `0.26` | Twin-handled chalice cup, warm gold (`#DCB65D`) |
-| `completed` | `grand` | `2.280` | `0.66` | `0.31` | Spire chalice + orbital collar, PlayStation royal sapphire blue (`#0B5EC9`) |
+| `completed` | `grand` | `2.280` | `0.66` | `0.31` | Spire chalice + orbital collar, royal-cobalt blue (`#2C72CD`) |
 | `platinum` | `grand` | `2.280` | `0.66` | `0.31` | Identical grand silhouette, mirror chrome (`#E3E9F2`) |
 
 Static renders share **one fixed camera** (`fov: 30, pos: [0, 1.48, 5.15], lookAt: [0, 1.08, 0]`) and warm-neutral softbox lighting. Rendering at equal box dimensions preserves the real `1.75 : 2.28` scale hierarchy across UI and OG cards. Live `3D` mode mounts the identical meshes with conflict-free 360° `OrbitControls` (hover-tilt paused while dragging, double-click resets, honest fallback notice if WebGL is unavailable).
@@ -42,7 +42,7 @@ Static renders share **one fixed camera** (`fov: 30, pos: [0, 1.48, 5.15], lookA
 - **Game cover art (`<GameCoverTile />`)**: native-ratio RA `ImageBoxArt` (loaded via rate-limit-safe `?lite=1` 7-day cached `API_GetGame.php` for visible shelf rows, max 2 concurrent) → crisp pixel-art `ImageIcon` fallback → original restrained geometric sleeves in Demo Mode. Uses `failedSrc` state (never locks out newly arrived URLs). Visible on desktop/mobile shelves, spotlight, focus sheet, and Game Detail hero.
 - **Earned-only achievement trophy art**: in `GameDetailClient`, earned achievements replace the checkmark with matching Bronze/Silver/Gold 3D trophy art (in demo/fallback) or display a crisp `15px` tier trophy beside RA's real pixel badge (live). Locked achievements show **zero trophy art** (lock icon or locked grayscale badge only).
 - **Decluttered stats**: Profile header shows Rank, pts, member date, and 4 clickable trophy counts. Spotlight/Focus Sheet/Game Detail deduplicate `All unlocks` when equal to Hardcore. `RetroPts`, `Casual pts`, `Completion (HC)`, and `Shelf level` live in `/u/[handle]/stats`.
-- **Ascending OG cards**: `pickShelfDisplayKinds()` picks up to 3 distinct **earned** categories ordered strictly left-to-right (`silver → gold → completed → platinum`), handling 0/1/2/3 honestly with zero fake trophies. Bronze is omitted from game shelves (RA has only 4 game-level awards).
+- **Ascending OG cards**: `pickShelfDisplayKinds()` picks up to 3 distinct **earned** categories ordered strictly left-to-right (`silver → gold → completed → platinum`) across both the Shelf card (`1200×630`) and Story card (`1080×1920`), handling 0/1/2/3 honestly with zero fake trophies. Bronze is omitted from game shelves (RA has only 4 game-level awards).
 - **No stacked `backdrop-filter`**: `.panel` is solid `#17191D`; `.overlay-glass` blur is reserved strictly for sticky header and bottom navigation.
 
 ## 4. Performance & Data Flow Architecture

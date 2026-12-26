@@ -93,7 +93,7 @@ export async function GET(
                 <span style={{ fontSize: 15, color: '#838A96' }}>Platinum</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 38, fontWeight: 700, color: '#3B8DF2' }}>{c.completed}</span>
+                <span style={{ fontSize: 38, fontWeight: 700, color: '#5499F0' }}>{c.completed}</span>
                 <span style={{ fontSize: 15, color: '#838A96' }}>Completed</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>

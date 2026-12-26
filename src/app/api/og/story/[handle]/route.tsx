@@ -23,10 +23,19 @@ export async function GET(
   }
 
   const c = data.profile.trophyCounts;
-  const earnedKinds = pickShelfDisplayKinds(c, 4);
-  const topKind = earnedKinds.length > 0 ? earnedKinds[earnedKinds.length - 1] : null;
-  const topUri = topKind ? loadTrophyPngDataUri(topKind) : null;
-  const footerIconUri = topUri ?? loadTrophyPngDataUri('silver');
+  // Same rule as Shelf OG Card: up to 3 distinct earned categories ordered ascending left-to-right
+  const displayKinds = pickShelfDisplayKinds(c, 3);
+  const displayAssets = displayKinds.map((kind) => ({
+    kind,
+    uri: loadTrophyPngDataUri(kind),
+  }));
+
+  // Consistent box sizing per trophy preserves exact real 3D height ratio (B=S=G < C=P)
+  const trophySize = displayAssets.length === 1 ? 420 : displayAssets.length === 2 ? 330 : 284;
+  const overlap = displayAssets.length === 3 ? -48 : displayAssets.length === 2 ? -14 : 0;
+  const shelfWidth = displayAssets.length === 1 ? 480 : displayAssets.length === 2 ? 660 : 780;
+  const footerIconUri =
+    displayAssets.length > 0 ? displayAssets[displayAssets.length - 1]!.uri : null;
 
   const img = new ImageResponse(
     (
@@ -40,20 +49,51 @@ export async function GET(
           alignItems: 'center',
           background: '#111214',
           color: '#F2F3F5',
-          padding: '128px 80px',
+          padding: '128px 72px',
           fontFamily: 'sans-serif',
         }}
       >
-        <div style={{ display: 'flex', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em' }}>
+        <div style={{ display: 'flex', fontSize: 42, fontWeight: 700, letterSpacing: '-0.02em' }}>
           <span>retrocabi</span>
           <span style={{ color: '#838A96' }}>.net</span>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          {topUri ? (
-            <img src={topUri} width={440} height={440} alt="" style={{ marginBottom: -28 }} />
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
+          {displayAssets.length > 0 ? (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'center',
+                marginBottom: -22,
+                zIndex: 2,
+              }}
+            >
+              {displayAssets.map((item, idx) => (
+                <div
+                  key={item.kind}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    marginLeft: idx === 0 ? 0 : overlap,
+                  }}
+                >
+                  <img src={item.uri} width={trophySize} height={trophySize} alt="" />
+                </div>
+              ))}
+            </div>
           ) : (
-            <div style={{ display: 'flex', fontSize: 32, color: '#838A96', marginBottom: 48 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                height: 220,
+                fontSize: 34,
+                color: '#838A96',
+              }}
+            >
               No trophies yet
             </div>
           )}
@@ -62,7 +102,7 @@ export async function GET(
           <div
             style={{
               display: 'flex',
-              width: 480,
+              width: shelfWidth - 34,
               height: 28,
               background: 'linear-gradient(180deg, #16181C 0%, #242830 55%, #2E323C 100%)',
               borderTop: '1px solid rgba(255,255,255,0.06)',
@@ -71,7 +111,7 @@ export async function GET(
           <div
             style={{
               display: 'flex',
-              width: 520,
+              width: shelfWidth,
               height: 20,
               borderRadius: '0 0 4px 4px',
               background: 'linear-gradient(180deg, #3D424D 0%, #292D36 25%, #1A1D23 80%, #121418 100%)',
@@ -81,10 +121,10 @@ export async function GET(
           <div
             style={{
               display: 'flex',
-              width: 520,
+              width: shelfWidth,
               height: 36,
               background: 'linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0) 100%)',
-              marginBottom: 56,
+              marginBottom: 64,
             }}
           />
 
@@ -107,25 +147,33 @@ export async function GET(
           <div
             style={{
               display: 'flex',
-              gap: 96,
+              gap: 64,
               marginTop: 84,
               borderTop: '1px solid rgba(255,255,255,0.1)',
               paddingTop: 52,
             }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <span style={{ fontSize: 72, fontWeight: 700, color: '#E3E9F2' }}>{c.platinum}</span>
-              <span style={{ fontSize: 26, color: '#838A96', marginTop: 6 }}>Platinum</span>
+              <span style={{ fontSize: 64, fontWeight: 700, color: '#E3E9F2' }}>{c.platinum}</span>
+              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Platinum</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <span style={{ fontSize: 72, fontWeight: 700, color: '#DCB65D' }}>{c.gold}</span>
-              <span style={{ fontSize: 26, color: '#838A96', marginTop: 6 }}>Gold</span>
+              <span style={{ fontSize: 64, fontWeight: 700, color: '#5499F0' }}>{c.completed}</span>
+              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Completed</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <span style={{ fontSize: 64, fontWeight: 700, color: '#DCB65D' }}>{c.gold}</span>
+              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Gold</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <span style={{ fontSize: 64, fontWeight: 700, color: '#BAC3CF' }}>{c.silver}</span>
+              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Silver</span>
             </div>
           </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 26, color: '#838A96' }}>
-          {topUri && <img src={footerIconUri} width={44} height={44} alt="" />}
+          {footerIconUri && <img src={footerIconUri} width={44} height={44} alt="" />}
           <span>
             {APP_CONFIG.domain}/u/{data.profile.username}
           </span>

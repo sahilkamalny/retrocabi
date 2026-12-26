@@ -3,7 +3,6 @@
 `retrocabi.net` uses the following open-source packages and fonts. Game artwork and achievement data are loaded live from RetroAchievements and are not bundled into this repository.
 
 ## Fonts (build-time self-hosted via `next/font/google`)
-- **Oxanium** — SIL Open Font License 1.1
 - **Instrument Sans** — SIL Open Font License 1.1
 - **JetBrains Mono** — SIL Open Font License 1.1
 
