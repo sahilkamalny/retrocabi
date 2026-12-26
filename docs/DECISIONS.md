@@ -17,5 +17,8 @@
 - 2026-12-26: Replace the 1px shelf rule with a reusable physical wall-mounted `<ShelfLedge />` (lit angled perspective top deck, thick beveled anodized front fascia, cast wall shadow, grounded plinth contact shadows), spanning continuously across each shelf row — makes it read unmistakably as a real display shelf.
 - 2026-12-26: Pause hover-tilt in `TrophyCanvas` while dragging `OrbitControls` (`onStart`/`onEnd`), expand polar angles, add double-click reset, and show an explicit fallback label when WebGL is unavailable — smooth conflict-free 360° 3D rotation.
 - 2026-12-26: Order Shelf OG Card display trophies via `pickShelfDisplayKinds()` — up to 3 distinct **earned** categories ordered strictly ascending left-to-right (`silver -> gold -> completed -> platinum`), centering 1/2/3 trophies or rendering an empty shelf for 0 earned. Omit Bronze from game shelves/OG (RA defines only 4 game-level award tiers; Bronze represents 0–5 pt individual achievements inside game pages).
+- 2026-12-26: Show game cover art across desktop + mobile shelf rows, spotlight, focus sheet, and Game Detail hero: real RA `ImageBoxArt` via rate-limit-safe `?lite=1` (7-day cached `API_GetGame.php` for first 6 visible live games), crisp pixel-art `ImageIcon` fallback for remaining games, and restrained original procedural sleeves in Demo Mode (never committing RA copyrighted art).
+- 2026-12-26: Declutter shelf/spotlight/game headers: keep Rank, pts, Join date + 4 trophy counts on `/u/[handle]`, remove duplicate `Mastered` / `All unlocks` labels when equal to Hardcore, and move secondary metrics (`RetroPts`, `Casual pts`, `Completion %`, `Shelf level`) to the `Stats` room.
+
 
 

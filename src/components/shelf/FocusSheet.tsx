@@ -7,7 +7,6 @@ import type { ShelfTrophy } from '@/lib/domain/types';
 import { formatDurationCompact } from '@/lib/domain/rules';
 import { LazyTrophyStage } from '@/components/trophy3d/LazyTrophyStage';
 import { GameCoverTile } from '@/components/ui/GameCoverTile';
-import { TrophyKindChip } from '@/components/ui/TrophyBadgeIcon';
 
 interface FocusSheetProps {
   trophy: ShelfTrophy | null;
@@ -100,6 +99,7 @@ export function FocusSheet({
             consoleName={trophy.consoleName}
             boxArtUrl={trophy.boxArtUrl}
             iconUrl={trophy.imageIcon}
+            accentColor={trophy.accentColor}
             className="h-24 w-[74px] shrink-0"
           />
           <div className="min-w-0 flex-1">
@@ -110,28 +110,30 @@ export function FocusSheet({
             >
               {trophy.title}
             </h2>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <TrophyKindChip kind={trophy.trophyKind} compact />
-              {trophy.setUpdated && (
-                <span className="text-[11px] font-medium text-[#DCB65D]">Set updated</span>
-              )}
-              {trophy.chips.map((c) => (
-                <span key={c.raw} className="text-[11px] text-[#838A96]">
-                  {c.label}
-                </span>
-              ))}
-            </div>
+            {(trophy.setUpdated || trophy.chips.length > 0) && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                {trophy.setUpdated && (
+                  <span className="text-[11px] font-medium text-[#DCB65D]">Set updated</span>
+                )}
+                {trophy.chips.map((c) => (
+                  <span key={c.raw} className="text-[11px] text-[#838A96]">
+                    {c.label}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
         <dl className="mt-5 grid grid-cols-2 gap-y-3 border-t border-white/[0.08] pt-4 text-xs tabular-nums">
           <div>
-            <dt className="text-[#838A96]">Hardcore</dt>
-            <dd className="mt-0.5 font-medium text-[#F2F3F5]">{trophy.numAwardedHardcore}/{trophy.maxPossible}</dd>
-          </div>
-          <div>
-            <dt className="text-[#838A96]">All unlocks</dt>
-            <dd className="mt-0.5 font-medium text-[#F2F3F5]">{trophy.numAwarded}/{trophy.maxPossible}</dd>
+            <dt className="text-[#838A96]">Progress</dt>
+            <dd className="mt-0.5 font-medium text-[#F2F3F5]">
+              {trophy.numAwardedHardcore}/{trophy.maxPossible} HC
+              {trophy.numAwarded > trophy.numAwardedHardcore
+                ? ` · +${trophy.numAwarded - trophy.numAwardedHardcore} casual`
+                : ''}
+            </dd>
           </div>
           {trophy.rarity?.hardcoreMasteryPct !== null && trophy.rarity?.hardcoreMasteryPct !== undefined && (
             <div>

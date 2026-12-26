@@ -513,6 +513,33 @@ export async function getPlayerRankSummary(handle: string): Promise<{ rank: numb
   return { rank: sumRes.data.Rank ?? null, totalRanked: sumRes.data.TotalRanked ?? null };
 }
 
+export async function getBoxArtOnly(gameId: number): Promise<{
+  gameId: number;
+  boxArtUrl: string | null;
+  accentColor: string | null;
+}> {
+  if (shouldUseDemo()) {
+    const demo = buildDemoGameDetail(gameId);
+    return { gameId, boxArtUrl: demo.boxArtUrl, accentColor: demo.accentColor };
+  }
+  const gameRes = await fetchRaJson('API_GetGame.php', { i: gameId }, GameBasicSchema, {
+    ttlSec: 7 * 86400,
+  });
+  const boxArtPath = gameRes.data.ImageBoxArt ?? null;
+  const accentCacheKey = `accent:${gameId}`;
+  const store = getSharedStore();
+  let accentColor = (await store.get<string>(accentCacheKey))?.value ?? null;
+  if (!accentColor && boxArtPath) {
+    accentColor = await extractAccentColor(boxArtPath);
+    if (accentColor) await store.set(accentCacheKey, accentColor, 7 * 86400);
+  }
+  return {
+    gameId,
+    boxArtUrl: toRaMediaUrl(boxArtPath),
+    accentColor: accentColor ?? '#9FB6DA',
+  };
+}
+
 export async function getLazyGameEnrichment(gameId: number): Promise<{
   gameId: number;
   boxArtUrl: string | null;

@@ -285,6 +285,53 @@ export function ShelfClient({
     [sheetGameId, trophies],
   );
 
+  // Gentle background queue loading real RA box art for the first 6 visible games (1 cached call each)
+  const boxArtQueuedRef = useRef<Set<number>>(new Set());
+  useEffect(() => {
+    if (profile.isDemo) return;
+    const targets = filteredTrophies
+      .slice(0, 6)
+      .filter((t) => !t.boxArtUrl && !boxArtQueuedRef.current.has(t.gameId));
+    if (targets.length === 0) return;
+
+    const ctrl = new AbortController();
+    let active = true;
+    const queue = [...targets];
+    queue.forEach((t) => boxArtQueuedRef.current.add(t.gameId));
+
+    const worker = async () => {
+      while (active && queue.length > 0) {
+        const next = queue.shift();
+        if (!next) break;
+        try {
+          const r = await fetch(`/api/game/${next.gameId}/enrich?lite=1`, { signal: ctrl.signal });
+          if (!r.ok) continue;
+          const lite: { boxArtUrl?: string | null; accentColor?: string | null } = await r.json();
+          if (!active || (!lite.boxArtUrl && !lite.accentColor)) continue;
+          setTrophies((prev) =>
+            prev.map((item) =>
+              item.gameId === next.gameId
+                ? {
+                    ...item,
+                    boxArtUrl: lite.boxArtUrl ?? item.boxArtUrl,
+                    accentColor: lite.accentColor ?? item.accentColor,
+                  }
+                : item,
+            ),
+          );
+        } catch {
+          boxArtQueuedRef.current.delete(next.gameId);
+        }
+      }
+    };
+
+    void Promise.all([worker(), worker()]);
+    return () => {
+      active = false;
+      ctrl.abort();
+    };
+  }, [filteredTrophies, profile.isDemo]);
+
   // Debounced (300ms) lazy enrichment for focused trophy
   useEffect(() => {
     if (!focusedTrophy || profile.isDemo || enrichedRef.current.has(focusedTrophy.gameId)) return;
@@ -687,27 +734,21 @@ export function ShelfClient({
                   </p>
                 )}
 
-                <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[#838A96] tabular-nums">
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#838A96] tabular-nums">
                   <span>
-                    Rank{' '}
                     <span className="text-[#F2F3F5]">
                       {rankInfo.rank !== null ? `#${rankInfo.rank.toLocaleString()}` : 'Unranked'}
                     </span>
                   </span>
                   <span>
-                    <span className="text-[#F2F3F5]">{profile.hardcorePoints.toLocaleString()}</span> Hardcore
+                    <span className="text-[#F2F3F5]">
+                      {(profile.hardcorePoints > 0 || profile.casualPoints === 0
+                        ? profile.hardcorePoints
+                        : profile.casualPoints
+                      ).toLocaleString()}
+                    </span>{' '}
+                    {profile.hardcorePoints > 0 || profile.casualPoints === 0 ? 'pts' : 'casual pts'}
                   </span>
-                  <span>
-                    <span className="text-[#A4AAB4]">{profile.casualPoints.toLocaleString()}</span> Casual
-                  </span>
-                  <span>
-                    <span className="text-[#A4AAB4]">{profile.retroPoints.toLocaleString()}</span> RetroPts
-                  </span>
-                  {profile.completionPctHardcore !== null && (
-                    <span title="Hardcore earned / max possible across started games (excluding hidden awards).">
-                      <span className="text-[#F2F3F5]">{profile.completionPctHardcore}%</span> Complete
-                    </span>
-                  )}
                   {profile.memberSince && (
                     <span>
                       Since <LocalTime iso={profile.memberSince} />
@@ -717,36 +758,26 @@ export function ShelfClient({
               </div>
             </div>
 
-            {/* Quiet typographic trophy counts + minimal level ring */}
-            <div className="flex flex-wrap items-center gap-6 sm:gap-8 tabular-nums">
-              <div className="flex items-center gap-5">
-                {[
-                  { kind: 'platinum' as const, count: profile.trophyCounts.platinum, label: 'Platinum' },
-                  { kind: 'completed' as const, count: profile.trophyCounts.completed, label: 'Completed' },
-                  { kind: 'gold' as const, count: profile.trophyCounts.gold, label: 'Gold' },
-                  { kind: 'silver' as const, count: profile.trophyCounts.silver, label: 'Silver' },
-                ].map((c) => (
-                  <button
-                    key={c.kind}
-                    type="button"
-                    onClick={() => setKindFilter((prev) => (prev === c.kind ? 'all' : c.kind))}
-                    className={`cursor-pointer text-left transition ${
-                      kindFilter === c.kind ? 'opacity-100 underline decoration-white/40 underline-offset-8' : 'opacity-85 hover:opacity-100'
-                    }`}
-                  >
-                    <p className="text-xl font-semibold tracking-[-0.02em] text-[#F2F3F5]">{c.count}</p>
-                    <p className="text-[11px] text-[#838A96]">{c.label}</p>
-                  </button>
-                ))}
-              </div>
-
-              <div
-                className="relative flex h-11 w-11 items-center justify-center"
-                title={`Level formula: ${profile.shelfLevel.formulaLabel}`}
-              >
-                <ProgressRing pct={profile.shelfLevel.progressPct} size={44} stroke={2.5} color="#E3E9F2" />
-                <span className="absolute text-xs font-semibold text-[#F2F3F5]">{profile.shelfLevel.level}</span>
-              </div>
+            {/* Quiet typographic trophy counts */}
+            <div className="flex flex-wrap items-center gap-5 sm:gap-7 tabular-nums">
+              {[
+                { kind: 'platinum' as const, count: profile.trophyCounts.platinum, label: 'Platinum' },
+                { kind: 'completed' as const, count: profile.trophyCounts.completed, label: 'Completed' },
+                { kind: 'gold' as const, count: profile.trophyCounts.gold, label: 'Gold' },
+                { kind: 'silver' as const, count: profile.trophyCounts.silver, label: 'Silver' },
+              ].map((c) => (
+                <button
+                  key={c.kind}
+                  type="button"
+                  onClick={() => setKindFilter((prev) => (prev === c.kind ? 'all' : c.kind))}
+                  className={`cursor-pointer text-left transition ${
+                    kindFilter === c.kind ? 'opacity-100 underline decoration-white/40 underline-offset-8' : 'opacity-85 hover:opacity-100'
+                  }`}
+                >
+                  <p className="text-xl font-semibold tracking-[-0.02em] text-[#F2F3F5]">{c.count}</p>
+                  <p className="text-[11px] text-[#838A96]">{c.label}</p>
+                </button>
+              ))}
             </div>
           </div>
         </section>
@@ -815,48 +846,52 @@ export function ShelfClient({
                       consoleName={focusedTrophy.consoleName}
                       boxArtUrl={focusedTrophy.boxArtUrl}
                       iconUrl={focusedTrophy.imageIcon}
-                      className="h-24 w-[72px] shrink-0"
+                      accentColor={focusedTrophy.accentColor}
+                      className="h-24 w-[72px] shrink-0 shadow-[0_8px_16px_rgba(0,0,0,0.45)]"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs text-[#838A96]">{focusedTrophy.consoleName}</p>
-                      <h2 className="mt-1 text-base font-semibold leading-snug text-[#F2F3F5] [overflow-wrap:anywhere]">
+                      <p className="text-xs text-[#838A96]">{shortConsoleName(focusedTrophy.consoleName)}</p>
+                      <h2 className="mt-0.5 text-base font-semibold leading-snug text-[#F2F3F5] [overflow-wrap:anywhere]">
                         {focusedTrophy.title}
                       </h2>
-                      <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                        <TrophyKindChip kind={focusedTrophy.trophyKind} compact />
-                        {focusedTrophy.setUpdated && (
-                          <span className="text-[11px] font-medium text-[#DCB65D]">Updated</span>
-                        )}
-                      </div>
+                      {(focusedTrophy.setUpdated || focusedTrophy.chips.length > 0) && (
+                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {focusedTrophy.setUpdated && (
+                            <span className="text-[11px] font-medium text-[#DCB65D]">Set updated</span>
+                          )}
+                          {focusedTrophy.chips.map((c) => (
+                            <span key={c.raw} className="text-[11px] text-[#838A96]">
+                              {c.label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  <dl className="mt-6 grid grid-cols-2 gap-y-3 border-t border-white/[0.08] pt-5 text-xs tabular-nums">
-                    <div>
-                      <dt className="text-[#838A96]">Hardcore</dt>
-                      <dd className="mt-0.5 font-medium text-[#F2F3F5]">
-                        {focusedTrophy.numAwardedHardcore}/{focusedTrophy.maxPossible}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-[#838A96]">All</dt>
-                      <dd className="mt-0.5 font-medium text-[#F2F3F5]">
-                        {focusedTrophy.numAwarded}/{focusedTrophy.maxPossible}
+                  <dl className="mt-5 space-y-2 border-t border-white/[0.08] pt-4 text-xs tabular-nums">
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-[#838A96]">Progress</dt>
+                      <dd className="font-medium text-[#F2F3F5]">
+                        {focusedTrophy.numAwardedHardcore}/{focusedTrophy.maxPossible} HC
+                        {focusedTrophy.numAwarded > focusedTrophy.numAwardedHardcore
+                          ? ` (+${focusedTrophy.numAwarded - focusedTrophy.numAwardedHardcore})`
+                          : ''}
                       </dd>
                     </div>
                     {focusedTrophy.rarity?.hardcoreMasteryPct !== null &&
                       focusedTrophy.rarity?.hardcoreMasteryPct !== undefined && (
-                        <div className="col-span-2">
-                          <dt className="text-[#838A96]">Mastery rate</dt>
-                          <dd className="mt-0.5 font-medium text-[#F2F3F5]">
-                            {focusedTrophy.rarity.hardcoreMasteryPct.toFixed(2)}% · {focusedTrophy.rarity.hardcoreMasteryLabel}
+                        <div className="flex items-center justify-between gap-2">
+                          <dt className="text-[#838A96]">Rarity</dt>
+                          <dd className="font-medium text-[#F2F3F5]">
+                            {focusedTrophy.rarity.hardcoreMasteryPct.toFixed(2)}%
                           </dd>
                         </div>
                       )}
                     {medianPreview && (
-                      <div className="col-span-2">
-                        <dt className="text-[#838A96]">Median time</dt>
-                        <dd className="mt-0.5 font-medium text-[#F2F3F5]">{medianPreview}</dd>
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-[#838A96]">Median</dt>
+                        <dd className="font-medium text-[#F2F3F5]">{medianPreview}</dd>
                       </div>
                     )}
                   </dl>
@@ -1113,7 +1148,7 @@ export function ShelfClient({
                                         }}
                                         onClick={(e) => handleTileActivate(t, e.currentTarget)}
                                         aria-label={`${t.title}, ${t.consoleName}, ${t.trophyLabel}, item ${pos} of ${filteredTrophies.length}`}
-                                        className={`group relative flex h-[132px] w-full cursor-pointer items-end justify-center gap-3 px-1 transition duration-200 focus-visible:outline-[#9FB6DA] ${
+                                        className={`group relative flex h-[132px] w-full cursor-pointer items-end justify-center gap-2 px-0.5 transition duration-200 focus-visible:outline-[#9FB6DA] sm:gap-3 sm:px-1 ${
                                           isFocused ? 'opacity-100' : 'opacity-90 hover:opacity-100'
                                         }`}
                                       >
@@ -1122,17 +1157,18 @@ export function ShelfClient({
                                           consoleName={t.consoleName}
                                           boxArtUrl={t.boxArtUrl}
                                           iconUrl={t.imageIcon}
-                                          className="hidden h-[96px] w-[72px] shrink-0 shadow-[0_8px_14px_rgba(0,0,0,0.55)] sm:flex"
+                                          accentColor={t.accentColor}
+                                          className="flex h-[68px] w-[52px] shrink-0 shadow-[0_8px_14px_rgba(0,0,0,0.55)] sm:h-[96px] sm:w-[72px]"
                                         />
-                                        <div className="relative flex h-[116px] w-[116px] shrink-0 items-end justify-center">
-                                          <div className="trophy-contact-shadow h-[10px] w-[62%]" aria-hidden="true" />
+                                        <div className="relative flex h-[92px] w-[92px] shrink-0 items-end justify-center sm:h-[116px] sm:w-[116px]">
+                                          <div className="trophy-contact-shadow h-[9px] w-[62%] sm:h-[10px]" aria-hidden="true" />
                                           <img
                                             src={`/trophies/${t.trophyKind}.webp`}
                                             alt=""
                                             width={116}
                                             height={116}
                                             loading={vRow.index < 2 ? 'eager' : 'lazy'}
-                                            className={`relative z-10 h-[116px] w-[116px] object-contain object-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,0.42)] transition duration-200 ${
+                                            className={`relative z-10 h-full w-full object-contain object-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,0.42)] transition duration-200 ${
                                               isFocused ? '-translate-y-1' : 'group-hover:-translate-y-1'
                                             }`}
                                           />

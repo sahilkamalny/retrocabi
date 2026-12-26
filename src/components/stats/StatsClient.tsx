@@ -92,6 +92,35 @@ export function StatsClient({
                 {shelf.profile.trophyCounts.total}
               </dd>
             </div>
+            <div>
+              <dt className="text-[11px] text-[#838A96]">RetroPts</dt>
+              <dd className="mt-1 text-lg font-medium text-[#F2F3F5]">
+                {shelf.profile.retroPoints.toLocaleString()}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11px] text-[#838A96]">Casual pts</dt>
+              <dd className="mt-1 text-lg font-medium text-[#A4AAB4]">
+                {shelf.profile.casualPoints.toLocaleString()}
+              </dd>
+            </div>
+            {shelf.profile.completionPctHardcore !== null && (
+              <div>
+                <dt className="text-[11px] text-[#838A96]">Completion (HC)</dt>
+                <dd className="mt-1 text-lg font-medium text-[#F2F3F5]">
+                  {shelf.profile.completionPctHardcore}%
+                </dd>
+              </div>
+            )}
+            <div title={shelf.profile.shelfLevel.formulaLabel}>
+              <dt className="text-[11px] text-[#838A96]">Shelf level</dt>
+              <dd className="mt-1 text-lg font-medium text-[#F2F3F5]">
+                Lv {shelf.profile.shelfLevel.level}
+                <span className="ml-1.5 text-xs font-normal text-[#838A96]">
+                  ({shelf.profile.shelfLevel.progressPct}%)
+                </span>
+              </dd>
+            </div>
           </dl>
         </section>
 

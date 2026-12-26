@@ -211,7 +211,7 @@ export function GameDetailClient({
         {/* Open editorial header — zero box-soup */}
         <section className="grid gap-8 border-b border-white/[0.08] pb-8 md:grid-cols-[1fr_240px] md:items-center">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#A4AAB4]">
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#A4AAB4]">
               <span>{detail.consoleName}</span>
               {detail.trophyKind && (
                 <>
@@ -232,30 +232,43 @@ export function GameDetailClient({
               ))}
             </div>
 
-            <h1 className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-[#F2F3F5] sm:text-4xl [overflow-wrap:anywhere]">
-              {detail.title}
-            </h1>
+            <div className="flex items-start gap-4 sm:gap-5">
+              <GameCoverTile
+                title={detail.title}
+                consoleName={detail.consoleName}
+                boxArtUrl={detail.boxArtUrl}
+                iconUrl={detail.imageIcon}
+                accentColor={accent}
+                className="h-28 w-[84px] shrink-0 shadow-[0_12px_24px_rgba(0,0,0,0.5)] sm:h-32 sm:w-[96px]"
+              />
+              <div className="min-w-0 flex-1">
+                <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[#F2F3F5] sm:text-4xl [overflow-wrap:anywhere]">
+                  {detail.title}
+                </h1>
+                {(detail.developer || detail.genre || detail.released) && (
+                  <p className="mt-2 text-sm text-[#838A96]">
+                    {[detail.developer, detail.genre, detail.released].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+              </div>
+            </div>
 
-            {(detail.developer || detail.genre || detail.released) && (
-              <p className="mt-2 text-sm text-[#838A96]">
-                {[detail.developer, detail.genre, detail.released].filter(Boolean).join(' · ')}
-              </p>
-            )}
-
-            {/* Single-axis hairline metrics strip */}
-            <dl className="mt-7 grid grid-cols-2 gap-x-8 gap-y-5 border-t border-white/[0.08] pt-5 sm:grid-cols-4 tabular-nums">
+            {/* Single-axis hairline metrics strip (deduplicated) */}
+            <dl className="mt-7 grid grid-cols-2 gap-x-8 gap-y-5 border-t border-white/[0.08] pt-5 sm:grid-cols-3 tabular-nums">
               <div>
-                <dt className="text-[11px] text-[#838A96]">Hardcore</dt>
+                <dt className="text-[11px] text-[#838A96]">
+                  {detail.numAwardedToUser > detail.numAwardedToUserHardcore
+                    ? 'Hardcore / All'
+                    : 'Hardcore'}
+                </dt>
                 <dd className="mt-1 text-lg font-semibold text-[#F2F3F5]">
                   {detail.numAwardedToUserHardcore}
                   <span className="text-sm font-normal text-[#838A96]">/{detail.numAchievements}</span>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] text-[#838A96]">All unlocks</dt>
-                <dd className="mt-1 text-lg font-semibold text-[#F2F3F5]">
-                  {detail.numAwardedToUser}
-                  <span className="text-sm font-normal text-[#838A96]">/{detail.numAchievements}</span>
+                  {detail.numAwardedToUser > detail.numAwardedToUserHardcore && (
+                    <span className="ml-2 text-xs font-normal text-[#A4AAB4]">
+                      ({detail.numAwardedToUser} all)
+                    </span>
+                  )}
                 </dd>
               </div>
               {playtime && (
@@ -329,17 +342,9 @@ export function GameDetailClient({
           </div>
         </section>
 
-        {/* Native-ratio artwork strip (only when RA returns real images) */}
-        {(detail.boxArtUrl || detail.titleImageUrl || detail.ingameImageUrl) && (
+        {/* Native-ratio screenshots strip (live RA title/gameplay art) */}
+        {(detail.titleImageUrl || detail.ingameImageUrl) && (
           <section className="flex flex-wrap items-end gap-5 border-b border-white/[0.08] py-6">
-            {detail.boxArtUrl && (
-              <img
-                src={detail.boxArtUrl}
-                alt={`${detail.title} box art`}
-                referrerPolicy="no-referrer"
-                className="max-h-36 w-auto rounded-sm ring-1 ring-white/10"
-              />
-            )}
             {detail.titleImageUrl && (
               <img
                 src={detail.titleImageUrl}

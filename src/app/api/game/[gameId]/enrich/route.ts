@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isValidGameId } from '@/lib/config';
-import { checkVisitorRateLimit, getLazyGameEnrichment } from '@/lib/ra/client';
+import { checkVisitorRateLimit, getBoxArtOnly, getLazyGameEnrichment } from '@/lib/ra/client';
 import { hashVisitorIpDaily } from '@/lib/security/auth';
 
 export const dynamic = 'force-dynamic';
@@ -17,8 +17,11 @@ export async function GET(
   if (!allowed) {
     return NextResponse.json({ error: 'Rate limit reached.' }, { status: 429 });
   }
+  const isLite = req.nextUrl.searchParams.get('lite') === '1';
   try {
-    const data = await getLazyGameEnrichment(Number(gameId));
+    const data = isLite
+      ? await getBoxArtOnly(Number(gameId))
+      : await getLazyGameEnrichment(Number(gameId));
     return NextResponse.json(data, {
       headers: { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=86400' },
     });
