@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   serverExternalPackages: ['sharp', 'pg'],
+  experimental: {
+    optimizePackageImports: ['lucide-react', '@base-ui/react', 'motion'],
+  },
   images: {
     unoptimized: true,
     remotePatterns: [
@@ -62,6 +65,14 @@ const nextConfig: NextConfig = {
       {
         source: '/u/:path*',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: '/trophies/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+      {
+        source: '/icons/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
     ];
   },

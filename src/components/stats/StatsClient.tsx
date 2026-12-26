@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Download, ExternalLink, Flame, Trophy } from 'lucide-react';
+import { ArrowLeft, Download, ExternalLink } from 'lucide-react';
 import type { ProfileShelfPayload, StatsPayload } from '@/lib/domain/types';
 import { Wordmark } from '@/components/ui/Wordmark';
 import { Footer } from '@/components/ui/Footer';
@@ -41,128 +41,140 @@ export function StatsClient({
   const shelfCardUrl = `/api/og/shelf/${encodeURIComponent(routeHandle)}`;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#0A0F1F]">
-      <header className="sticky top-0 z-30 border-b border-white/8 bg-[#0A0F1F]/80 px-safe pt-safe backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+    <div className="flex min-h-dvh flex-col bg-[#111214]">
+      <header className="overlay-glass sticky top-0 z-30 border-b border-white/[0.08] px-safe pt-safe">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3">
+          <div className="flex items-center gap-4">
             <Link
               href={`/u/${encodeURIComponent(routeHandle)}`}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/12 bg-white/5 px-3 text-sm font-medium text-[#DDE7F3] hover:bg-white/10"
+              className="inline-flex min-h-9 items-center gap-1.5 text-sm text-[#A4AAB4] transition hover:text-[#F2F3F5]"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Shelf
             </Link>
+            <div className="hidden h-4 w-px bg-white/10 sm:block" aria-hidden="true" />
             <div className="hidden sm:block">
               <Wordmark compact />
             </div>
           </div>
-          <p className="font-display text-sm font-semibold text-[#F0F4FA]">
-            {shelf.profile.username} · Stats room
-          </p>
+          <p className="text-sm font-medium text-[#F2F3F5]">{shelf.profile.username}</p>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-safe py-6">
-        {/* Coverage notice */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#8797B2]">
-          <span>
-            Unlock history covered:{' '}
-            <strong className="text-[#DDE7F3]">
-              <LocalTime iso={stats.periodStart} /> – <LocalTime iso={stats.periodEnd} />
-            </strong>
-            {stats.isDemo && ' (demo data)'}
-          </span>
-          <span className="tabular-nums">{stats.totalUnlocksInPeriod.toLocaleString()} unlocks in period</span>
-        </div>
+      <main className="mx-auto w-full max-w-5xl flex-1 space-y-12 px-safe py-8 sm:py-10">
+        {/* Heading + coverage */}
+        <section className="border-b border-white/[0.08] pb-8">
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[#F2F3F5] sm:text-3xl">
+            Stats
+          </h1>
+          <p className="mt-1.5 text-xs text-[#838A96] tabular-nums">
+            <LocalTime iso={stats.periodStart} /> – <LocalTime iso={stats.periodEnd} /> ·{' '}
+            {stats.totalUnlocksInPeriod.toLocaleString()} unlocks
+            {stats.isDemo ? ' · Demo data' : ''}
+          </p>
 
-        {/* Summary row */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 tabular-nums">
-          <div className="vault-glass rounded-2xl p-4">
-            <span className="text-xs text-[#8797B2]">Hardcore share</span>
-            <p className="mt-1 font-display text-2xl font-semibold text-[#F0F4FA]">{stats.hardcoreSharePct}%</p>
-          </div>
-          <div className="vault-glass rounded-2xl p-4">
-            <span className="inline-flex items-center gap-1 text-xs text-[#8797B2]">
-              <Flame className="h-3.5 w-3.5 text-[#E3B552]" aria-hidden="true" /> Current streak
-            </span>
-            <p className="mt-1 font-display text-2xl font-semibold text-[#F0F4FA]">{stats.currentStreakDays}d</p>
-          </div>
-          <div className="vault-glass rounded-2xl p-4">
-            <span className="text-xs text-[#8797B2]">Longest streak</span>
-            <p className="mt-1 font-display text-2xl font-semibold text-[#F0F4FA]">{stats.longestStreakDays}d</p>
-          </div>
-          <div className="vault-glass rounded-2xl p-4">
-            <span className="inline-flex items-center gap-1 text-xs text-[#8797B2]">
-              <Trophy className="h-3.5 w-3.5 text-[#DDE7F3]" aria-hidden="true" /> Total trophies
-            </span>
-            <p className="mt-1 font-display text-2xl font-semibold text-[#F0F4FA]">{shelf.profile.trophyCounts.total}</p>
-          </div>
+          <dl className="mt-7 grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4 tabular-nums">
+            <div>
+              <dt className="text-[11px] text-[#838A96]">Hardcore share</dt>
+              <dd className="mt-1 text-2xl font-semibold text-[#F2F3F5]">{stats.hardcoreSharePct}%</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] text-[#838A96]">Current streak</dt>
+              <dd className="mt-1 text-2xl font-semibold text-[#F2F3F5]">{stats.currentStreakDays}d</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] text-[#838A96]">Longest streak</dt>
+              <dd className="mt-1 text-2xl font-semibold text-[#F2F3F5]">{stats.longestStreakDays}d</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] text-[#838A96]">Total trophies</dt>
+              <dd className="mt-1 text-2xl font-semibold text-[#F2F3F5]">
+                {shelf.profile.trophyCounts.total}
+              </dd>
+            </div>
+          </dl>
         </section>
 
-        {/* Share Cards & Mastery Mosaic Export */}
-        <section className="vault-glass rounded-2xl p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Share PNG exports */}
+        <section className="border-b border-white/[0.08] pb-10">
+          <div className="flex flex-wrap items-baseline justify-between gap-4">
             <div>
-              <h2 className="font-display text-lg font-semibold text-[#F0F4FA]">Share cards &amp; Mastery Mosaic</h2>
-              <p className="text-xs text-[#8797B2]">Download high-res PNGs ready for Discord, Reddit, or stories.</p>
+              <h2 className="text-base font-semibold text-[#F2F3F5]">Exports</h2>
+              <p className="mt-1 text-xs text-[#838A96]">Shareable PNG snapshots.</p>
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-[#DDE7F3]">
-              <label className="flex cursor-pointer items-center gap-1.5">
-                <input type="checkbox" checked={mosaicNumbers} onChange={(e) => setMosaicNumbers(e.target.checked)} className="accent-[#4C8DFF]" />
-                #N numbering
+            <div className="flex flex-wrap items-center gap-4 text-xs text-[#A4AAB4]">
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={mosaicNumbers}
+                  onChange={(e) => setMosaicNumbers(e.target.checked)}
+                  className="accent-[#E3E9F2]"
+                />
+                Numbering
               </label>
-              <label className="flex cursor-pointer items-center gap-1.5">
-                <input type="checkbox" checked={mosaicWatermark} onChange={(e) => setMosaicWatermark(e.target.checked)} className="accent-[#4C8DFF]" />
-                retrocabi.net watermark
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={mosaicWatermark}
+                  onChange={(e) => setMosaicWatermark(e.target.checked)}
+                  className="accent-[#E3E9F2]"
+                />
+                Domain mark
               </label>
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-2.5">
+          <div className="mt-5 flex flex-wrap gap-2.5">
             <a
               href={shelfCardUrl}
               download={`${shelf.profile.username}-shelf.png`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#F0F4FA] px-4 text-xs font-semibold text-[#0A0F1F]"
+              className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[#F2F3F5] px-4 text-xs font-semibold text-[#111214] transition hover:bg-white"
             >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Shelf card (1200×630)
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Shelf PNG
             </a>
             <a
               href={mosaicUrl}
               download={`${shelf.profile.username}-mosaic.png`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/18 bg-white/8 px-4 text-xs font-semibold text-[#F0F4FA]"
+              className="inline-flex min-h-10 items-center gap-2 rounded-md border border-white/14 px-4 text-xs font-medium text-[#F2F3F5] transition hover:bg-white/[0.05]"
             >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Mastery mosaic (1200×900)
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Mosaic PNG
             </a>
             <a
               href={storyUrl}
               download={`${shelf.profile.username}-story.png`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/18 bg-white/8 px-4 text-xs font-semibold text-[#F0F4FA]"
+              className="inline-flex min-h-10 items-center gap-2 rounded-md border border-white/14 px-4 text-xs font-medium text-[#F2F3F5] transition hover:bg-white/[0.05]"
             >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Story card (1080×1920)
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Story PNG
             </a>
           </div>
         </section>
 
         {/* Milestones */}
         {shelf.milestones.length > 0 && (
-          <section className="vault-glass rounded-2xl p-5">
-            <h2 className="font-display text-lg font-semibold text-[#F0F4FA]">Milestones</h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <section className="border-b border-white/[0.08] pb-10">
+            <h2 className="text-base font-semibold text-[#F2F3F5]">Milestones</h2>
+            <div className="mt-5 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
               {shelf.milestones.map((m) => (
                 <Link
                   key={m.id}
                   href={`/u/${encodeURIComponent(routeHandle)}/game/${m.gameId}`}
-                  className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/25 p-3 transition hover:border-[#4C8DFF]/50"
+                  className="group flex items-center gap-3.5 border-b border-white/[0.06] pb-3.5 transition hover:border-white/25"
                 >
-                  <img src={`/trophies/${m.trophyKind}.webp`} alt="" className="h-12 w-12 object-contain" />
+                  <img
+                    src={`/trophies/${m.trophyKind}.webp`}
+                    alt=""
+                    className="h-12 w-12 shrink-0 object-contain"
+                  />
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-[#E3B552]">{m.label}</p>
-                    <p className="truncate text-sm font-medium text-[#F0F4FA]">{m.gameTitle}</p>
+                    <p className="text-[11px] font-medium text-[#DCB65D]">{m.label}</p>
+                    <p className="truncate text-sm font-medium text-[#F2F3F5] group-hover:underline">
+                      {m.gameTitle}
+                    </p>
                     {m.awardedAt && (
-                      <p className="text-[11px] text-[#8797B2]">
+                      <p className="text-[11px] text-[#838A96]">
                         <LocalTime iso={m.awardedAt} />
                       </p>
                     )}
@@ -173,21 +185,21 @@ export function StatsClient({
           </section>
         )}
 
-        {/* By Console & By Year */}
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section className="vault-glass rounded-2xl p-5">
-            <h2 className="font-display text-lg font-semibold text-[#F0F4FA]">Trophies by console</h2>
-            <div className="mt-4 space-y-3">
+        {/* By Console & By Year — calm monochrome bars */}
+        <div className="grid gap-12 border-b border-white/[0.08] pb-10 lg:grid-cols-2">
+          <section>
+            <h2 className="text-base font-semibold text-[#F2F3F5]">By console</h2>
+            <div className="mt-5 space-y-3.5">
               {stats.byConsole.map((c) => (
-                <div key={c.consoleName} className="space-y-1 text-xs">
-                  <div className="flex justify-between text-[#DDE7F3] tabular-nums">
-                    <span>{c.consoleName}</span>
+                <div key={c.consoleName} className="space-y-1.5 text-xs">
+                  <div className="flex justify-between text-[#A4AAB4] tabular-nums">
+                    <span className="text-[#F2F3F5]">{c.consoleName}</span>
                     <span>{c.count}</span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-white/8">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#4C8DFF] to-[#DDE7F3]"
-                      style={{ width: `${Math.max(4, (c.count / maxConsoleCount) * 100)}%` }}
+                      className="h-full rounded-full bg-[#E3E9F2]"
+                      style={{ width: `${Math.max(3, (c.count / maxConsoleCount) * 100)}%` }}
                     />
                   </div>
                 </div>
@@ -195,43 +207,43 @@ export function StatsClient({
             </div>
           </section>
 
-          <section className="vault-glass rounded-2xl p-5">
-            <h2 className="font-display text-lg font-semibold text-[#F0F4FA]">Mastery timeline (by year)</h2>
-            <div className="mt-4 flex h-44 items-end gap-3 px-1">
+          <section>
+            <h2 className="text-base font-semibold text-[#F2F3F5]">By year</h2>
+            <div className="mt-5 flex h-44 items-end gap-4 px-1">
               {stats.byYear.map((y) => (
                 <div key={y.year} className="flex flex-1 flex-col items-center gap-2">
-                  <span className="font-mono text-xs text-[#DDE7F3] tabular-nums">{y.count}</span>
+                  <span className="font-mono text-[11px] text-[#A4AAB4] tabular-nums">{y.count}</span>
                   <div
-                    className="w-full max-w-12 rounded-t-lg bg-gradient-to-t from-[#1D3566] via-[#4C8DFF] to-[#DDE7F3]"
-                    style={{ height: `${Math.max(10, (y.count / maxYearCount) * 120)}px` }}
+                    className="w-full max-w-10 rounded-t-[2px] bg-[#E3E9F2]/85"
+                    style={{ height: `${Math.max(8, (y.count / maxYearCount) * 120)}px` }}
                   />
-                  <span className="font-mono text-[11px] text-[#8797B2]">{y.year}</span>
+                  <span className="font-mono text-[11px] text-[#838A96]">{y.year}</span>
                 </div>
               ))}
             </div>
           </section>
         </div>
 
-        {/* Activity calendar */}
+        {/* Activity heatmap */}
         {stats.activityDays.length > 0 && (
-          <section className="vault-glass rounded-2xl p-5">
-            <h2 className="font-display text-lg font-semibold text-[#F0F4FA]">Recent activity</h2>
-            <div className="mt-4 flex flex-wrap gap-1.5">
+          <section className="border-b border-white/[0.08] pb-10">
+            <h2 className="text-base font-semibold text-[#F2F3F5]">Activity</h2>
+            <div className="mt-5 flex flex-wrap gap-1.5">
               {stats.activityDays.slice(-90).map((d) => {
                 const intensity = d.count / maxActivity;
                 const bg =
                   intensity > 0.75
-                    ? 'bg-[#DDE7F3]'
+                    ? 'bg-[#F2F3F5]'
                     : intensity > 0.45
-                      ? 'bg-[#4C8DFF]'
+                      ? 'bg-[#A4AAB4]'
                       : intensity > 0.2
-                        ? 'bg-[#2C58A8]'
-                        : 'bg-[#1B2C52]';
+                        ? 'bg-[#5E6572]'
+                        : 'bg-[#2C3038]';
                 return (
                   <div
                     key={d.date}
                     title={`${d.date}: ${d.count} unlocks`}
-                    className={`h-4 w-4 rounded-xs ${bg}`}
+                    className={`h-3.5 w-3.5 rounded-[2px] ${bg}`}
                   />
                 );
               })}
@@ -239,53 +251,69 @@ export function StatsClient({
           </section>
         )}
 
-        {/* Hardest-won unlocks */}
+        {/* Hardest unlocks */}
         {stats.hardestUnlocks.length > 0 && (
-          <section className="vault-glass rounded-2xl p-5">
-            <h2 className="font-display text-lg font-semibold text-[#F0F4FA]">Hardest-won unlocks</h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <section className="border-b border-white/[0.08] pb-10">
+            <h2 className="text-base font-semibold text-[#F2F3F5]">Rarest unlocks</h2>
+            <div className="mt-4 divide-y divide-white/[0.06]">
               {stats.hardestUnlocks.map((u) => (
                 <a
                   key={`hard-${u.achievementId}-${u.unlockedAt}`}
                   href={u.raUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-black/25 p-3.5 transition hover:border-[#E3B552]/50"
+                  className="flex items-center justify-between gap-4 py-3.5 transition hover:text-white"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#F0F4FA]">{u.title}</p>
-                    <p className="mt-0.5 text-xs text-[#8797B2]">{u.gameTitle} · {u.consoleName}</p>
-                    <p className="mt-1 text-xs text-[#F6DFA2] tabular-nums">
-                      {u.points} pts · {u.retroPoints} RetroPts{u.retroRatio ? ` (${u.retroRatio.toFixed(2)}×)` : ''}
+                    <p className="text-sm font-medium text-[#F2F3F5]">{u.title}</p>
+                    <p className="mt-0.5 text-xs text-[#838A96]">
+                      {u.gameTitle} · {u.consoleName}
                     </p>
                   </div>
-                  <ExternalLink className="h-4 w-4 shrink-0 text-[#8797B2]" aria-hidden="true" />
+                  <div className="flex shrink-0 items-center gap-3 text-xs text-[#A4AAB4] tabular-nums">
+                    <span>
+                      {u.points} pts · {u.retroPoints} RetroPts
+                      {u.retroRatio ? ` (${u.retroRatio.toFixed(2)}×)` : ''}
+                    </span>
+                    <ExternalLink className="h-3.5 w-3.5 text-[#838A96]" aria-hidden="true" />
+                  </div>
                 </a>
               ))}
             </div>
           </section>
         )}
 
-        {/* Chronological Trophy Log */}
-        <section className="vault-glass rounded-2xl p-5">
-          <h2 className="font-display text-lg font-semibold text-[#F0F4FA]">Trophy Log</h2>
-          <p className="mt-1 text-xs text-[#8797B2]">Chronological unlock ledger grouped by day.</p>
-          <div className="mt-4 space-y-5">
+        {/* Trophy Log */}
+        <section>
+          <h2 className="text-base font-semibold text-[#F2F3F5]">Trophy Log</h2>
+          <div className="mt-5 space-y-6">
             {groupedLog.map(([day, entries]) => (
               <div key={day}>
-                <h3 className="mb-2 border-b border-white/8 pb-1 font-mono text-xs text-[#8797B2]">
+                <h3 className="mb-1 border-b border-white/[0.08] pb-1.5 font-mono text-[11px] text-[#838A96]">
                   <LocalTime iso={`${day}T12:00:00Z`} /> · {entries.length}
                 </h3>
-                <ul className="space-y-2">
+                <ul className="divide-y divide-white/[0.05]">
                   {entries.map((entry) => (
-                    <li key={`${entry.achievementId}-${entry.unlockedAt}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/20 px-3 py-2 text-xs">
+                    <li
+                      key={`${entry.achievementId}-${entry.unlockedAt}`}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                    >
                       <div className="min-w-0 flex-1">
-                        <span className="font-semibold text-[#F0F4FA]">{entry.title}</span>
-                        <span className="text-[#8797B2]"> — {entry.gameTitle}</span>
+                        <span className="font-medium text-[#F2F3F5]">{entry.title}</span>
+                        <span className="text-[#838A96]"> — {entry.gameTitle}</span>
                       </div>
-                      <div className="flex items-center gap-2 tabular-nums">
-                        <TrophyKindChip kind={entry.mode === 'hardcore' ? (entry.tier === 'gold' ? 'gold' : 'platinum') : 'silver'} compact />
-                        <span className="text-[#8797B2]">
+                      <div className="flex items-center gap-3 tabular-nums">
+                        <TrophyKindChip
+                          kind={
+                            entry.mode === 'hardcore'
+                              ? entry.tier === 'gold'
+                                ? 'gold'
+                                : 'platinum'
+                              : 'silver'
+                          }
+                          compact
+                        />
+                        <span className="text-[#838A96]">
                           <LocalTime iso={entry.unlockedAt} includeTime />
                         </span>
                       </div>

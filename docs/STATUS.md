@@ -1,25 +1,25 @@
 # STATUS
 
-Updated: 2026-12-26 (M6 Complete — Ready for Review)
+Updated: 2026-12-26 (Pre-P2 Revision Complete — Ready for Review)
 
 ## Done
-- Repo memory, git, `.gitignore`, `.agents/skills/verify/`, `.agents/hooks.json`.
-- Live RA API probe (all 10 endpoints 200 OK; `docs/API.md`, `docs/RESEARCH.md`, `docs/PLAN.md`, anonymized fixtures).
-- Next.js 16.5.3 + React 19.3.1 + Tailwind 4.3.5 + TS 5.9.3 + `node:sqlite`/Postgres DB adapter + Memory/Redis REST store + central RA client (max 3 in-flight, `Retry-After`, singleflight lock, negative cache, `y=` redaction).
-- Procedural lathe-turned 3D trophies (`platinum`, `completed`, `gold`, `silver`, `bronze`) + `scripts/render-trophies.ts` PNG/WebP renders + app icons + manifest.
-- P0: Landing, Profile Header, Lit Glass Shelf (virtualized Grid + vertical List), Featured Stage (lazy R3F 3D on demand), Mobile Focus Bottom Sheet, Game Detail page, Honest States, Keyboard + Gamepad API + `aria-live`.
-- P1: Optional motto sign-in (`/signin`, `/api/auth/*`, `/api/me/*`, CSRF, ULID blocklist), Chasing, Showcase, Milestones & `#N` numbering, Almost there, Stats Room & Trophy Log, New since last visit, 4 `next/og` PNG routes (shelf, trophy, story, Mastery Mosaic).
-- Ops/Legal: `/privacy`, `/terms`, `THIRD_PARTY_NOTICES.md`, `/api/health`, `robots.txt` (does NOT disallow `/u/`), `sitemap.xml`, `.github/workflows/ci.yml`, `README.md`.
-- Verified: `typecheck` PASS, `lint` 0 errors, Vitest `15/15` PASS, `next build` 0 warnings, Playwright `24/24` PASS (Chromium Desktop, WebKit iPhone, Chromium Android, Firefox Desktop), `npm audit` 0 vulnerabilities, `scan-secrets.mjs` PASS, 2 visual review rounds completed.
+- Repo memory, git, `.gitignore`, `.agents/skills/verify/`, `.agents/hooks.json`, live RA API probe (`docs/API.md`, `docs/RESEARCH.md`).
+- Next.js 16.5.3 + React 19.3.1 + Tailwind 4.3.5 + TS 5.9.3 + `node:sqlite`/Postgres DB + Memory/Redis REST store + RA client (parallel pagination under `MAX_IN_FLIGHT = 3`, singleflight, `y=` redaction).
+- P0 + P1 complete: landing, shelf (grid/list), spotlight, mobile focus sheet, game page, stats/Trophy Log, motto sign-in, 4 `next/og` PNG routes, legal/ops pages, CI.
+- **Unified 3D trophies**: smooth 96-seg circular plinth (`y = 0.000`), exact `bronze = silver = gold = 1.750` and `completed = platinum = 2.280` (same grand silhouette), single fixed camera, `Box3` Vitest invariant.
+- **Gallery redesign & concise copy**: neutral graphite `#111214` / `#17191D`, `Instrument Sans` + `JetBrains Mono` (dropped `Oxanium`), single-axis hairlines, non-overlapping cover+trophy grid, unobstructed `3D` toggle below ledge, terse human copy.
+- **Perf optimizations**: `useWindowVirtualizer`, `O(1)` lookup map, ref-driven R3F tilt (`frameloop="demand"`), `content-visibility: auto` on `.ach-row`, solid `.panel` (no stacked blur), `optimizePackageImports`, immutable 1y asset cache headers. CSS bundle `68K → 50K`.
+- **Verified**: `typecheck` PASS, `lint` 0 errors/0 warnings, Vitest `16/16` PASS, `next build` 0 warnings, Playwright `28/28` PASS (4 browsers), `scan-secrets.mjs` PASS, `npm audit` 0 vulnerabilities, 2 visual review rounds inspected.
 
 ## In progress
-- User review of final build artifact & screenshots.
+- User sign-off on revised build before starting P2.
 
 ## Next step
-- Optional: run Lighthouse mobile audit, perform real-device QA checklist, and complete one live motto sign-in verification on a real RA account.
+- Proceed to P2 (compare two players, embeddable badge, themes, offline SW) only after user approval.
 
 ## Known bugs
-- None.
+- None. (`MegaLibrary1000` shows `0.0407` CLS locally; well under 0.10 threshold.)
 
 ## Open questions
-- Configure prod env (`DATABASE_URL`, `REDIS_URL`, `REDIS_TOKEN`, `SESSION_SECRET`, `SITE_URL`, `CONTACT_EMAIL`, `TRUSTED_PROXY`) when deploying, and check in with `#coders` on the official RA Discord before heavy public traffic.
+- Optional live checks: run Lighthouse mobile when CLI is installed, real-device QA, and one live motto sign-in.
+- Configure prod env (`DATABASE_URL`, `REDIS_URL`, `REDIS_TOKEN`, `SESSION_SECRET`, `SITE_URL`, `CONTACT_EMAIL`, `TRUSTED_PROXY`) before deploying; check in with `#coders` on RA Discord.

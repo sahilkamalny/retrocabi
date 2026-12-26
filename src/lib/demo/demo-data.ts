@@ -54,7 +54,7 @@ const DEMO_GAMES: DemoGameSeed[] = [
     title: 'Chrono Vault: Echoes of Time',
     consoleId: 3,
     consoleName: 'SNES/Super Famicom',
-    accent: '#4C8DFF',
+    accent: '#9FB6DA',
     award: 'mastered',
     awardedAt: '2026-12-20T21:14:00+00:00',
     displayOrder: 1,
@@ -78,7 +78,7 @@ const DEMO_GAMES: DemoGameSeed[] = [
     title: 'Super Starlight Odyssey',
     consoleId: 12,
     consoleName: 'PlayStation',
-    accent: '#E3B552',
+    accent: '#DCB65D',
     award: 'mastered',
     awardedAt: '2026-12-08T18:30:00+00:00',
     displayOrder: 2,
@@ -655,7 +655,7 @@ export function buildDemoProfileShelf(handle: string): ProfileShelfPayload {
     const seed = seedById.get(t.gameId);
     return {
       ...t,
-      accentColor: seed?.accent ?? '#4C8DFF',
+      accentColor: seed?.accent ?? '#9FB6DA',
       rarity: seed
         ? computeMasteryRarity({
             hardcoreMasters: seed.hardcoreMasters,

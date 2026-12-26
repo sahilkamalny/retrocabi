@@ -1,15 +1,8 @@
 import type { Metadata, Viewport } from 'next';
-import { Instrument_Sans, JetBrains_Mono, Oxanium } from 'next/font/google';
+import { Instrument_Sans, JetBrains_Mono } from 'next/font/google';
 import { APP_CONFIG, getSiteUrl } from '@/lib/config';
 import { LiveAnnouncerProvider } from '@/components/ui/LiveAnnouncer';
 import './globals.css';
-
-const oxanium = Oxanium({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-oxanium',
-  display: 'swap',
-});
 
 const instrumentSans = Instrument_Sans({
   subsets: ['latin'],
@@ -26,7 +19,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: '#0A0F1F',
+  themeColor: '#111214',
   colorScheme: 'dark',
   viewportFit: 'cover',
   width: 'device-width',
@@ -36,7 +29,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
   title: {
-    default: `${APP_CONFIG.name} — RetroAchievements Trophy Cabinet`,
+    default: `${APP_CONFIG.name}`,
     template: `%s · ${APP_CONFIG.name}`,
   },
   description: APP_CONFIG.description,
@@ -52,14 +45,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     siteName: APP_CONFIG.name,
-    title: `${APP_CONFIG.name} — RetroAchievements Trophy Cabinet`,
-    description: APP_CONFIG.description,
+    title: APP_CONFIG.name,
+    description: 'RetroAchievements trophy display.',
     url: '/',
   },
   twitter: {
     card: 'summary_large_image',
-    title: `${APP_CONFIG.name} — RetroAchievements Trophy Cabinet`,
-    description: APP_CONFIG.description,
+    title: APP_CONFIG.name,
+    description: 'RetroAchievements trophy display.',
   },
   appleWebApp: {
     capable: true,
@@ -76,17 +69,17 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${oxanium.variable} ${instrumentSans.variable} ${jetbrainsMono.variable} dark`}
+      className={`${instrumentSans.variable} ${jetbrainsMono.variable} dark`}
     >
-      <body className="font-sans bg-[#0A0F1F] text-[#F0F4FA] antialiased selection:bg-[#4C8DFF]/35 selection:text-white">
+      <body className="bg-[#111214] font-sans text-[#F2F3F5] antialiased selection:bg-[#9FB6DA]/30 selection:text-white">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#4C8DFF] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-[#F2F3F5] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[#111214]"
         >
-          Skip to main content
+          Skip to content
         </a>
         <LiveAnnouncerProvider>
-          <div id="main-content" className="min-h-dvh flex flex-col">
+          <div id="main-content" className="flex min-h-dvh flex-col">
             {children}
           </div>
         </LiveAnnouncerProvider>

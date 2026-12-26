@@ -11,24 +11,24 @@ export default function GlobalError({
 }) {
   return (
     <html lang="en" className="dark">
-      <body className="flex min-h-dvh flex-col items-center justify-center bg-[#0A0F1F] px-6 py-16 text-center text-[#F0F4FA]">
-        <h1 className="font-display text-2xl font-semibold">The vault lights flickered</h1>
-        <p className="mt-3 max-w-md text-sm text-[#B2BFD4]">
-          Something went wrong while rendering this view. No account data was lost.
+      <body className="flex min-h-dvh flex-col items-center justify-center bg-[#111214] px-6 py-16 text-center text-[#F2F3F5]">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em]">Something went wrong</h1>
+        <p className="mt-2 max-w-sm text-sm text-[#A4AAB4]">
+          No account data was affected.
         </p>
         <div className="mt-6 flex gap-3">
           <button
             type="button"
             onClick={() => reset()}
-            className="min-h-11 rounded-full bg-[#4C8DFF] px-5 text-sm font-semibold text-white"
+            className="min-h-10 rounded-md bg-[#F2F3F5] px-4 text-sm font-semibold text-[#111214]"
           >
-            Try again
+            Retry
           </button>
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center rounded-full border border-white/20 px-5 text-sm font-medium text-[#F0F4FA]"
+            className="inline-flex min-h-10 items-center rounded-md border border-white/14 px-4 text-sm text-[#F2F3F5]"
           >
-            {APP_CONFIG.shortName} home
+            {APP_CONFIG.shortName}
           </Link>
         </div>
       </body>

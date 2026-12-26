@@ -128,9 +128,9 @@ export async function extractAccentColor(path: string | null | undefined): Promi
       }
     }
 
-    if (bestScore < 0.08) return '#4C8DFF';
+    if (bestScore < 0.08) return '#9FB6DA';
     return hslToHex(bestH, Math.min(0.82, Math.max(0.45, bestS)), 0.6);
   } catch {
-    return '#4C8DFF';
+    return '#9FB6DA';
   }
 }

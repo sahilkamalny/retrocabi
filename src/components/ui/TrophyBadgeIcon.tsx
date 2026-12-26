@@ -1,6 +1,6 @@
 import type { TrophyKind } from '@/lib/domain/types';
 
-/** Non-color differentiated shape + label badge for colorblind clarity. */
+/** Quiet, non-color differentiated shape + label indicator for accessibility. */
 export function TrophyKindChip({
   kind,
   compact = false,
@@ -10,45 +10,41 @@ export function TrophyKindChip({
 }) {
   const config: Record<
     TrophyKind,
-    { label: string; short: string; cls: string; glyph: React.ReactNode }
+    { label: string; short: string; glyph: React.ReactNode }
   > = {
     platinum: {
-      label: 'Platinum · Mastered',
+      label: 'Mastered · Platinum',
       short: 'Mastered',
-      cls: 'border-[#DDE7F3]/45 bg-[#DDE7F3]/14 text-[#F0F4FA]',
       glyph: (
-        <svg viewBox="0 0 12 12" className="h-3 w-3 shrink-0" aria-hidden="true">
-          <polygon points="6,0.5 10.5,6 6,11.5 1.5,6" fill="#DDE7F3" />
+        <svg viewBox="0 0 10 10" className="h-2.5 w-2.5 shrink-0" aria-hidden="true">
+          <polygon points="5,0.5 9.2,5 5,9.5 0.8,5" fill="#E3E9F2" />
         </svg>
       ),
     },
     completed: {
       label: 'Completed · Casual',
       short: 'Completed',
-      cls: 'border-dashed border-[#B2BFD4]/55 bg-[#16203A]/85 text-[#DDE7F3]',
       glyph: (
-        <svg viewBox="0 0 12 12" className="h-3 w-3 shrink-0" aria-hidden="true">
-          <polygon points="6,1.2 10,6 6,10.8 2,6" fill="none" stroke="#B2BFD4" strokeWidth="1.5" />
+        <svg viewBox="0 0 10 10" className="h-2.5 w-2.5 shrink-0" aria-hidden="true">
+          <polygon points="5,1.2 8.8,5 5,8.8 1.2,5" fill="none" stroke="#A0AEBF" strokeWidth="1.3" />
         </svg>
       ),
     },
     gold: {
-      label: 'Gold · Beaten HC',
+      label: 'Beaten Hardcore · Gold',
       short: 'Beaten HC',
-      cls: 'border-[#E3B552]/45 bg-[#E3B552]/14 text-[#F6DFA2]',
       glyph: (
-        <svg viewBox="0 0 12 12" className="h-3 w-3 shrink-0" aria-hidden="true">
-          <polygon points="6,1 11,9.8 1,9.8" fill="#E3B552" />
+        <svg viewBox="0 0 10 10" className="h-2.5 w-2.5 shrink-0" aria-hidden="true">
+          <polygon points="5,1 9.2,8.4 0.8,8.4" fill="#DCB65D" />
         </svg>
       ),
     },
     silver: {
-      label: 'Silver · Beaten Casual',
+      label: 'Beaten Casual · Silver',
       short: 'Beaten Casual',
-      cls: 'border-[#B4BECA]/40 bg-[#B4BECA]/12 text-[#DCE4EE]',
       glyph: (
-        <svg viewBox="0 0 12 12" className="h-3 w-3 shrink-0" aria-hidden="true">
-          <circle cx="6" cy="6" r="4.2" fill="none" stroke="#B4BECA" strokeWidth="1.6" />
+        <svg viewBox="0 0 10 10" className="h-2.5 w-2.5 shrink-0" aria-hidden="true">
+          <circle cx="5" cy="5" r="3.4" fill="none" stroke="#BAC3CF" strokeWidth="1.4" />
         </svg>
       ),
     },
@@ -56,9 +52,7 @@ export function TrophyKindChip({
 
   const c = config[kind];
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight whitespace-nowrap ${c.cls}`}
-    >
+    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium leading-none text-[#A4AAB4] whitespace-nowrap">
       {c.glyph}
       <span>{compact ? c.short : c.label}</span>
     </span>

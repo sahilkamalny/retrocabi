@@ -7,10 +7,10 @@ test.describe('retrocabi.net core flows', () => {
     page.on('pageerror', (e) => errors.push(e.message));
 
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Your retro trophies/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /RetroAchievements, displayed\./i })).toBeVisible();
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
 
-    await page.getByRole('link', { name: /Explore demo shelf/i }).click();
+    await page.getByRole('link', { name: /Try demo/i }).click();
     await expect(page).toHaveURL(/\/u\/VaultKeeper/);
     await expect(page.getByRole('heading', { name: 'VaultKeeper' })).toBeVisible();
     expect(errors).toEqual([]);
@@ -20,22 +20,22 @@ test.describe('retrocabi.net core flows', () => {
     await page.goto('/u/VaultKeeper');
     await expect(page.getByText('Chrono Vault: Echoes of Time').first()).toBeVisible();
 
-    // Filter games
+    // Filter games (assert visible shelf button so mobile doesn't hit hidden sm:block cover label)
     await page.getByLabel('Filter games on shelf').fill('Harbor');
-    await expect(page.getByText('Harbor Courier').first()).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Trophies' }).getByRole('button', { name: /Harbor Courier/i })).toBeVisible();
     await page.getByLabel('Filter games on shelf').fill('');
 
     // Toggle list view
-    await page.getByRole('button', { name: 'Compact vertical list view' }).click();
-    await expect(page.getByRole('button', { name: 'Compact vertical list view' })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Glass shelf grid view' }).click();
+    await page.getByRole('button', { name: 'List view' }).click();
+    await expect(page.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Grid view' }).click();
 
     if (isMobile) {
       await page.locator('button[aria-label*="item 1 of"]').first().click();
       await expect(page.getByRole('dialog')).toBeVisible();
-      await page.getByRole('link', { name: /Open trophy list/i }).click();
+      await page.getByRole('link', { name: /View game/i }).click();
     } else {
-      await page.getByRole('link', { name: /Open trophy list/i }).first().click();
+      await page.getByRole('link', { name: /View game/i }).first().click();
     }
 
     await expect(page).toHaveURL(/\/u\/VaultKeeper\/game\//);
@@ -43,9 +43,9 @@ test.describe('retrocabi.net core flows', () => {
   });
 
   test('edge profiles render honestly: empty, one game, unranked, 1000+ games, and hostile input', async ({ page }) => {
-    // Empty profile encourages Almost there
+    // Empty profile opens Unfinished tab
     await page.goto('/u/EmptyPlayer');
-    await expect(page.getByText(/Games closest to mastery/i)).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Unfinished/i })).toHaveAttribute('aria-selected', 'true');
 
     // One game
     await page.goto('/u/OneGamePlayer');
@@ -57,7 +57,7 @@ test.describe('retrocabi.net core flows', () => {
 
     // 1,050 game virtualized shelf
     await page.goto('/u/MegaLibrary1000');
-    await expect(page.getByRole('tab', { name: /Shelf \(1050\)/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /All \(1050\)/ })).toBeVisible();
 
     // Hostile XSS attempt rejected cleanly
     const res = await page.goto('/u/%3Cscript%3Ealert(1)%3C%2Fscript%3E');
@@ -112,6 +112,15 @@ test.describe('retrocabi.net core flows', () => {
     await page.goto('/u/VaultKeeper');
     await page.waitForTimeout(500);
     expect(threeRequests).toEqual([]);
+  });
+
+  test('no horizontal overflow on shelf at current viewport', async ({ page }) => {
+    await page.goto('/u/VaultKeeper');
+    await page.waitForTimeout(300);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
   });
 
   test('unearned share-link pin is ignored server-side', async ({ page }) => {

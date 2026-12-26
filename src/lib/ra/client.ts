@@ -377,13 +377,22 @@ export async function getProfileShelf(handle: string): Promise<ProfileShelfPaylo
   const total = firstProgRes.data.Total;
   const maxPages = 6; // up to 3,000 games safely
   if (total > 500) {
+    const pageOffsets: number[] = [];
     for (let page = 1; page * 500 < total && page < maxPages; page++) {
-      const nextPage = await fetchRaJson(
-        'API_GetUserCompletionProgress.php',
-        { u: ulid, c: 500, o: page * 500 },
-        UserCompletionProgressSchema,
-        { ttlSec: APP_CONFIG.cachePlayerTtlSec },
-      );
+      pageOffsets.push(page * 500);
+    }
+    // Fetch remaining pages concurrently through the MAX_IN_FLIGHT=3 semaphore
+    const restPages = await Promise.all(
+      pageOffsets.map((offset) =>
+        fetchRaJson(
+          'API_GetUserCompletionProgress.php',
+          { u: ulid, c: 500, o: offset },
+          UserCompletionProgressSchema,
+          { ttlSec: APP_CONFIG.cachePlayerTtlSec },
+        ),
+      ),
+    );
+    for (const nextPage of restPages) {
       for (const r of nextPage.data.Results) {
         allProgress.push({
           GameID: r.GameID,
@@ -563,7 +572,7 @@ export async function getLazyGameEnrichment(gameId: number): Promise<{
     boxArtUrl: toRaMediaUrl(boxArtPath),
     titleImageUrl: toRaMediaUrl(gameRes.data.ImageTitle),
     ingameImageUrl: toRaMediaUrl(gameRes.data.ImageIngame),
-    accentColor: accentColor ?? '#4C8DFF',
+    accentColor: accentColor ?? '#9FB6DA',
     rarity,
     medianTimeToMasterSec: progRes?.data.MedianTimeToMaster ?? null,
     medianTimeToBeatSec: progRes?.data.MedianTimeToBeatHardcore ?? progRes?.data.MedianTimeToBeat ?? null,
@@ -622,7 +631,7 @@ export async function getGameDetail(handle: string, gameId: number): Promise<Gam
     ((info.HighestAwardKind === 'mastered' && info.NumAwardedToUserHardcore < info.NumAchievements) ||
       (info.HighestAwardKind === 'completed' && info.NumAwardedToUser < info.NumAchievements));
 
-  const accentColor = await extractAccentColor(info.ImageBoxArt).catch(() => '#4C8DFF');
+  const accentColor = await extractAccentColor(info.ImageBoxArt).catch(() => '#9FB6DA');
 
   return {
     gameId: info.ID,
@@ -643,7 +652,7 @@ export async function getGameDetail(handle: string, gameId: number): Promise<Gam
     boxArtUrl: toRaMediaUrl(info.ImageBoxArt),
     titleImageUrl: toRaMediaUrl(info.ImageTitle),
     ingameImageUrl: toRaMediaUrl(info.ImageIngame),
-    accentColor: accentColor ?? '#4C8DFF',
+    accentColor: accentColor ?? '#9FB6DA',
     numDistinctPlayers: info.NumDistinctPlayers,
     numAchievements: info.NumAchievements,
     numAwardedToUser: info.NumAwardedToUser,

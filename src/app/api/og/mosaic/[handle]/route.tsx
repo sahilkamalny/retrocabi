@@ -30,7 +30,7 @@ function cleanTruncate(str: string, max: number): string {
   if (str.length <= max) return str;
   const sliced = str.slice(0, max - 1).trim();
   const lastSpace = sliced.lastIndexOf(' ');
-  return `${(lastSpace > max * 0.6 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
+  return `${(lastSpace >= Math.floor(max * 0.42) ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
 }
 
 export async function GET(
@@ -58,7 +58,7 @@ export async function GET(
     silver: loadTrophyPngDataUri('silver'),
   };
 
-  // Show up to 20 trophies in a clean 5x4 Flexbox mosaic (Satori doesn't support CSS Grid!)
+  // Equal image box dimensions preserve real 3D scale (B=S=G < C=P) across the 5x4 Flexbox mosaic
   const items = data.trophies.slice(0, 20);
   const rows = [];
   for (let i = 0; i < items.length; i += 5) {
@@ -74,22 +74,35 @@ export async function GET(
           height: '900px',
           flexDirection: 'column',
           justifyContent: 'space-between',
-          background: 'linear-gradient(155deg, #101A36 0%, #0A0F1F 55%, #060A15 100%)',
-          color: '#F0F4FA',
+          background: '#111214',
+          color: '#F2F3F5',
           padding: '44px 52px',
           fontFamily: 'sans-serif',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            borderBottom: '1px solid rgba(255,255,255,0.08)',
+            paddingBottom: '18px',
+          }}
+        >
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', fontSize: 38, fontWeight: 700 }}>{data.profile.username}</div>
-            <div style={{ display: 'flex', fontSize: 19, color: '#B2BFD4', marginTop: 4 }}>
-              Mastery Mosaic · {data.profile.trophyCounts.platinum} Platinum · {data.profile.trophyCounts.completed} Completed · {data.profile.trophyCounts.gold} Gold · {data.profile.trophyCounts.silver} Silver
+            <div style={{ display: 'flex', fontSize: 36, fontWeight: 700, letterSpacing: '-0.025em' }}>
+              {data.profile.username}
+            </div>
+            <div style={{ display: 'flex', fontSize: 17, color: '#A4AAB4', marginTop: 4 }}>
+              {data.profile.trophyCounts.platinum} Platinum · {data.profile.trophyCounts.completed}{' '}
+              Completed · {data.profile.trophyCounts.gold} Gold · {data.profile.trophyCounts.silver}{' '}
+              Silver
             </div>
           </div>
           {showWatermark && (
-            <div style={{ display: 'flex', fontSize: 22, fontWeight: 700, color: '#DDE7F3' }}>
-              {APP_CONFIG.name}
+            <div style={{ display: 'flex', fontSize: 20, fontWeight: 700, color: '#F2F3F5' }}>
+              <span>retrocabi</span>
+              <span style={{ color: '#838A96' }}>.net</span>
             </div>
           )}
         </div>
@@ -107,19 +120,41 @@ export async function GET(
                     justifyContent: 'space-between',
                     width: '204px',
                     height: '162px',
-                    borderRadius: '16px',
+                    borderRadius: '8px',
                     padding: '12px',
-                    background: 'rgba(22,32,58,0.72)',
-                    border: '1px solid rgba(221,231,243,0.16)',
+                    background: '#17191D',
+                    border: '1px solid rgba(255,255,255,0.08)',
                   }}
                 >
-                  <div style={{ display: 'flex', width: '100%', justifyContent: 'space-between', fontSize: 12, color: '#8797B2' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      width: '100%',
+                      justifyContent: 'space-between',
+                      fontSize: 11,
+                      color: '#838A96',
+                    }}
+                  >
                     <span>{shortSys(t.consoleName)}</span>
-                    {showNums && t.masteryIndex ? <span style={{ color: '#DDE7F3' }}>#{t.masteryIndex}</span> : <span />}
+                    {showNums && t.masteryIndex ? (
+                      <span style={{ color: '#A4AAB4' }}>#{t.masteryIndex}</span>
+                    ) : (
+                      <span />
+                    )}
                   </div>
-                  <img src={icons[t.trophyKind]} width={78} height={78} alt="" />
-                  <div style={{ display: 'flex', fontSize: 13, fontWeight: 600, color: '#F0F4FA', textAlign: 'center', maxWidth: '180px', overflow: 'hidden' }}>
-                    {cleanTruncate(t.title, 21)}
+                  <img src={icons[t.trophyKind]} width={82} height={82} alt="" />
+                  <div
+                    style={{
+                      display: 'flex',
+                      fontSize: 12,
+                      fontWeight: 500,
+                      color: '#F2F3F5',
+                      textAlign: 'center',
+                      maxWidth: '180px',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {cleanTruncate(t.title, 24)}
                   </div>
                 </div>
               ))}
@@ -127,8 +162,17 @@ export async function GET(
           ))}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, color: '#8797B2' }}>
-          <span>Public RetroAchievements trophy snapshot</span>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            fontSize: 15,
+            color: '#838A96',
+            borderTop: '1px solid rgba(255,255,255,0.08)',
+            paddingTop: '14px',
+          }}
+        >
+          <span>RetroAchievements snapshot</span>
           <span>{showWatermark ? `${APP_CONFIG.domain}/u/${data.profile.username}` : ''}</span>
         </div>
       </div>

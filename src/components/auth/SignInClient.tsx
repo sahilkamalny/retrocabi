@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Check, Copy, ExternalLink, KeyRound, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
+import { Check, Copy, ExternalLink, KeyRound, LogOut, Trash2 } from 'lucide-react';
 import { APP_CONFIG, safeRelativeRedirect } from '@/lib/config';
 import { Wordmark } from '@/components/ui/Wordmark';
 import { Footer } from '@/components/ui/Footer';
@@ -61,7 +61,7 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
         setChallenge(data as ChallengeData);
       }
     } catch {
-      setError('Network error. Please try again.');
+      setError('Network error. Try again.');
     } finally {
       setLoading(false);
     }
@@ -80,10 +80,17 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
       if (!res.ok) {
         setError(data.error ?? 'Verification failed.');
       } else {
-        setStatusMsg('Verified! You can now restore your original RA motto. Redirecting…');
-        setAccount({ authenticated: true, ulid: data.ulid, csrfToken: data.csrfToken, pinnedHomeUlid: data.ulid });
+        setStatusMsg('Verified. You can restore your original RA motto now.');
+        setAccount({
+          authenticated: true,
+          ulid: data.ulid,
+          csrfToken: data.csrfToken,
+          pinnedHomeUlid: data.ulid,
+        });
         window.setTimeout(() => {
-          window.location.assign(safeRelativeRedirect(data.next, `/u/${encodeURIComponent(data.username)}`));
+          window.location.assign(
+            safeRelativeRedirect(data.next, `/u/${encodeURIComponent(data.username)}`),
+          );
         }, 1100);
       }
     } catch {
@@ -102,7 +109,7 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
         body: JSON.stringify({ everywhere }),
       });
       setAccount(null);
-      setStatusMsg(everywhere ? 'Signed out from every device.' : 'Signed out.');
+      setStatusMsg(everywhere ? 'Signed out on all devices.' : 'Signed out.');
     } finally {
       setLoading(false);
     }
@@ -119,7 +126,7 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
       if (res.ok) {
         setAccount(null);
         setConfirmDelete(false);
-        setStatusMsg('Your retrocabi.net account and saved preferences have been permanently deleted.');
+        setStatusMsg(`Account deleted from ${APP_CONFIG.name}.`);
       } else {
         setError('Could not delete account right now.');
       }
@@ -129,57 +136,62 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[#0A0F1F]">
-      <header className="border-b border-white/8 px-safe py-3">
-        <div className="mx-auto flex max-w-2xl items-center justify-between">
+    <div className="flex min-h-dvh flex-col bg-[#111214]">
+      <header className="border-b border-white/[0.08] px-safe py-3.5">
+        <div className="mx-auto flex max-w-xl items-center justify-between">
           <Wordmark />
-          <Link href="/" className="text-sm text-[#B2BFD4] hover:text-white">
+          <Link href="/" className="text-sm text-[#A4AAB4] transition hover:text-[#F2F3F5]">
             Back
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-safe py-10">
-        <div className="vault-glass rounded-3xl p-6 sm:p-8">
-          <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#4C8DFF]/35 bg-[#4C8DFF]/15 text-[#9CC2FF]">
-            <KeyRound className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <h1 className="mt-4 font-display text-2xl font-semibold text-[#F0F4FA]">
-            {account ? 'Your account' : 'Optional sign-in'}
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-safe py-12">
+        <div className="panel rounded-xl p-7 sm:p-8">
+          <KeyRound className="h-5 w-5 text-[#A4AAB4]" aria-hidden="true" />
+          <h1 className="mt-4 text-xl font-semibold tracking-[-0.02em] text-[#F2F3F5]">
+            {account ? 'Account' : 'Sign in'}
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-[#B2BFD4]">
-            Browsing never requires an account. Verify you own your RetroAchievements profile to sync your showcase, title, preferences, Chasing list, and &ldquo;New since last visit&rdquo; state across devices and installed apps.
+          <p className="mt-2 text-sm leading-relaxed text-[#A4AAB4]">
+            Optional. Verify ownership via a temporary RetroAchievements motto to sync preferences,
+            pinned trophies, and chasing list.
           </p>
 
           {statusMsg && (
-            <div role="status" className="mt-4 rounded-xl border border-[#39C49B]/40 bg-[#39C49B]/12 p-3 text-xs text-[#A8F2DA]">
+            <div
+              role="status"
+              className="mt-5 rounded-md border border-white/14 bg-white/[0.04] p-3 text-xs text-[#E3E9F2]"
+            >
               {statusMsg}
             </div>
           )}
           {error && (
-            <div role="alert" className="mt-4 rounded-xl border border-[#FF7A7A]/40 bg-[#FF7A7A]/12 p-3 text-xs text-[#FFC1C1]">
+            <div
+              role="alert"
+              className="mt-5 rounded-md border border-[#E58A8A]/35 bg-[#E58A8A]/10 p-3 text-xs text-[#F2C2C2]"
+            >
               {error}
             </div>
           )}
 
           {account ? (
-            <div className="mt-6 space-y-4">
-              <div className="rounded-xl border border-white/10 bg-black/25 p-4 text-xs">
-                <p className="text-[#8797B2]">Signed in (ULID key)</p>
-                <p className="mt-1 font-mono text-[#F0F4FA] break-all">{account.ulid}</p>
+            <div className="mt-6 space-y-5">
+              <div className="border-y border-white/[0.08] py-3.5 text-xs">
+                <p className="text-[#838A96]">Profile ULID</p>
+                <p className="mt-1 break-all font-mono text-[#F2F3F5]">{account.ulid}</p>
               </div>
               <div className="flex flex-wrap gap-2.5">
                 <Link
                   href={`/u/${encodeURIComponent(account.ulid)}`}
-                  className="inline-flex min-h-11 items-center rounded-full bg-[#F0F4FA] px-5 text-sm font-semibold text-[#0A0F1F]"
+                  className="inline-flex min-h-10 items-center rounded-md bg-[#F2F3F5] px-4 text-sm font-semibold text-[#111214]"
                 >
-                  Open my shelf
+                  Open shelf
                 </Link>
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => handleLogout(false)}
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-white/15 px-4 text-sm text-[#DDE7F3]"
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-md border border-white/14 px-4 text-sm text-[#F2F3F5]"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                   Sign out
@@ -188,38 +200,41 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
                   type="button"
                   disabled={loading}
                   onClick={() => handleLogout(true)}
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-white/15 px-4 text-sm text-[#B2BFD4]"
+                  className="inline-flex min-h-10 cursor-pointer items-center rounded-md border border-white/10 px-4 text-sm text-[#A4AAB4]"
                 >
                   Sign out everywhere
                 </button>
               </div>
 
-              <div className="border-t border-white/10 pt-4">
+              <div className="border-t border-white/[0.08] pt-4">
                 {!confirmDelete ? (
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(true)}
-                    className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 text-xs font-medium text-[#FF9B9B] hover:underline"
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 text-xs text-[#E58A8A] hover:underline"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Delete my account
+                    Delete account
                   </button>
                 ) : (
-                  <div className="space-y-3 rounded-xl border border-[#FF7A7A]/35 bg-[#FF7A7A]/10 p-3.5 text-xs text-[#FFD1D1]">
-                    <p>This permanently deletes your saved showcase, sessions, preferences, and Chasing list from {APP_CONFIG.name}. Your RetroAchievements account is untouched.</p>
+                  <div className="space-y-3 rounded-md border border-[#E58A8A]/30 bg-[#E58A8A]/[0.06] p-3.5 text-xs text-[#F2C2C2]">
+                    <p>
+                      Deletes your saved showcase, preferences, sessions, and chasing list from{' '}
+                      {APP_CONFIG.name}. Your RetroAchievements account is untouched.
+                    </p>
                     <div className="flex gap-2">
                       <button
                         type="button"
                         disabled={loading}
                         onClick={handleDelete}
-                        className="min-h-9 cursor-pointer rounded-full bg-[#D94A4A] px-4 font-semibold text-white"
+                        className="min-h-9 cursor-pointer rounded-md bg-[#C84A4A] px-3.5 font-semibold text-white"
                       >
-                        Permanently delete
+                        Delete permanently
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDelete(false)}
-                        className="min-h-9 cursor-pointer rounded-full border border-white/20 px-4 text-[#DDE7F3]"
+                        className="min-h-9 cursor-pointer rounded-md border border-white/15 px-3.5 text-[#F2F3F5]"
                       >
                         Cancel
                       </button>
@@ -231,8 +246,11 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
           ) : !challenge ? (
             <form onSubmit={handleStart} className="mt-6 space-y-4">
               <div>
-                <label htmlFor="signin-username" className="mb-1.5 block text-xs font-medium text-[#B2BFD4]">
-                  RetroAchievements username
+                <label
+                  htmlFor="signin-username"
+                  className="mb-1.5 block text-xs font-medium text-[#A4AAB4]"
+                >
+                  Username
                 </label>
                 <input
                   id="signin-username"
@@ -240,35 +258,34 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Your RA username"
+                  placeholder="RetroAchievements username"
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  className="h-12 w-full rounded-xl border border-white/15 bg-[#0A0F1F] px-4 text-[16px] text-[#F0F4FA] placeholder:text-[#8797B2] focus:border-[#4C8DFF] focus:outline-none"
+                  className="h-11 w-full rounded-md border border-white/14 bg-[#111214] px-3.5 text-[16px] text-[#F2F3F5] placeholder:text-[#838A96] focus:border-[#9FB6DA] focus:outline-none sm:text-sm"
                 />
               </div>
-              <p className="flex items-start gap-2 text-xs text-[#8797B2]">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#4C8DFF]" aria-hidden="true" />
-                We never ask for your password or Web API key. Verification uses a temporary motto code checked fresh from the public API.
+              <p className="text-xs leading-relaxed text-[#838A96]">
+                No password or API key requested. Verification uses a one-time motto code.
               </p>
               <button
                 type="submit"
                 disabled={loading}
-                className="min-h-12 w-full cursor-pointer rounded-full bg-[#F0F4FA] px-5 text-sm font-semibold text-[#0A0F1F] disabled:opacity-60"
+                className="min-h-11 w-full cursor-pointer rounded-md bg-[#F2F3F5] px-4 text-sm font-semibold text-[#111214] transition hover:bg-white disabled:opacity-60"
               >
-                {loading ? 'Preparing code…' : 'Create verification code'}
+                {loading ? 'Generating…' : 'Get code'}
               </button>
             </form>
           ) : (
             <div className="mt-6 space-y-4 text-sm">
-              <div className="rounded-xl border border-[#E3B552]/35 bg-[#E3B552]/10 p-3 text-xs text-[#F6DFA2]">
-                Only paste a code you created here yourself. Expires in 10 minutes and works only in this browser.
-              </div>
+              <p className="rounded-md border border-[#DCB65D]/30 bg-[#DCB65D]/[0.08] p-3 text-xs text-[#EED596]">
+                Only paste a code you created here yourself. Expires in 10 minutes.
+              </p>
 
-              <div className="rounded-xl border border-white/12 bg-black/30 p-4">
-                <p className="text-xs text-[#8797B2]">1. Copy this one-time code into your RA motto:</p>
-                <div className="mt-2 flex items-center gap-2">
-                  <code className="flex-1 rounded-lg bg-[#0A0F1F] px-3 py-2 font-mono text-sm font-semibold text-[#F0F4FA]">
+              <div className="space-y-3 border-y border-white/[0.08] py-4">
+                <p className="text-xs text-[#A4AAB4]">1. Set your RA motto to:</p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 rounded-md bg-[#111214] px-3 py-2 font-mono text-sm text-[#F2F3F5]">
                     {challenge.code}
                   </code>
                   <button
@@ -278,7 +295,7 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
                       setCopiedCode(true);
                       window.setTimeout(() => setCopiedCode(false), 1800);
                     }}
-                    className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-white/15 px-3 text-xs text-[#DDE7F3]"
+                    className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-white/14 px-3 text-xs text-[#F2F3F5]"
                   >
                     {copiedCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                     {copiedCode ? 'Copied' : 'Copy'}
@@ -286,9 +303,9 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
                 </div>
 
                 {challenge.previousMotto && (
-                  <div className="mt-3 border-t border-white/8 pt-3">
-                    <div className="flex items-center justify-between gap-2 text-xs text-[#8797B2]">
-                      <span>Save your current motto to restore afterward:</span>
+                  <div className="pt-2">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#838A96]">
+                      <span>Current motto (save to restore):</span>
                       <button
                         type="button"
                         onClick={async () => {
@@ -296,12 +313,12 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
                           setCopiedMotto(true);
                           window.setTimeout(() => setCopiedMotto(false), 1800);
                         }}
-                        className="cursor-pointer text-[#9CC2FF] hover:underline"
+                        className="cursor-pointer text-[#F2F3F5] hover:underline"
                       >
-                        {copiedMotto ? 'Copied!' : 'Copy original'}
+                        {copiedMotto ? 'Copied' : 'Copy'}
                       </button>
                     </div>
-                    <p className="mt-1 rounded bg-black/30 px-2.5 py-1.5 text-xs text-[#B2BFD4] [overflow-wrap:anywhere]">
+                    <p className="mt-1 rounded bg-[#111214] px-2.5 py-1.5 text-xs text-[#A4AAB4] [overflow-wrap:anywhere]">
                       {challenge.previousMotto}
                     </p>
                   </div>
@@ -312,23 +329,23 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
                 href={challenge.settingsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/18 bg-white/6 px-5 text-sm font-medium text-[#F0F4FA] hover:bg-white/10"
+                className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-white/14 px-4 text-sm text-[#F2F3F5] transition hover:bg-white/[0.05]"
               >
-                2. Open RetroAchievements settings
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                2. Open RA settings
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
 
               <button
                 type="button"
                 disabled={loading}
                 onClick={handleVerify}
-                className="min-h-12 w-full cursor-pointer rounded-full bg-[#4C8DFF] px-5 text-sm font-semibold text-white disabled:opacity-60"
+                className="min-h-11 w-full cursor-pointer rounded-md bg-[#F2F3F5] px-4 text-sm font-semibold text-[#111214] disabled:opacity-60"
               >
-                {loading ? 'Checking RA profile…' : '3. Verify motto (Check again)'}
+                {loading ? 'Checking…' : '3. Verify motto'}
               </button>
 
-              <p className="text-center text-xs text-[#8797B2]">
-                Once verified, remember to remove the temporary code from your RA motto.
+              <p className="text-center text-xs text-[#838A96]">
+                Remove the code from your motto after verifying.
               </p>
             </div>
           )}

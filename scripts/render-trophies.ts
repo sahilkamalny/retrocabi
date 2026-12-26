@@ -10,7 +10,7 @@ mkdirSync(ICON_OUT, { recursive: true });
 
 async function generateAppIcons(): Promise<void> {
   const iconSvg = (maskable: boolean) => {
-    const pad = maskable ? 92 : 42;
+    const pad = maskable ? 96 : 48;
     const size = 512;
     const inner = size - pad * 2;
     const rx = maskable ? 0 : 112;
@@ -18,31 +18,21 @@ async function generateAppIcons(): Promise<void> {
     <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
       <defs>
         <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#132040"/>
-          <stop offset="100%" stop-color="#070B18"/>
+          <stop offset="0%" stop-color="#191B20"/>
+          <stop offset="100%" stop-color="#0E0F12"/>
         </linearGradient>
-        <radialGradient id="spot" cx="50%" cy="22%" r="60%">
-          <stop offset="0%" stop-color="#4C8DFF" stop-opacity="0.38"/>
-          <stop offset="100%" stop-color="#4C8DFF" stop-opacity="0"/>
-        </radialGradient>
         <linearGradient id="plat" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stop-color="#FFFFFF"/>
-          <stop offset="45%" stop-color="#DDE7F3"/>
-          <stop offset="100%" stop-color="#8CA4C8"/>
+          <stop offset="50%" stop-color="#DCE3ED"/>
+          <stop offset="100%" stop-color="#96A1B2"/>
         </linearGradient>
       </defs>
       <rect width="${size}" height="${size}" rx="${rx}" fill="url(#bg)"/>
-      <rect width="${size}" height="${size}" rx="${rx}" fill="url(#spot)"/>
-      <!-- Glass cabinet frame -->
-      <rect x="${pad}" y="${pad}" width="${inner}" height="${inner}" rx="34" fill="none" stroke="rgba(221,231,243,0.28)" stroke-width="6"/>
-      <!-- Soft overhead bar -->
-      <rect x="${size * 0.3}" y="${pad + 18}" width="${size * 0.4}" height="6" rx="3" fill="#DDE7F3" opacity="0.85"/>
-      <!-- Original chalice trophy silhouette -->
-      <ellipse cx="256" cy="196" rx="74" ry="18" fill="none" stroke="#85B4FF" stroke-width="9" transform="rotate(-14 256 196)"/>
-      <path d="M214 148 L298 148 L286 244 C282 272 268 286 266 306 L266 336 L296 352 L296 368 L216 368 L216 352 L246 336 L246 306 C244 286 230 272 226 244 Z" fill="url(#plat)"/>
-      <polygon points="256,120 272,150 256,178 240,150" fill="#B8D4FF"/>
-      <!-- Glass shelf ledge -->
-      <rect x="${pad + 26}" y="370" width="${inner - 52}" height="14" rx="7" fill="url(#plat)" opacity="0.34"/>
+      <rect x="${pad}" y="${pad}" width="${inner}" height="${inner}" rx="30" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="5"/>
+      <ellipse cx="256" cy="200" rx="72" ry="16" fill="none" stroke="#CBD7E8" stroke-width="8" transform="rotate(-14 256 200)"/>
+      <path d="M214 152 L298 152 L286 244 C282 272 268 286 266 306 L266 336 L296 352 L296 368 L216 368 L216 352 L246 336 L246 306 C244 286 230 272 226 244 Z" fill="url(#plat)"/>
+      <polygon points="256,120 271,150 256,176 241,150" fill="#E3E9F2"/>
+      <rect x="${pad + 34}" y="370" width="${inner - 68}" height="8" rx="4" fill="rgba(255,255,255,0.28)"/>
     </svg>`;
   };
 
@@ -50,77 +40,85 @@ async function generateAppIcons(): Promise<void> {
   await sharp(Buffer.from(iconSvg(false))).resize(512, 512).png().toFile(join(ICON_OUT, 'icon-512.png'));
   await sharp(Buffer.from(iconSvg(true))).resize(512, 512).png().toFile(join(ICON_OUT, 'icon-maskable-512.png'));
   await sharp(Buffer.from(iconSvg(false))).resize(180, 180).png().toFile(join(ICON_OUT, 'apple-touch-icon.png'));
-  console.log('Generated app icons in public/icons/');
+  console.log('Generated minimal gallery app icons in public/icons/');
 }
 
 async function render3DTrophies(): Promise<void> {
-  // Build a self-contained HTML page bundling Three.js geometry module via esbuild
-  const esbuild = await import('esbuild').catch(() => null);
-  let bundleCode = '';
-  if (esbuild) {
-    const res = await esbuild.build({
-      stdin: {
-        contents: `
-          import * as THREE from 'three';
-          import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-          import { buildTrophyGroup } from './src/lib/trophy3d/geometry.ts';
+  const esbuild = await import('esbuild');
+  const res = await esbuild.build({
+    stdin: {
+      contents: `
+        import * as THREE from 'three';
+        import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+        import { buildTrophyGroup } from './src/lib/trophy3d/geometry.ts';
 
-          window.renderTrophy = (kind) => {
-            const size = 512;
-            const canvas = document.createElement('canvas');
-            canvas.width = size;
-            canvas.height = size;
-            const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
-            renderer.setSize(size, size, false);
-            renderer.setPixelRatio(1);
-            renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            renderer.toneMappingExposure = 1.18;
-            renderer.outputColorSpace = THREE.SRGBColorSpace;
+        window.renderTrophy = (kind) => {
+          const size = 512;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+          renderer.setSize(size, size, false);
+          renderer.setPixelRatio(1);
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.08;
+          renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-            const scene = new THREE.Scene();
-            const pmrem = new THREE.PMREMGenerator(renderer);
-            scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+          const scene = new THREE.Scene();
+          const pmrem = new THREE.PMREMGenerator(renderer);
+          scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.06).texture;
 
-            const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-            camera.position.set(0.32, 0.42, 4.95);
-            camera.lookAt(0, 0.0, 0);
+          // SINGLE SHARED FIXED CAMERA for all 5 trophies so floor y = 0 aligns to the
+          // exact same pixel baseline and real size ratios (B=S=G < C=P) render honestly.
+          const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+          camera.position.set(0, 1.48, 5.15);
+          camera.lookAt(0, 1.08, 0);
 
-            const key = new THREE.DirectionalLight('#FFFFFF', 2.2);
-            key.position.set(2.8, 4.6, 3.8);
-            scene.add(key);
+          // Restrained architectural gallery softbox lighting
+          const key = new THREE.DirectionalLight('#FAF7F2', 2.0);
+          key.position.set(3.0, 5.0, 4.0);
+          scene.add(key);
 
-            const rimColor = kind === 'platinum' ? '#6EA8FF' : kind === 'completed' ? '#6E8BB5' : kind === 'gold' ? '#FFE2A0' : kind === 'bronze' ? '#E8AE82' : '#B9CBE6';
-            const rim = new THREE.DirectionalLight(rimColor, 1.5);
-            rim.position.set(-3.4, 2.0, -2.5);
-            scene.add(rim);
+          const fill = new THREE.DirectionalLight('#C8D4E8', 0.9);
+          fill.position.set(-3.5, 2.4, 1.5);
+          scene.add(fill);
 
-            const amb = new THREE.AmbientLight('#8AA0C4', kind === 'completed' ? 0.18 : 0.25);
-            scene.add(amb);
+          const rim = new THREE.DirectionalLight('#E8ECF2', 1.15);
+          rim.position.set(-2.2, 3.2, -3.5);
+          scene.add(rim);
 
-            const { group, dispose } = buildTrophyGroup(kind);
-            group.rotation.y = 0.2;
-            scene.add(group);
-            renderer.render(scene, camera);
-            const dataUrl = canvas.toDataURL('image/png');
-            dispose();
-            pmrem.dispose();
-            renderer.dispose();
-            return dataUrl;
+          const amb = new THREE.AmbientLight('#D6D9DF', kind === 'completed' ? 0.14 : 0.2);
+          scene.add(amb);
+
+          const { group, dispose } = buildTrophyGroup(kind);
+          scene.add(group);
+
+          const box = new THREE.Box3().setFromObject(group);
+          const dims = {
+            minY: Number(box.min.y.toFixed(4)),
+            maxY: Number(box.max.y.toFixed(4)),
+            height: Number((box.max.y - box.min.y).toFixed(4)),
+            widthX: Number((box.max.x - box.min.x).toFixed(4)),
           };
-        `,
-        resolveDir: process.cwd(),
-        loader: 'ts',
-      },
-      bundle: true,
-      write: false,
-      format: 'iife',
-    });
-    bundleCode = res.outputFiles[0]?.text ?? '';
-  }
 
-  if (!bundleCode) {
-    throw new Error('esbuild unavailable for rendering 3D trophy models');
-  }
+          renderer.render(scene, camera);
+          const dataUrl = canvas.toDataURL('image/png');
+          dispose();
+          pmrem.dispose();
+          renderer.dispose();
+          return { dataUrl, dims };
+        };
+      `,
+      resolveDir: process.cwd(),
+      loader: 'ts',
+    },
+    bundle: true,
+    write: false,
+    format: 'iife',
+  });
+
+  const bundleCode = res.outputFiles[0]?.text ?? '';
+  if (!bundleCode) throw new Error('esbuild unavailable for rendering 3D trophy models');
 
   const browser = await chromium.launch({
     headless: true,
@@ -131,15 +129,32 @@ async function render3DTrophies(): Promise<void> {
     await page.setContent('<html><body style="margin:0;background:transparent"></body></html>');
     await page.addScriptTag({ content: bundleCode });
 
-    for (const kind of ['platinum', 'completed', 'gold', 'silver', 'bronze'] as const) {
-      const dataUrl: string = await page.evaluate((k) => {
-        return (window as unknown as { renderTrophy: (x: string) => string }).renderTrophy(k);
+    const allDims: Record<string, { minY: number; maxY: number; height: number; widthX: number }> = {};
+    for (const kind of ['bronze', 'silver', 'gold', 'completed', 'platinum'] as const) {
+      const result = await page.evaluate((k) => {
+        return (
+          window as unknown as {
+            renderTrophy: (x: string) => { dataUrl: string; dims: { minY: number; maxY: number; height: number; widthX: number } };
+          }
+        ).renderTrophy(k);
       }, kind);
-      const base64 = dataUrl.replace(/^data:image\/png;base64,/, '');
+      allDims[kind] = result.dims;
+      const base64 = result.dataUrl.replace(/^data:image\/png;base64,/, '');
       const pngBuf = Buffer.from(base64, 'base64');
       await sharp(pngBuf).png().toFile(join(TROPHY_OUT, `${kind}.png`));
-      await sharp(pngBuf).webp({ quality: 92, alphaQuality: 95 }).toFile(join(TROPHY_OUT, `${kind}.webp`));
-      console.log(`Rendered public/trophies/${kind}.{png,webp}`);
+      await sharp(pngBuf).webp({ quality: 92, alphaQuality: 96 }).toFile(join(TROPHY_OUT, `${kind}.webp`));
+      console.log(`Rendered ${kind}: height=${result.dims.height}, minY=${result.dims.minY}, width=${result.dims.widthX}`);
+    }
+
+    // Strict dimensional invariant check
+    if (allDims.bronze!.height !== allDims.silver!.height || allDims.silver!.height !== allDims.gold!.height) {
+      throw new Error(`Standard trophy height mismatch: ${JSON.stringify(allDims)}`);
+    }
+    if (allDims.completed!.height !== allDims.platinum!.height) {
+      throw new Error(`Grand trophy height mismatch: ${JSON.stringify(allDims)}`);
+    }
+    if (allDims.platinum!.height <= allDims.gold!.height) {
+      throw new Error('Grand trophies must be taller than standard trophies');
     }
   } finally {
     await browser.close();

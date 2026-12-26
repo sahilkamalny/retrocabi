@@ -18,81 +18,75 @@ interface LazyTrophyStageProps {
   kind: TrophyVisualKind;
   title: string;
   label: string;
-  accentColor?: string | null;
   awardedAt?: string | null;
   masteryIndex?: number | null;
   showMasteryNumber?: boolean;
-  autoInteractive?: boolean;
+  priority?: boolean;
   compact?: boolean;
 }
 
 /**
- * Renders the pre-rendered static 3D trophy WebP immediately (zero CLS, usable before 3D loads).
- * Loads three.js / R3F ONLY when the visitor opts in or clicks "Inspect 3D".
+ * Quiet, open gallery trophy display: shows the static pre-rendered 3D WebP
+ * immediately and loads three.js / R3F only when clicked.
  */
 export function LazyTrophyStage({
   kind,
   title,
   label,
-  accentColor,
   awardedAt,
   masteryIndex,
   showMasteryNumber = true,
-  autoInteractive = false,
+  priority = false,
   compact = false,
 }: LazyTrophyStageProps) {
-  const [live, setLive] = useState(autoInteractive);
-  const accent = accentColor && /^#[0-9a-f]{6}$/i.test(accentColor) ? accentColor : '#4C8DFF';
+  const [live, setLive] = useState(false);
 
   return (
     <div className="relative flex flex-col items-center">
-      {/* Overhead gallery light pool */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-6 h-44 w-44 rounded-full opacity-35 blur-3xl transition-colors duration-500"
-        style={{ backgroundColor: accent }}
-      />
-
-      <div className={`relative w-full ${compact ? 'h-40' : 'h-44 sm:h-48'}`}>
+      <div className={`relative w-full ${compact ? 'h-48' : 'h-60 sm:h-64'}`}>
         {live ? (
-          <TrophyCanvas kind={kind} accentColor={accent} label={`${title} — ${label}`} />
+          <TrophyCanvas kind={kind} label={`${title} — ${label}`} />
         ) : (
           <button
             type="button"
             onClick={() => setLive(true)}
-            className="group relative flex h-full w-full cursor-pointer items-center justify-center rounded-xl focus-visible:outline-[#4C8DFF]"
-            aria-label={`Inspect ${title} trophy in interactive 3D`}
+            className="group relative flex h-full w-full cursor-pointer items-end justify-center focus-visible:outline-[#9FB6DA]"
+            aria-label={`Rotate ${title} trophy in 3D`}
           >
             <img
               src={`/trophies/${kind}.webp`}
               alt={`${label} trophy for ${title}`}
               width={256}
               height={256}
-              className="h-full max-h-48 w-auto object-contain drop-shadow-[0_20px_30px_rgba(0,0,0,0.75)] transition duration-300 group-hover:-translate-y-1.5 group-hover:scale-[1.03]"
+              fetchPriority={priority ? 'high' : undefined}
+              decoding={priority ? 'sync' : 'async'}
+              className="h-full max-h-60 w-auto object-contain object-bottom drop-shadow-[0_18px_28px_rgba(0,0,0,0.55)] transition duration-300 group-hover:-translate-y-1"
             />
-            <span className="pointer-events-none absolute bottom-1.5 right-1.5 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0A0F1F]/80 px-2.5 py-1 text-[11px] font-medium text-[#DDE7F3] backdrop-blur-md transition group-hover:border-[#4C8DFF]/60 group-hover:text-white">
-              <Rotate3d className="h-3.5 w-3.5" aria-hidden="true" />
-              3D view
-            </span>
           </button>
         )}
       </div>
 
-      {/* Physical lit glass pedestal ledge */}
-      <div className="shelf-ledge -mt-1.5 w-[76%]" aria-hidden="true" />
+      <div className="shelf-ledge w-full" aria-hidden="true" />
 
-      {/* Crisp companion museum nameplate/plaque */}
-      <div className="mt-2.5 w-full max-w-[290px] rounded-lg border border-white/12 bg-[#0B1224]/90 px-3 py-1.5 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
-        <div className="flex items-center justify-center gap-2 text-[11px] font-medium text-[#B2BFD4]">
-          <span>{label}</span>
-          {showMasteryNumber && masteryIndex !== null && masteryIndex !== undefined && (
-            <span className="font-mono text-[#DDE7F3]">#{masteryIndex}</span>
-          )}
-        </div>
+      <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs text-[#838A96] tabular-nums">
+        <span className="font-medium text-[#A4AAB4]">{label}</span>
+        {showMasteryNumber && masteryIndex !== null && masteryIndex !== undefined && (
+          <span className="font-mono text-[#F2F3F5]">#{masteryIndex}</span>
+        )}
         {awardedAt && (
-          <p className="mt-0.5 text-[11px] text-[#8797B2] tabular-nums">
+          <span>
             <LocalTime iso={awardedAt} />
-          </p>
+          </span>
+        )}
+        {!live && (
+          <button
+            type="button"
+            onClick={() => setLive(true)}
+            className="ml-0.5 inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-[#A4AAB4] ring-1 ring-white/12 transition hover:bg-white/[0.06] hover:text-[#F2F3F5]"
+          >
+            <Rotate3d className="h-3 w-3" aria-hidden="true" />
+            3D
+          </button>
         )}
       </div>
     </div>

@@ -8,101 +8,121 @@ export interface TrophyMaterialSet {
   plinth: THREE.MeshStandardMaterial;
 }
 
+/**
+ * Exact architectural dimensions (meters/units, floor plane y = 0.000):
+ * - Standard tier (bronze, silver, gold): IDENTICAL height (1.750) & round plinth (r=0.560, h=0.260)
+ * - Grand tier (completed, platinum):     IDENTICAL silhouette, height (2.280) & round plinth (r=0.660, h=0.310)
+ */
+export const TROPHY_SPECS = {
+  standard: {
+    height: 1.75,
+    plinthRadius: 0.56,
+    plinthHeight: 0.26,
+  },
+  grand: {
+    height: 2.28,
+    plinthRadius: 0.66,
+    plinthHeight: 0.31,
+  },
+} as const;
+
+export function getTrophySpec(kind: TrophyVisualKind) {
+  return kind === 'platinum' || kind === 'completed'
+    ? TROPHY_SPECS.grand
+    : TROPHY_SPECS.standard;
+}
+
 export function createTrophyMaterials(kind: TrophyVisualKind): TrophyMaterialSet {
+  // Quiet, matte anodized charcoal plinth shared identically across every trophy
   const plinth = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#0E1526'),
-    metalness: 0.42,
-    roughness: 0.34,
+    color: new THREE.Color('#1B1D22'),
+    metalness: 0.28,
+    roughness: 0.52,
   });
 
   switch (kind) {
     case 'platinum':
       return {
         primary: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#DCE6F4'),
-          metalness: 0.98,
-          roughness: 0.14,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.08,
+          color: new THREE.Color('#E3E9F2'),
+          metalness: 0.96,
+          roughness: 0.16,
+          clearcoat: 0.85,
+          clearcoatRoughness: 0.12,
           reflectivity: 1,
-          iridescence: 0.42,
-          iridescenceIOR: 1.38,
+          iridescence: 0.18,
+          iridescenceIOR: 1.35,
         }),
         accent: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#95BDFF'),
-          metalness: 0.92,
-          roughness: 0.16,
-          emissive: new THREE.Color('#3B7CFF'),
-          emissiveIntensity: 0.25,
-          clearcoat: 1,
+          color: new THREE.Color('#CBD7E8'),
+          metalness: 0.94,
+          roughness: 0.14,
+          clearcoat: 0.9,
         }),
         plinth,
       };
     case 'completed':
+      // Same grand silhouette as platinum — distinct calm frosted matte glass/pewter finish
       return {
         primary: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#9DB1CC'),
-          metalness: 0.34,
-          roughness: 0.62,
+          color: new THREE.Color('#A0AEBF'),
+          metalness: 0.22,
+          roughness: 0.66,
           clearcoat: 0.12,
-          clearcoatRoughness: 0.52,
+          clearcoatRoughness: 0.58,
         }),
         accent: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#7C93B2'),
-          metalness: 0.38,
-          roughness: 0.58,
+          color: new THREE.Color('#8A99AC'),
+          metalness: 0.28,
+          roughness: 0.6,
         }),
-        plinth: new THREE.MeshStandardMaterial({
-          color: new THREE.Color('#131C30'),
-          metalness: 0.22,
-          roughness: 0.7,
-        }),
+        plinth,
       };
     case 'gold':
       return {
         primary: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#E3B552'),
-          metalness: 0.96,
-          roughness: 0.2,
-          clearcoat: 0.55,
-          clearcoatRoughness: 0.16,
+          color: new THREE.Color('#DCB65D'),
+          metalness: 0.95,
+          roughness: 0.22,
+          clearcoat: 0.42,
+          clearcoatRoughness: 0.22,
         }),
         accent: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#F5D788'),
-          metalness: 0.98,
-          roughness: 0.15,
+          color: new THREE.Color('#EDD187'),
+          metalness: 0.96,
+          roughness: 0.17,
         }),
         plinth,
       };
     case 'silver':
       return {
         primary: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#B4BECA'),
+          color: new THREE.Color('#BAC3CF'),
           metalness: 0.92,
           roughness: 0.24,
-          clearcoat: 0.38,
-          clearcoatRoughness: 0.2,
+          clearcoat: 0.34,
+          clearcoatRoughness: 0.24,
         }),
         accent: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#DDE6F0'),
-          metalness: 0.95,
-          roughness: 0.18,
+          color: new THREE.Color('#D7DEE8'),
+          metalness: 0.94,
+          roughness: 0.19,
         }),
         plinth,
       };
     case 'bronze':
       return {
         primary: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#B9784A'),
+          color: new THREE.Color('#BE8357'),
           metalness: 0.9,
-          roughness: 0.28,
-          clearcoat: 0.28,
-          clearcoatRoughness: 0.26,
+          roughness: 0.27,
+          clearcoat: 0.24,
+          clearcoatRoughness: 0.28,
         }),
         accent: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#E2A273'),
-          metalness: 0.94,
-          roughness: 0.2,
+          color: new THREE.Color('#D6A179'),
+          metalness: 0.92,
+          roughness: 0.22,
         }),
         plinth,
       };
@@ -111,24 +131,100 @@ export function createTrophyMaterials(kind: TrophyVisualKind): TrophyMaterialSet
 
 function buildSmoothLathe(
   controlPoints: Array<[number, number]>,
-  radialSegments = 72,
-  curveSamples = 44,
+  radialSegments = 88,
+  curveSamples = 48,
 ): THREE.LatheGeometry {
-  const curve = new THREE.SplineCurve(controlPoints.map(([x, y]) => new THREE.Vector2(Math.max(0.002, x), y)));
+  const curve = new THREE.SplineCurve(
+    controlPoints.map(([x, y]) => new THREE.Vector2(Math.max(0.002, x), y)),
+  );
   const sampled = curve.getPoints(curveSamples);
-  // Start and end flush near axis
   sampled[0] = new THREE.Vector2(0, controlPoints[0]![1]);
   sampled[sampled.length - 1] = new THREE.Vector2(0, controlPoints[controlPoints.length - 1]![1]);
   const geo = new THREE.LatheGeometry(sampled, radialSegments);
-  // Rotate seam to the back (+Z is camera, default seam is +X/0)
+  // Rotate seam to the rear away from viewer
   geo.rotateY(Math.PI * 0.5);
   geo.computeVertexNormals();
   return geo;
 }
 
 /**
- * Builds an original, sculpted lathe-turned trophy group centered around y = 0.
- * Seam is rotated to the rear; shared verbatim by live R3F viewer and static renderer.
+ * Shared smooth circular architectural plinth (96 radial segments) used across
+ * all five trophies. Floor rests flush at y = 0.000.
+ */
+function buildRoundPlinth(
+  radius: number,
+  height: number,
+  mats: TrophyMaterialSet,
+  track: <T extends THREE.BufferGeometry>(g: T) => T,
+): THREE.Group {
+  const g = new THREE.Group();
+  const baseH = height * 0.64;
+  const stepH = height * 0.36;
+
+  // Lower matte chamfered cylinder
+  const lower = new THREE.Mesh(
+    track(
+      buildSmoothLathe(
+        [
+          [0, 0],
+          [radius, 0],
+          [radius, baseH * 0.72],
+          [radius * 0.91, baseH],
+          [0, baseH],
+        ],
+        96,
+        20,
+      ),
+    ),
+    mats.plinth,
+  );
+  g.add(lower);
+
+  // Upper metallic collar step
+  const upper = new THREE.Mesh(
+    track(
+      buildSmoothLathe(
+        [
+          [0, baseH],
+          [radius * 0.84, baseH],
+          [radius * 0.81, baseH + stepH * 0.6],
+          [radius * 0.71, height],
+          [0, height],
+        ],
+        96,
+        16,
+      ),
+    ),
+    mats.accent,
+  );
+  g.add(upper);
+
+  return g;
+}
+
+/**
+ * Normalizes a built trophy group so its bounding-box bottom sits flush at y = 0.000
+ * and its total height matches the exact specification (`1.750` standard, `2.280` grand).
+ */
+function normalizeHeightAndFloor(group: THREE.Group, targetHeight: number): void {
+  // Keep plinth radius exact: scale only if small spline overshoot happens on Y
+  group.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(group);
+  const currentHeight = box.max.y - box.min.y;
+  if (currentHeight > 0.001) {
+    const sy = targetHeight / currentHeight;
+    group.scale.y *= sy;
+    group.updateMatrixWorld(true);
+  }
+  const finalBox = new THREE.Box3().setFromObject(group);
+  group.position.y -= finalBox.min.y;
+  group.updateMatrixWorld(true);
+}
+
+/**
+ * Builds an original, sculpted trophy group resting flush at y = 0.000:
+ * - Bronze, Silver, Gold: identical round plinth (r=0.56) & exact height (1.750)
+ * - Completed, Platinum: identical grand silhouette, round plinth (r=0.66) & exact height (2.280)
  */
 export function buildTrophyGroup(kind: TrophyVisualKind): {
   group: THREE.Group;
@@ -136,6 +232,7 @@ export function buildTrophyGroup(kind: TrophyVisualKind): {
 } {
   const group = new THREE.Group();
   const mats = createTrophyMaterials(kind);
+  const spec = getTrophySpec(kind);
   const geometries: THREE.BufferGeometry[] = [];
 
   const track = <T extends THREE.BufferGeometry>(g: T): T => {
@@ -143,173 +240,191 @@ export function buildTrophyGroup(kind: TrophyVisualKind): {
     return g;
   };
 
+  group.add(buildRoundPlinth(spec.plinthRadius, spec.plinthHeight, mats, track));
+  const pTop = spec.plinthHeight;
+
   if (kind === 'platinum' || kind === 'completed') {
-    // Stepped dark octagonal plinth
-    const lowerPlinth = new THREE.Mesh(track(new THREE.CylinderGeometry(0.68, 0.78, 0.24, 8)), mats.plinth);
-    lowerPlinth.position.y = -1.1;
-    group.add(lowerPlinth);
-
-    const upperPlinth = new THREE.Mesh(track(new THREE.CylinderGeometry(0.52, 0.62, 0.14, 8)), mats.accent);
-    upperPlinth.position.y = -0.92;
-    group.add(upperPlinth);
-
-    // Sculpted tall chalice (smoothly curved, museum silhouette)
-    const bodyGeo = track(
-      buildSmoothLathe(
-        [
-          [0.0, -0.86],
-          [0.42, -0.86],
-          [0.34, -0.74],
-          [0.14, -0.52],
-          [0.1, -0.18],
-          [0.15, 0.02],
-          [0.38, 0.3],
-          [0.52, 0.68],
-          [0.48, 0.94],
-          [0.39, 0.98],
-          [0.32, 0.91],
-          [0.35, 0.64],
-          [0.24, 0.38],
-          [0.0, 0.26],
-        ],
-        72,
-        48,
+    // Grand silhouette shared verbatim by Platinum and Completed
+    const body = new THREE.Mesh(
+      track(
+        buildSmoothLathe([
+          [0, pTop],
+          [0.37, pTop],
+          [0.29, pTop + 0.14],
+          [0.12, pTop + 0.36],
+          [0.1, pTop + 0.68],
+          [0.15, pTop + 0.88],
+          [0.38, pTop + 1.14],
+          [0.5, pTop + 1.48],
+          [0.46, pTop + 1.72],
+          [0.37, pTop + 1.76],
+          [0.3, pTop + 1.66],
+          [0.33, pTop + 1.42],
+          [0.22, pTop + 1.18],
+          [0, pTop + 1.06],
+        ]),
       ),
+      mats.primary,
     );
-    group.add(new THREE.Mesh(bodyGeo, mats.primary));
+    group.add(body);
 
-    // Recessed rim accent band
-    const rim = new THREE.Mesh(track(new THREE.TorusGeometry(0.45, 0.026, 16, 64)), mats.accent);
+    const stemRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.14, 0.032, 16, 64)), mats.accent);
+    stemRing.rotation.x = Math.PI / 2;
+    stemRing.position.y = pTop + 0.72;
+    group.add(stemRing);
+
+    const rim = new THREE.Mesh(track(new THREE.TorusGeometry(0.43, 0.025, 16, 72)), mats.accent);
     rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.92;
+    rim.position.y = pTop + 1.7;
     group.add(rim);
 
-    // Suspended faceted diamond crown above the chalice opening
-    const finial = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.22, 0)), mats.accent);
-    finial.scale.set(0.76, 1.32, 0.76);
-    finial.position.y = 1.04;
-    group.add(finial);
-
-    // Floating orbital halo collar
-    const halo = new THREE.Mesh(track(new THREE.TorusGeometry(0.7, 0.032, 20, 80)), mats.accent);
-    halo.position.y = 0.62;
-    halo.rotation.set(Math.PI * 0.39, 0.16, -0.26);
+    // Floating tilted orbital ring
+    const halo = new THREE.Mesh(track(new THREE.TorusGeometry(0.66, 0.028, 20, 96)), mats.accent);
+    halo.position.y = pTop + 1.42;
+    halo.rotation.set(Math.PI * 0.39, 0.14, -0.25);
     group.add(halo);
 
-    // Delicate stem ring
-    const node = new THREE.Mesh(track(new THREE.TorusGeometry(0.14, 0.036, 16, 48)), mats.accent);
-    node.rotation.x = Math.PI / 2;
-    node.position.y = -0.14;
-    group.add(node);
+    // Minimal faceted diamond finial (sits strictly at top = 2.280 after normalization)
+    const finial = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.175, 0)), mats.accent);
+    finial.scale.set(0.76, 1.25, 0.76);
+    finial.position.y = pTop + 1.755;
+    group.add(finial);
   } else if (kind === 'gold') {
-    // Beveled round pedestal
-    const lowerPlinth = new THREE.Mesh(track(new THREE.CylinderGeometry(0.66, 0.76, 0.24, 48)), mats.plinth);
-    lowerPlinth.position.y = -1.08;
-    group.add(lowerPlinth);
-
-    const collar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.48, 0.58, 0.14, 48)), mats.accent);
-    collar.position.y = -0.9;
-    group.add(collar);
-
-    // Smooth fluted goblet cup
-    const cupGeo = track(
-      buildSmoothLathe(
-        [
-          [0.0, -0.84],
-          [0.39, -0.84],
-          [0.3, -0.7],
-          [0.14, -0.48],
-          [0.12, -0.12],
-          [0.2, 0.06],
-          [0.48, 0.28],
-          [0.58, 0.62],
-          [0.54, 0.86],
-          [0.46, 0.88],
-          [0.41, 0.8],
-          [0.42, 0.58],
-          [0.3, 0.3],
-          [0.0, 0.2],
-        ],
-        72,
-        46,
+    const cup = new THREE.Mesh(
+      track(
+        buildSmoothLathe([
+          [0, pTop],
+          [0.33, pTop],
+          [0.25, pTop + 0.13],
+          [0.11, pTop + 0.34],
+          [0.1, pTop + 0.62],
+          [0.17, pTop + 0.76],
+          [0.4, pTop + 0.96],
+          [0.49, pTop + 1.26],
+          [0.46, pTop + 1.47],
+          [0.39, pTop + 1.49],
+          [0.34, pTop + 1.4],
+          [0.35, pTop + 1.18],
+          [0.25, pTop + 0.95],
+          [0, pTop + 0.86],
+        ]),
       ),
+      mats.primary,
     );
-    group.add(new THREE.Mesh(cupGeo, mats.primary));
+    group.add(cup);
 
-    // Rim molding
-    const rim = new THREE.Mesh(track(new THREE.TorusGeometry(0.51, 0.03, 16, 64)), mats.accent);
+    const stemRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.135, 0.03, 16, 56)), mats.accent);
+    stemRing.rotation.x = Math.PI / 2;
+    stemRing.position.y = pTop + 0.6;
+    group.add(stemRing);
+
+    const rim = new THREE.Mesh(track(new THREE.TorusGeometry(0.43, 0.024, 16, 64)), mats.accent);
     rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.84;
+    rim.position.y = pTop + 1.45;
     group.add(rim);
 
-    // Stem collar
-    const stemNode = new THREE.Mesh(track(new THREE.TorusGeometry(0.17, 0.042, 16, 48)), mats.accent);
-    stemNode.rotation.x = Math.PI / 2;
-    stemNode.position.y = -0.12;
-    group.add(stemNode);
-
-    // Solidly anchored twin swept tube handles (embedded into cup wall top AND stem bottom)
-    const handlePoints = [
-      new THREE.Vector3(0.36, 0.72, 0),
-      new THREE.Vector3(0.76, 0.7, 0),
-      new THREE.Vector3(0.84, 0.38, 0),
-      new THREE.Vector3(0.64, 0.1, 0),
-      new THREE.Vector3(0.1, 0.08, 0),
+    // Sculpted loop handles anchored deeply into both cup rim & lower stem
+    const handlePts = [
+      new THREE.Vector3(0.32, pTop + 1.35, 0),
+      new THREE.Vector3(0.64, pTop + 1.32, 0),
+      new THREE.Vector3(0.7, pTop + 1.04, 0),
+      new THREE.Vector3(0.54, pTop + 0.8, 0),
+      new THREE.Vector3(0.08, pTop + 0.76, 0),
     ];
-    const rightCurve = new THREE.CatmullRomCurve3(handlePoints);
-    const rightHandle = new THREE.Mesh(track(new THREE.TubeGeometry(rightCurve, 32, 0.048, 16, false)), mats.accent);
-    group.add(rightHandle);
-
-    const leftCurve = new THREE.CatmullRomCurve3(handlePoints.map((p) => new THREE.Vector3(-p.x, p.y, p.z)));
-    const leftHandle = new THREE.Mesh(track(new THREE.TubeGeometry(leftCurve, 32, 0.048, 16, false)), mats.accent);
-    group.add(leftHandle);
-  } else {
-    // Silver / Bronze — sculpted crowned urn on hexagonal pedestal
-    const scale = kind === 'bronze' ? 0.94 : 1.0;
-    const base = new THREE.Mesh(track(new THREE.CylinderGeometry(0.62, 0.72, 0.22, 6)), mats.plinth);
-    base.position.y = -1.04;
-    group.add(base);
-
-    const trim = new THREE.Mesh(track(new THREE.CylinderGeometry(0.46, 0.54, 0.12, 6)), mats.accent);
-    trim.position.y = -0.88;
-    group.add(trim);
-
-    const urnGeo = track(
-      buildSmoothLathe(
-        [
-          [0.0, -0.82],
-          [0.36, -0.82],
-          [0.26, -0.66],
-          [0.14, -0.44],
-          [0.13, -0.14],
-          [0.24, 0.04],
-          [0.48, 0.28],
-          [0.44, 0.56],
-          [0.46, 0.78],
-          [0.39, 0.82],
-          [0.33, 0.74],
-          [0.34, 0.42],
-          [0.24, 0.22],
-          [0.0, 0.16],
-        ],
-        72,
-        44,
-      ),
+    const rHandle = new THREE.Mesh(
+      track(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(handlePts), 36, 0.04, 16, false)),
+      mats.accent,
     );
-    group.add(new THREE.Mesh(urnGeo, mats.primary));
+    group.add(rHandle);
 
-    const crownRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.43, 0.036, 16, 48)), mats.accent);
-    crownRing.rotation.x = Math.PI / 2;
-    crownRing.position.y = 0.78;
-    group.add(crownRing);
+    const lHandle = new THREE.Mesh(
+      track(
+        new THREE.TubeGeometry(
+          new THREE.CatmullRomCurve3(handlePts.map((p) => new THREE.Vector3(-p.x, p.y, p.z))),
+          36,
+          0.04,
+          16,
+          false,
+        ),
+      ),
+      mats.accent,
+    );
+    group.add(lHandle);
+  } else if (kind === 'silver') {
+    const urn = new THREE.Mesh(
+      track(
+        buildSmoothLathe([
+          [0, pTop],
+          [0.32, pTop],
+          [0.24, pTop + 0.14],
+          [0.11, pTop + 0.34],
+          [0.1, pTop + 0.62],
+          [0.2, pTop + 0.78],
+          [0.43, pTop + 1.02],
+          [0.39, pTop + 1.26],
+          [0.42, pTop + 1.45],
+          [0.35, pTop + 1.49],
+          [0.29, pTop + 1.4],
+          [0.3, pTop + 1.12],
+          [0.21, pTop + 0.94],
+          [0, pTop + 0.86],
+        ]),
+      ),
+      mats.primary,
+    );
+    group.add(urn);
 
-    const waistRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.47, 0.024, 16, 48)), mats.accent);
+    const stemRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.135, 0.03, 16, 56)), mats.accent);
+    stemRing.rotation.x = Math.PI / 2;
+    stemRing.position.y = pTop + 0.6;
+    group.add(stemRing);
+
+    const waistRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.41, 0.022, 16, 64)), mats.accent);
     waistRing.rotation.x = Math.PI / 2;
-    waistRing.position.y = 0.34;
+    waistRing.position.y = pTop + 1.04;
     group.add(waistRing);
 
-    group.scale.setScalar(scale);
+    const crownRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.39, 0.026, 16, 64)), mats.accent);
+    crownRing.rotation.x = Math.PI / 2;
+    crownRing.position.y = pTop + 1.44;
+    group.add(crownRing);
+  } else {
+    // Bronze — clean minimalist flared chalice, exact same plinth & height as silver/gold
+    const cup = new THREE.Mesh(
+      track(
+        buildSmoothLathe([
+          [0, pTop],
+          [0.31, pTop],
+          [0.23, pTop + 0.14],
+          [0.11, pTop + 0.36],
+          [0.1, pTop + 0.64],
+          [0.18, pTop + 0.82],
+          [0.38, pTop + 1.08],
+          [0.44, pTop + 1.38],
+          [0.4, pTop + 1.49],
+          [0.33, pTop + 1.49],
+          [0.29, pTop + 1.38],
+          [0.27, pTop + 1.12],
+          [0.18, pTop + 0.94],
+          [0, pTop + 0.86],
+        ]),
+      ),
+      mats.primary,
+    );
+    group.add(cup);
+
+    const stemRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.135, 0.028, 16, 56)), mats.accent);
+    stemRing.rotation.x = Math.PI / 2;
+    stemRing.position.y = pTop + 0.6;
+    group.add(stemRing);
+
+    const rim = new THREE.Mesh(track(new THREE.TorusGeometry(0.39, 0.024, 16, 64)), mats.accent);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = pTop + 1.45;
+    group.add(rim);
   }
+
+  normalizeHeightAndFloor(group, spec.height);
 
   return {
     group,

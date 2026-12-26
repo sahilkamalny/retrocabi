@@ -1,21 +1,13 @@
 'use client';
 
-import { useSyncExternalStore, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Info, KeyRound, Search, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, Search, X } from 'lucide-react';
 import { APP_CONFIG, isValidHandle } from '@/lib/config';
 import { getSavedHomeProfile, type HomeProfileRef } from '@/lib/client/storage';
 import { Wordmark } from '@/components/ui/Wordmark';
 import { Footer } from '@/components/ui/Footer';
-import { TrophyKindChip } from '@/components/ui/TrophyBadgeIcon';
-
-const SHOWCASE_PIECES = [
-  { kind: 'platinum' as const, name: 'Mastered', sub: '100% Hardcore' },
-  { kind: 'completed' as const, name: 'Completed', sub: '100% Casual' },
-  { kind: 'gold' as const, name: 'Beaten HC', sub: 'Credits in Hardcore' },
-  { kind: 'silver' as const, name: 'Beaten Casual', sub: 'Credits in Casual' },
-];
 
 const emptySubscribe = () => () => {};
 let cachedHomeRaw: string | null | undefined;
@@ -31,6 +23,14 @@ function getHomeSnapshot(): HomeProfileRef | null {
     return null;
   }
 }
+
+const LINEUP = [
+  { kind: 'bronze' as const, label: 'Bronze' },
+  { kind: 'silver' as const, label: 'Silver' },
+  { kind: 'gold' as const, label: 'Gold' },
+  { kind: 'completed' as const, label: 'Completed' },
+  { kind: 'platinum' as const, label: 'Platinum' },
+];
 
 export function LandingClient({
   isDemoEnv,
@@ -49,11 +49,11 @@ export function LandingClient({
     e.preventDefault();
     const cleaned = query.trim();
     if (!cleaned) {
-      setError('Enter a RetroAchievements username or ULID.');
+      setError('Enter a username or ULID.');
       return;
     }
     if (!isValidHandle(cleaned)) {
-      setError('Use letters, numbers, underscores, dots, or hyphens (2–32 characters), or a 26-character ULID.');
+      setError('Use letters, numbers, _, ., or - (2–32 chars), or a 26-char ULID.');
       return;
     }
     setError(null);
@@ -61,190 +61,131 @@ export function LandingClient({
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-[#0A0F1F]">
-      {/* Architectural vault overhead lighting */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_75%_45%_at_50%_-10%,rgba(76,141,255,0.22),transparent_68%),radial-gradient(ellipse_60%_50%_at_80%_40%,rgba(227,181,82,0.08),transparent_62%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#DDE7F3]/25 to-transparent"
-      />
-
-      <header className="relative z-20 px-safe pt-safe">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3">
+    <div className="flex min-h-dvh flex-col bg-[#111214]">
+      <header className="px-safe pt-safe">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4">
           <Wordmark />
-          <nav aria-label="Primary" className="flex items-center gap-2">
+          <nav aria-label="Primary" className="flex items-center gap-6 text-sm text-[#A4AAB4]">
             <button
               type="button"
               onClick={() => setAboutOpen(true)}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-[#B2BFD4] transition hover:bg-white/6 hover:text-[#F0F4FA]"
+              className="min-h-11 cursor-pointer transition hover:text-[#F2F3F5]"
             >
-              <Info className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">About</span>
+              About
             </button>
             {signInEnabled && (
-              <Link
-                href="/signin"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 text-sm font-medium text-[#F0F4FA] transition hover:bg-white/10"
-              >
-                <KeyRound className="h-4 w-4" aria-hidden="true" />
-                <span>Sign in</span>
+              <Link href="/signin" className="inline-flex min-h-11 items-center transition hover:text-[#F2F3F5]">
+                Sign in
               </Link>
             )}
           </nav>
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-safe py-5 sm:py-10 lg:py-12">
-        <div className="grid items-center gap-7 lg:grid-cols-[1.08fr_0.92fr] lg:gap-14">
-          {/* Left column: clear console headline + username search */}
-          <div className="max-w-xl">
-            {isDemoEnv && (
-              <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#E3B552]/35 bg-[#E3B552]/10 px-3 py-1 text-xs font-medium text-[#F6DFA2]">
-                Demo mode active · no live API key needed to explore
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-safe py-10 sm:py-16 lg:py-20">
+        <div className="max-w-2xl">
+          {isDemoEnv && (
+            <p className="mb-5 font-mono text-xs text-[#A4AAB4]">
+              Demo mode
+            </p>
+          )}
+
+          <h1 className="text-[clamp(2.1rem,4.6vw,3.6rem)] font-semibold leading-[1.06] tracking-[-0.035em] text-[#F2F3F5]">
+            RetroAchievements, displayed.
+          </h1>
+          <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[#A4AAB4] sm:text-[17px]">
+            Enter a username to view trophies, progress, and full game lists.
+          </p>
+
+          <form onSubmit={onSubmit} className="mt-8 max-w-lg" noValidate>
+            <label htmlFor="ra-username-search" className="sr-only">
+              RetroAchievements username or ULID
+            </label>
+            <div className="flex flex-col gap-2.5 sm:flex-row">
+              <div className="relative flex-1">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#838A96]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="ra-username-search"
+                  type="text"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  placeholder="Username"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="h-12 w-full rounded-lg border border-white/[0.12] bg-[#17191D] pl-10 pr-4 text-[16px] text-[#F2F3F5] placeholder:text-[#838A96] transition focus:border-[#9FB6DA] focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                className="inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#F2F3F5] px-6 text-sm font-semibold text-[#111214] transition hover:bg-white active:scale-[0.99]"
+              >
+                Open
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            {error && (
+              <p role="alert" className="mt-2.5 text-sm text-[#E09191]">
+                {error}
               </p>
             )}
+          </form>
 
-            <h1 className="font-display text-[clamp(2rem,5vw,3.9rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-[#F0F4FA]">
-              Your retro trophies,
-              <br />
-              <span className="bg-gradient-to-r from-[#F0F4FA] via-[#DDE7F3] to-[#98BDFF] bg-clip-text text-transparent">
-                lit like a console vault.
-              </span>
-            </h1>
-
-            <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[#B2BFD4] sm:text-base">
-              Enter any RetroAchievements username to turn finished games into gleaming shelf trophies—complete with rarity, milestones, Trophy Log, and full achievement lists.
-            </p>
-
-            <form onSubmit={onSubmit} className="mt-7" noValidate>
-              <label htmlFor="ra-username-search" className="sr-only">
-                RetroAchievements username or ULID
-              </label>
-              <div className="flex flex-col gap-2.5 sm:flex-row">
-                <div className="relative flex-1">
-                  <Search
-                    className="pointer-events-none absolute left-4 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#8797B2]"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="ra-username-search"
-                    type="text"
-                    value={query}
-                    onChange={(e) => {
-                      setQuery(e.target.value);
-                      if (error) setError(null);
-                    }}
-                    placeholder="Enter RetroAchievements username…"
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    className="h-12 w-full rounded-full border border-white/18 bg-[#0E162B]/90 pl-11 pr-4 text-[16px] text-[#F0F4FA] placeholder:text-[#8797B2] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition focus:border-[#4C8DFF] focus:outline-none focus:ring-2 focus:ring-[#4C8DFF]/30"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="inline-flex h-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F0F4FA] px-6 text-sm font-semibold text-[#0A0F1F] transition hover:bg-white active:scale-[0.98]"
-                >
-                  Open cabinet
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-              {error && (
-                <p role="alert" className="mt-2.5 text-sm text-[#FF9B9B]">
-                  {error}
-                </p>
-              )}
-            </form>
-
-            <div className="mt-5 flex flex-wrap items-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            <Link
+              href={`/u/${APP_CONFIG.demoUsername}`}
+              className="inline-flex min-h-10 items-center gap-1.5 text-[#F2F3F5] underline decoration-white/25 underline-offset-4 transition hover:decoration-white"
+            >
+              Try demo
+              <ArrowRight className="h-3.5 w-3.5 text-[#838A96]" aria-hidden="true" />
+            </Link>
+            {homeProfile && (
               <Link
-                href={`/u/${APP_CONFIG.demoUsername}`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-sm font-medium text-[#DDE7F3] transition hover:border-[#4C8DFF]/50 hover:bg-white/10"
+                href={`/u/${encodeURIComponent(homeProfile.username)}`}
+                className="inline-flex min-h-10 items-center text-[#A4AAB4] transition hover:text-[#F2F3F5]"
               >
-                Explore demo shelf
-                <ArrowRight className="h-3.5 w-3.5 text-[#8797B2]" aria-hidden="true" />
+                Open {homeProfile.username}
               </Link>
-              {homeProfile && (
-                <Link
-                  href={`/u/${encodeURIComponent(homeProfile.username)}`}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#4C8DFF]/40 bg-[#4C8DFF]/12 px-4 text-sm font-medium text-[#DCEBFF] transition hover:bg-[#4C8DFF]/20"
-                >
-                  Your shelf: {homeProfile.username}
-                </Link>
-              )}
-            </div>
-
-            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#8797B2]">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#4C8DFF]" aria-hidden="true" />
-                Browsing needs no account
-              </span>
-              <span>Public RA data only</span>
-              <span>Never asks for passwords or keys</span>
-            </div>
-          </div>
-
-          {/* Right column: physical trophy vault stage */}
-          <div className="relative">
-            <div className="relative flex flex-col items-center px-2 pt-1 pb-4 sm:px-6">
-              {/* Overhead soft spotlight bar */}
-              <div
-                aria-hidden="true"
-                className="mb-4 h-1 w-48 rounded-full bg-gradient-to-r from-transparent via-[#DDE7F3]/75 to-transparent shadow-[0_0_24px_rgba(76,141,255,0.65)]"
-              />
-
-              {/* Hero trio standing on a single lit glass shelf ledge */}
-              <div className="relative flex w-full max-w-lg items-end justify-center gap-1 sm:gap-3">
-                <div className="flex w-[31%] flex-col items-center translate-y-2">
-                  <img
-                    src="/trophies/gold.webp"
-                    alt="Gold trophy for Beaten Hardcore"
-                    width={180}
-                    height={180}
-                    className="h-auto w-full max-w-[148px] object-contain drop-shadow-[0_22px_28px_rgba(0,0,0,0.8)]"
-                  />
-                </div>
-                <div className="z-10 flex w-[40%] flex-col items-center">
-                  <img
-                    src="/trophies/platinum.webp"
-                    alt="Platinum trophy for Mastered"
-                    width={220}
-                    height={220}
-                    className="h-auto w-full max-w-[205px] object-contain drop-shadow-[0_28px_36px_rgba(0,0,0,0.88)]"
-                  />
-                </div>
-                <div className="flex w-[31%] flex-col items-center translate-y-2">
-                  <img
-                    src="/trophies/completed.webp"
-                    alt="Frosted Platinum trophy for Completed Casual"
-                    width={180}
-                    height={180}
-                    className="h-auto w-full max-w-[148px] object-contain drop-shadow-[0_22px_28px_rgba(0,0,0,0.8)]"
-                  />
-                </div>
-              </div>
-
-              <div className="shelf-ledge -mt-2 w-full max-w-lg" aria-hidden="true" />
-
-              {/* Unmistakable shape + label legend */}
-              <div className="mt-7 grid w-full max-w-lg grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {SHOWCASE_PIECES.map((piece) => (
-                  <div
-                    key={piece.kind}
-                    className="flex flex-col items-center rounded-xl border border-white/8 bg-[#0E162B]/60 px-2.5 py-2.5 text-center"
-                  >
-                    <TrophyKindChip kind={piece.kind} compact />
-                    <span className="mt-1.5 text-[11px] text-[#8797B2]">{piece.sub}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            )}
+            <span className="text-xs text-[#838A96]">
+              No account needed. Public data only.
+            </span>
           </div>
         </div>
+
+        {/* All 5 unified round-base trophies sharing one exact architectural shelf baseline */}
+        <section aria-label="Trophy tiers" className="mt-16 sm:mt-20">
+          <div className="grid grid-cols-5 items-end gap-1 sm:gap-4 px-1">
+            {LINEUP.map((piece) => (
+              <div key={piece.kind} className="flex flex-col items-center">
+                <img
+                  src={`/trophies/${piece.kind}.webp`}
+                  alt={`${piece.label} trophy`}
+                  width={220}
+                  height={220}
+                  fetchPriority={piece.kind === 'platinum' ? 'high' : undefined}
+                  decoding={piece.kind === 'platinum' ? 'sync' : 'async'}
+                  className="aspect-square w-full max-w-[180px] object-contain object-bottom drop-shadow-[0_14px_22px_rgba(0,0,0,0.45)]"
+                />
+              </div>
+            ))}
+          </div>
+          <div className="shelf-ledge w-full" aria-hidden="true" />
+          <div className="mt-3 grid grid-cols-5 gap-1 sm:gap-4 text-center text-[11px] sm:text-xs text-[#838A96]">
+            {LINEUP.map((piece) => (
+              <span key={`lbl-${piece.kind}`} className="truncate font-medium">
+                {piece.label}
+              </span>
+            ))}
+          </div>
+        </section>
       </main>
 
       <Footer />
@@ -253,42 +194,38 @@ export function LandingClient({
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="about-vault-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          aria-labelledby="about-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) setAboutOpen(false);
           }}
         >
-          <div className="vault-glass-strong w-full max-w-md rounded-2xl p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-xl border border-white/[0.1] bg-[#17191D] p-6">
             <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 id="about-vault-title" className="font-display text-xl font-semibold text-[#F0F4FA]">
-                  About {APP_CONFIG.name}
-                </h2>
-                <p className="mt-1 text-xs text-[#8797B2]">Privacy-first, unofficial fan showcase</p>
-              </div>
+              <h2 id="about-title" className="text-lg font-semibold text-[#F2F3F5]">
+                About
+              </h2>
               <button
                 type="button"
                 onClick={() => setAboutOpen(false)}
-                aria-label="Close about dialog"
-                className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#B2BFD4] hover:bg-white/10 hover:text-white"
+                aria-label="Close"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-[#A4AAB4] hover:bg-white/6 hover:text-white"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#B2BFD4]">
-              <li>• <strong className="text-[#F0F4FA]">Browsing needs no account.</strong> Enter any username or open a shared link directly.</li>
-              <li>• <strong className="text-[#F0F4FA]">Sign-in is optional</strong> and proves profile ownership by temporarily placing a one-time code in your RA motto.</li>
-              <li>• <strong className="text-[#F0F4FA]">We never ask for passwords or API keys.</strong> Only public RetroAchievements data is displayed.</li>
-              <li>• <strong className="text-[#F0F4FA]">Share links survive renames:</strong> profiles are keyed by their stable RA ULID and accept `/u/&lt;ULID&gt;`.</li>
-            </ul>
+            <div className="mt-4 space-y-3 text-sm leading-relaxed text-[#A4AAB4]">
+              <p>Public RetroAchievements data only. Browsing needs no account.</p>
+              <p>Sign-in is optional and uses a temporary motto code—never passwords or API keys.</p>
+              <p>Profiles resolve by ULID so shared links survive username changes.</p>
+            </div>
             <div className="mt-6 flex justify-end">
               <button
                 type="button"
                 onClick={() => setAboutOpen(false)}
-                className="min-h-11 cursor-pointer rounded-full bg-[#F0F4FA] px-5 text-sm font-semibold text-[#0A0F1F]"
+                className="min-h-10 cursor-pointer rounded-lg bg-[#F2F3F5] px-4 text-sm font-medium text-[#111214]"
               >
-                Got it
+                Done
               </button>
             </div>
           </div>

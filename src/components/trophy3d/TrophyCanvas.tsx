@@ -3,17 +3,18 @@
 import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type * as THREE from 'three';
 import { buildTrophyGroup, type TrophyVisualKind } from '@/lib/trophy3d/geometry';
+
+const emptySubscribe = () => () => {};
 
 function TrophyModel({
   kind,
-  tiltX,
-  tiltY,
+  tiltRef,
   reducedMotion,
 }: {
   kind: TrophyVisualKind;
-  tiltX: number;
-  tiltY: number;
+  tiltRef: React.MutableRefObject<{ x: number; y: number }>;
   reducedMotion: boolean;
 }) {
   const { invalidate } = useThree();
@@ -27,20 +28,24 @@ function TrophyModel({
     };
   }, [dispose, invalidate]);
 
-  useFrame(() => {
-    if (!modelRef.current) return;
-    if (reducedMotion) return;
-    const targetRotX = tiltY * 0.16;
-    const targetRotY = tiltX * 0.35;
-    modelRef.current.rotation.x += (targetRotX - modelRef.current.rotation.x) * 0.12;
-    modelRef.current.rotation.y += (targetRotY - modelRef.current.rotation.y) * 0.12;
+  // Ref-driven damping: zero React re-renders; stops invalidating once settled
+  useFrame((_, delta) => {
+    const obj = modelRef.current;
+    if (!obj || reducedMotion) return;
+    const step = Math.min(1, delta * 8);
+    const targetX = tiltRef.current.y * 0.1;
+    const targetY = tiltRef.current.x * 0.24;
+    const dx = targetX - obj.rotation.x;
+    const dy = targetY - obj.rotation.y;
+    if (Math.abs(dx) > 0.0008 || Math.abs(dy) > 0.0008) {
+      obj.rotation.x += dx * step;
+      obj.rotation.y += dy * step;
+      invalidate();
+    }
   });
 
-  return <primitive ref={modelRef} object={group} position={[0, -0.04, 0]} />;
+  return <primitive ref={modelRef} object={group} position={[0, -1.08, 0]} />;
 }
-
-// Type-only reference for ref typing without importing full three runtime eagerly
-import type * as THREE from 'three';
 
 function isSoftwareOrLowData(): boolean {
   if (typeof window === 'undefined') return true;
@@ -63,16 +68,26 @@ function isSoftwareOrLowData(): boolean {
 
 export interface TrophyCanvasProps {
   kind: TrophyVisualKind;
-  accentColor?: string | null;
   label: string;
   className?: string;
 }
 
-const emptySubscribe = () => () => {};
+function InvalidateBridge({
+  register,
+}: {
+  register: (fn: () => void) => void;
+}) {
+  const { invalidate } = useThree();
+  useEffect(() => {
+    register(invalidate);
+  }, [invalidate, register]);
+  return null;
+}
 
-export function TrophyCanvas({ kind, accentColor, label, className }: TrophyCanvasProps) {
+export function TrophyCanvas({ kind, label, className }: TrophyCanvasProps) {
   const [contextLost, setContextLost] = useState(false);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const tiltRef = useRef({ x: 0, y: 0 });
+  const invalidateRef = useRef<() => void>(() => {});
   const containerRef = useRef<HTMLDivElement>(null);
 
   const reducedMotion = useSyncExternalStore(
@@ -86,13 +101,15 @@ export function TrophyCanvas({ kind, accentColor, label, className }: TrophyCanv
     () => false,
   );
 
-  // Optional device orientation reflection tilt (non-blocking)
+  // Device orientation tilt updates ref directly (zero React re-renders!)
   useEffect(() => {
     if (reducedMotion || !webglReady) return;
     const onOrientation = (e: DeviceOrientationEvent) => {
       const gamma = Math.max(-25, Math.min(25, e.gamma ?? 0)) / 25;
       const beta = Math.max(-25, Math.min(25, (e.beta ?? 45) - 45)) / 25;
-      setTilt({ x: gamma, y: beta });
+      tiltRef.current.x = gamma;
+      tiltRef.current.y = beta;
+      invalidateRef.current();
     };
     window.addEventListener('deviceorientation', onOrientation, { passive: true });
     return () => window.removeEventListener('deviceorientation', onOrientation);
@@ -104,13 +121,11 @@ export function TrophyCanvas({ kind, accentColor, label, className }: TrophyCanv
         <img
           src={`/trophies/${kind}.webp`}
           alt={label}
-          className="h-full w-full object-contain drop-shadow-[0_24px_36px_rgba(0,0,0,0.65)]"
+          className="h-full w-full object-contain"
         />
       </div>
     );
   }
-
-  const keyLightColor = accentColor && /^#[0-9a-f]{6}$/i.test(accentColor) ? accentColor : '#4C8DFF';
 
   return (
     <div
@@ -119,17 +134,21 @@ export function TrophyCanvas({ kind, accentColor, label, className }: TrophyCanv
       onPointerMove={(e) => {
         if (reducedMotion || !containerRef.current) return;
         const rect = containerRef.current.getBoundingClientRect();
-        const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-        const ny = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
-        setTilt({ x: nx, y: ny });
+        tiltRef.current.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+        tiltRef.current.y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
+        invalidateRef.current();
       }}
-      onPointerLeave={() => setTilt({ x: 0, y: 0 })}
+      onPointerLeave={() => {
+        tiltRef.current.x = 0;
+        tiltRef.current.y = 0;
+        invalidateRef.current();
+      }}
       aria-label={`Interactive 3D trophy: ${label}. Drag to rotate.`}
     >
       <Canvas
         frameloop="demand"
         dpr={[1, 2]}
-        camera={{ position: [0, 0.32, 4.1], fov: 36 }}
+        camera={{ position: [0, 0.4, 5.15], fov: 30 }}
         gl={{
           antialias: true,
           alpha: true,
@@ -147,26 +166,27 @@ export function TrophyCanvas({ kind, accentColor, label, className }: TrophyCanv
           );
         }}
       >
-        <ambientLight intensity={0.4} />
-        <directionalLight position={[2.8, 4.2, 3.6]} intensity={2.1} color="#F5F8FF" />
-        <directionalLight position={[-3.2, 1.8, -2.5]} intensity={1.1} color={keyLightColor} />
-        <spotLight position={[0, 4.8, 1.2]} angle={0.42} penumbra={0.9} intensity={2.4} color="#FFFFFF" />
+        <InvalidateBridge register={(fn) => { invalidateRef.current = fn; }} />
+        <ambientLight intensity={kind === 'completed' ? 0.16 : 0.24} color="#D8DCE3" />
+        <directionalLight position={[3, 5, 4]} intensity={2.0} color="#FAF7F2" />
+        <directionalLight position={[-3.5, 2.4, 1.5]} intensity={0.9} color="#C8D4E8" />
+        <directionalLight position={[-2.2, 3.2, -3.5]} intensity={1.1} color="#E8ECF2" />
 
-        {/* Procedural environment map in code — zero CDN fetches */}
+        {/* Procedural studio environment — zero CDN fetches */}
         <Environment resolution={128} frames={1}>
-          <Lightformer form="rect" intensity={2.8} position={[0, 4.5, 2]} rotation={[Math.PI / 2.2, 0, 0]} scale={[7, 2.5, 1]} color="#FFFFFF" />
-          <Lightformer form="rect" intensity={1.6} position={[-4.5, 1.5, 2]} rotation={[0, Math.PI / 2, 0]} scale={[4, 4, 1]} color={keyLightColor} />
-          <Lightformer form="ring" intensity={1.2} position={[4.2, 1.0, -2]} rotation={[0, -Math.PI / 2.3, 0]} scale={[3, 3, 1]} color="#DCE7FF" />
-          <Lightformer form="rect" intensity={0.5} position={[0, -3.5, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[8, 8, 1]} color="#0A0F1F" />
+          <Lightformer form="rect" intensity={2.2} position={[0, 4.5, 2.5]} rotation={[Math.PI / 2.2, 0, 0]} scale={[7, 2.5, 1]} color="#FAF8F4" />
+          <Lightformer form="rect" intensity={1.1} position={[-4.5, 1.6, 2]} rotation={[0, Math.PI / 2, 0]} scale={[4, 4, 1]} color="#D2DCEB" />
+          <Lightformer form="ring" intensity={0.9} position={[4.2, 1.2, -2]} rotation={[0, -Math.PI / 2.2, 0]} scale={[3, 3, 1]} color="#E6E9EE" />
+          <Lightformer form="rect" intensity={0.35} position={[0, -3.5, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[8, 8, 1]} color="#16181C" />
         </Environment>
 
-        <TrophyModel kind={kind} tiltX={tilt.x} tiltY={tilt.y} reducedMotion={reducedMotion} />
+        <TrophyModel kind={kind} tiltRef={tiltRef} reducedMotion={reducedMotion} />
         <OrbitControls
           enableZoom={false}
           enablePan={false}
           dampingFactor={0.08}
-          minPolarAngle={Math.PI * 0.28}
-          maxPolarAngle={Math.PI * 0.62}
+          minPolarAngle={Math.PI * 0.26}
+          maxPolarAngle={Math.PI * 0.58}
         />
       </Canvas>
     </div>

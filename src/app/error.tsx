@@ -10,27 +10,26 @@ export default function AppError({
   reset: () => void;
 }) {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-6 py-16 text-center">
-      <p className="font-mono text-xs tracking-widest text-[#8797B2]">Temporary interruption</p>
-      <h1 className="mt-2 font-display text-3xl font-semibold text-[#F0F4FA]">
-        Couldn&apos;t open this shelf right now
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-[#111214] px-6 py-16 text-center">
+      <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F3F5]">
+        Something went wrong
       </h1>
-      <p className="mt-3 max-w-md text-sm leading-relaxed text-[#B2BFD4]">
-        RetroAchievements may be busy or temporarily unreachable. Please retry in a moment.
+      <p className="mt-2 max-w-sm text-sm text-[#A4AAB4]">
+        RetroAchievements may be temporarily unavailable.
       </p>
       <div className="mt-7 flex gap-3">
         <button
           type="button"
           onClick={() => reset()}
-          className="min-h-11 cursor-pointer rounded-full bg-[#4C8DFF] px-5 text-sm font-semibold text-white transition hover:brightness-110"
+          className="min-h-10 cursor-pointer rounded-md bg-[#F2F3F5] px-4 text-sm font-semibold text-[#111214]"
         >
           Retry
         </button>
         <Link
           href={`/u/${APP_CONFIG.demoUsername}`}
-          className="inline-flex min-h-11 items-center rounded-full border border-white/20 bg-white/5 px-5 text-sm font-medium text-[#F0F4FA]"
+          className="inline-flex min-h-10 items-center rounded-md border border-white/14 px-4 text-sm text-[#F2F3F5]"
         >
-          Browse demo shelf
+          Try demo
         </Link>
       </div>
     </main>

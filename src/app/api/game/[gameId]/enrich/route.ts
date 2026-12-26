@@ -23,6 +23,6 @@ export async function GET(
       headers: { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=86400' },
     });
   } catch {
-    return NextResponse.json({ gameId: Number(gameId), boxArtUrl: null, accentColor: '#4C8DFF', rarity: null }, { status: 200 });
+    return NextResponse.json({ gameId: Number(gameId), boxArtUrl: null, accentColor: '#9FB6DA', rarity: null }, { status: 200 });
   }
 }

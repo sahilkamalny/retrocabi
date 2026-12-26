@@ -9,3 +9,9 @@
 - 2026-12-26: Pair `Oxanium` (display/lowercase wordmark) + `Instrument Sans` (UI, `tabular-nums`) + `JetBrains Mono` (codes/formulas) via build-time `next/font/google` self-hosting.
 - 2026-12-26: Add `.agents/hooks.json` `PreToolUse` guard blocking accidental `read_file`/shell dumps of `.env.local` — defense in depth alongside `AGENTS.md`.
 - 2026-12-26: Store all RA API calls behind one adapter seam (`src/lib/ra/`) — enables future swap to RA v2 / OAuth 2.0 and clean unit/e2e fakes.
+- 2026-12-26: Replace ink-navy `#0A0F1F` + stacked `.vault-glass` blur with calm neutral graphite `#111214` / `#17191D` and single-axis hairlines — removes visual clutter, nested boxes, and GPU blur compositing overhead.
+- 2026-12-26: Drop `Oxanium`; use `Instrument Sans` (display + UI, `tabular-nums`) + `JetBrains Mono` (codes/formulas) — cleaner editorial hierarchy and fewer font downloads.
+- 2026-12-26: Unify all 5 procedural 3D trophies on a smooth 96-segment circular anodized plinth (`y = 0.000`) with exact height tiers (`bronze = silver = gold = 1.750`, `completed = platinum = 2.280`, identical grand silhouette) rendered with one fixed camera and enforced via Vitest `Box3` invariants — eliminates mismatched shapes/heights and keeps relative scale honest across UI and OG exports.
+- 2026-12-26: Switch `ShelfClient` to `useWindowVirtualizer` + `O(1)` `indexByGameId` map + `ResizeObserver` `scrollMargin`, move `TrophyCanvas` tilt to ref-driven damped `useFrame` (`invalidate()` only while settling), add `content-visibility: auto` on `.ach-row`, enable `optimizePackageImports`, set immutable 1-year headers on `/trophies/*` & `/icons/*`, and parallelize `API_GetUserCompletionProgress` pagination under `MAX_IN_FLIGHT = 3`.
+- 2026-12-26: Move the `3D` button into the caption line below the shelf ledge and use equal box dimensions in OG share cards — eliminates plinth overlap and prevents artificial height distortion.
+

@@ -1,13 +1,13 @@
 # retrocabi.net
 
-Turn any [RetroAchievements](https://retroachievements.org) profile into a dark glass trophy cabinet with lathe-turned 3D trophies, rarity breakdowns, milestones, a chronological Trophy Log, shareable Mastery Mosaics, and optional passwordless motto sign-in.
+Turn any [RetroAchievements](https://retroachievements.org) profile into a calm, graphite trophy gallery with unified lathe-turned 3D trophies, rarity breakdowns, milestones, a chronological Trophy Log, shareable Mastery Mosaics, and optional passwordless motto sign-in.
 
 > Unofficial fan project — not affiliated with RetroAchievements or Sony Interactive Entertainment. No ads, no trackers, no passwords or API keys ever requested.
 
 ## Features
 - **Zero-login browsing & durable links**: open `/u/<username>` or `/u/<ULID>` (survives username renames).
-- **Lit glass shelf + compact vertical list toggle**: virtualized for 1,000+ game libraries, persisted sort/filter/view preferences, keyboard + touch + Gamepad API navigation.
-- **Original procedural 3D trophies**: Platinum (Mastered), frosted matte Platinum (Completed/Casual), Gold (Beaten Hardcore), Silver (Beaten Casual) with non-color differentiation. `three.js` / R3F loads only when inspecting in 3D.
+- **Window-virtualized gallery shelf + list toggle**: tuned for 1,000+ game libraries (`useWindowVirtualizer`, `O(1)` indexing, `content-visibility: auto`), keyboard + touch + Gamepad API navigation.
+- **Unified procedural 3D trophies**: smooth 96-segment circular plinth flush at `y = 0`, exact size tiers (`bronze = silver = gold = 1.750`, `completed = platinum = 2.280` with identical grand silhouette), rendered with one fixed camera. `three.js` / R3F loads only when clicking `3D` (ref-driven damped `useFrame`, `frameloop="demand"`).
 - **Honest RA domain rules**: Casual (never Softcore), `VisibleUserAwards` only, Events (`ConsoleID: 101` / `IsGameSystem: false`) excluded, set-updated trophies preserved, RetroRatio multiplier, real distinct-player denominators.
 - **Full game pages**: scannable vertical achievement list, `Unearned first` persisted sort, missable/progression/win tags, native-ratio art, `UserTotalPlaytime`, median times, and direct RA game/forum/achievement links.
 - **Stats Room & Trophy Log**: milestones (`#1`, `#10`, `#25`, …), console & year charts, activity heatmap with streaks, hardcore share, hardest unlocks, and chronological unlock ledger.

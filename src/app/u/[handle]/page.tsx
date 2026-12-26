@@ -62,23 +62,23 @@ export default async function ProfileShelfPage({
         ? err.message
         : 'RetroAchievements is temporarily unavailable. Please try again in a moment.';
     return (
-      <main className="flex min-h-dvh flex-col items-center justify-center bg-[#0A0F1F] px-6 text-center">
-        <h1 className="font-display text-2xl font-semibold text-[#F0F4FA]">
+      <main className="flex min-h-dvh flex-col items-center justify-center bg-[#111214] px-6 text-center">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F3F5]">
           Couldn&apos;t load {decoded}
         </h1>
-        <p className="mt-2 max-w-md text-sm text-[#B2BFD4]">{message}</p>
+        <p className="mt-2 max-w-md text-sm text-[#A4AAB4]">{message}</p>
         <div className="mt-6 flex gap-3">
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center rounded-full bg-[#F0F4FA] px-5 text-sm font-semibold text-[#0A0F1F]"
+            className="inline-flex min-h-10 items-center rounded-md bg-[#F2F3F5] px-4 text-sm font-semibold text-[#111214]"
           >
-            Back to search
+            Search
           </Link>
           <Link
             href={`/u/${APP_CONFIG.demoUsername}`}
-            className="inline-flex min-h-11 items-center rounded-full border border-white/15 px-5 text-sm text-[#F0F4FA]"
+            className="inline-flex min-h-10 items-center rounded-md border border-white/14 px-4 text-sm text-[#F2F3F5]"
           >
-            Explore demo shelf
+            Try demo
           </Link>
         </div>
       </main>

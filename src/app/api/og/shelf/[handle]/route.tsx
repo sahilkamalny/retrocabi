@@ -36,65 +36,106 @@ export async function GET(
           display: 'flex',
           width: '1200px',
           height: '630px',
-          background: 'linear-gradient(140deg, #101A36 0%, #0A0F1F 55%, #060A15 100%)',
-          color: '#F0F4FA',
+          background: '#111214',
+          color: '#F2F3F5',
           padding: '56px 64px',
           flexDirection: 'column',
           justifyContent: 'space-between',
           fontFamily: 'sans-serif',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            borderBottom: '1px solid rgba(255,255,255,0.08)',
+            paddingBottom: '20px',
+          }}
+        >
+          <div style={{ display: 'flex', fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em' }}>
             <span>retrocabi</span>
-            <span style={{ color: '#8797B2' }}>.net</span>
+            <span style={{ color: '#838A96' }}>.net</span>
           </div>
-          <div style={{ display: 'flex', fontSize: 20, color: '#B2BFD4', border: '1px solid rgba(221,231,243,0.2)', borderRadius: 999, padding: '8px 20px' }}>
-            Shelf Level {data.profile.shelfLevel.level}
+          <div style={{ display: 'flex', fontSize: 18, color: '#A4AAB4' }}>
+            Level {data.profile.shelfLevel.level}
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 660 }}>
-            <div style={{ display: 'flex', fontSize: 64, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.05 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 620 }}>
+            <div
+              style={{
+                display: 'flex',
+                fontSize: 64,
+                fontWeight: 700,
+                letterSpacing: '-0.03em',
+                lineHeight: 1.05,
+              }}
+            >
               {data.profile.username}
             </div>
-            <div style={{ display: 'flex', fontSize: 24, color: '#B2BFD4', marginTop: 16 }}>
-              {data.profile.hardcorePoints.toLocaleString()} HC pts · {data.profile.retroPoints.toLocaleString()} RetroPts
+            <div style={{ display: 'flex', fontSize: 22, color: '#A4AAB4', marginTop: 14 }}>
+              {data.profile.hardcorePoints.toLocaleString()} HC pts ·{' '}
+              {data.profile.retroPoints.toLocaleString()} RetroPts
             </div>
-            <div style={{ display: 'flex', gap: 22, marginTop: 34 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', padding: '14px 22px', borderRadius: 18, background: 'rgba(221,231,243,0.08)', border: '1px solid rgba(221,231,243,0.22)' }}>
-                <span style={{ fontSize: 36, fontWeight: 700 }}>{c.platinum}</span>
-                <span style={{ fontSize: 15, color: '#B2BFD4' }}>Platinum</span>
+            <div style={{ display: 'flex', gap: 40, marginTop: 40 }}>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: 38, fontWeight: 700, color: '#E3E9F2' }}>{c.platinum}</span>
+                <span style={{ fontSize: 15, color: '#838A96' }}>Platinum</span>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', padding: '14px 22px', borderRadius: 18, background: 'rgba(221,231,243,0.05)', border: '1px dashed rgba(178,191,212,0.4)' }}>
-                <span style={{ fontSize: 36, fontWeight: 700 }}>{c.completed}</span>
-                <span style={{ fontSize: 15, color: '#B2BFD4' }}>Completed</span>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: 38, fontWeight: 700, color: '#A0AEBF' }}>{c.completed}</span>
+                <span style={{ fontSize: 15, color: '#838A96' }}>Completed</span>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', padding: '14px 22px', borderRadius: 18, background: 'rgba(227,181,82,0.1)', border: '1px solid rgba(227,181,82,0.38)' }}>
-                <span style={{ fontSize: 36, fontWeight: 700, color: '#F6DFA2' }}>{c.gold}</span>
-                <span style={{ fontSize: 15, color: '#F6DFA2' }}>Gold</span>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: 38, fontWeight: 700, color: '#DCB65D' }}>{c.gold}</span>
+                <span style={{ fontSize: 15, color: '#838A96' }}>Gold</span>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', padding: '14px 22px', borderRadius: 18, background: 'rgba(180,190,202,0.08)', border: '1px solid rgba(180,190,202,0.3)' }}>
-                <span style={{ fontSize: 36, fontWeight: 700 }}>{c.silver}</span>
-                <span style={{ fontSize: 15, color: '#B2BFD4' }}>Silver</span>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: 38, fontWeight: 700, color: '#BAC3CF' }}>{c.silver}</span>
+                <span style={{ fontSize: 15, color: '#838A96' }}>Silver</span>
               </div>
             </div>
           </div>
 
+          {/* Equal box dimensions preserve the exact real 3D camera scale hierarchy (B=S=G < C=P) */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-              <img src={goldUri} width={140} height={140} alt="" style={{ marginRight: -26 }} />
-              <img src={platUri} width={220} height={220} alt="" />
-              <img src={c.completed > 0 ? completedUri : silverUri} width={140} height={140} alt="" style={{ marginLeft: -26 }} />
+              <img src={goldUri} width={186} height={186} alt="" style={{ marginRight: -54 }} />
+              <img src={platUri} width={186} height={186} alt="" />
+              <img
+                src={c.completed > 0 ? completedUri : silverUri}
+                width={186}
+                height={186}
+                alt=""
+                style={{ marginLeft: -54 }}
+              />
             </div>
-            <div style={{ display: 'flex', width: 380, height: 10, borderRadius: 999, background: 'linear-gradient(90deg, rgba(76,141,255,0.2), rgba(221,231,243,0.5), rgba(76,141,255,0.2))' }} />
+            <div
+              style={{
+                display: 'flex',
+                width: 400,
+                height: 2,
+                background:
+                  'linear-gradient(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.3), rgba(255,255,255,0.04))',
+              }}
+            />
           </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 17, color: '#8797B2' }}>
-          <span>RetroAchievements trophy vault · {APP_CONFIG.domain}</span>
-          <span>{data.profile.isDemo ? 'Demo shelf' : 'Public RA profile'}</span>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            fontSize: 16,
+            color: '#838A96',
+            borderTop: '1px solid rgba(255,255,255,0.08)',
+            paddingTop: '18px',
+          }}
+        >
+          <span>{APP_CONFIG.domain}</span>
+          <span>{data.profile.isDemo ? 'Demo profile' : 'Public RA profile'}</span>
         </div>
       </div>
     ),

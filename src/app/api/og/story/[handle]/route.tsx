@@ -35,42 +35,70 @@ export async function GET(
           flexDirection: 'column',
           justifyContent: 'space-between',
           alignItems: 'center',
-          background: 'linear-gradient(170deg, #142246 0%, #0A0F1F 45%, #050812 100%)',
-          color: '#F0F4FA',
-          padding: '120px 80px',
+          background: '#111214',
+          color: '#F2F3F5',
+          padding: '128px 80px',
           fontFamily: 'sans-serif',
         }}
       >
-        <div style={{ display: 'flex', fontSize: 42, fontWeight: 700 }}>
+        <div style={{ display: 'flex', fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em' }}>
           <span>retrocabi</span>
-          <span style={{ color: '#8797B2' }}>.net</span>
+          <span style={{ color: '#838A96' }}>.net</span>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <img src={platUri} width={440} height={440} alt="" />
-          <div style={{ display: 'flex', width: 420, height: 14, borderRadius: 999, background: 'rgba(221,231,243,0.45)', marginBottom: 70 }} />
-          <div style={{ display: 'flex', fontSize: 82, fontWeight: 700, textAlign: 'center' }}>
+          <img src={platUri} width={460} height={460} alt="" />
+          <div
+            style={{
+              display: 'flex',
+              width: 380,
+              height: 3,
+              background:
+                'linear-gradient(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.3), rgba(255,255,255,0.04))',
+              marginBottom: 80,
+            }}
+          />
+          <div
+            style={{
+              display: 'flex',
+              fontSize: 80,
+              fontWeight: 700,
+              letterSpacing: '-0.03em',
+              textAlign: 'center',
+            }}
+          >
             {data.profile.username}
           </div>
-          <div style={{ display: 'flex', fontSize: 34, color: '#B2BFD4', marginTop: 24 }}>
-            Shelf Level {data.profile.shelfLevel.level} · {data.profile.hardcorePoints.toLocaleString()} HC pts
+          <div style={{ display: 'flex', fontSize: 32, color: '#A4AAB4', marginTop: 22 }}>
+            Level {data.profile.shelfLevel.level} · {data.profile.hardcorePoints.toLocaleString()}{' '}
+            HC pts
           </div>
 
-          <div style={{ display: 'flex', gap: 36, marginTop: 80 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '30px 44px', borderRadius: 28, background: 'rgba(221,231,243,0.08)', border: '2px solid rgba(221,231,243,0.22)' }}>
-              <span style={{ fontSize: 72, fontWeight: 700 }}>{c.platinum}</span>
-              <span style={{ fontSize: 28, color: '#B2BFD4' }}>Platinum</span>
+          <div
+            style={{
+              display: 'flex',
+              gap: 96,
+              marginTop: 84,
+              borderTop: '1px solid rgba(255,255,255,0.1)',
+              paddingTop: 52,
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <span style={{ fontSize: 72, fontWeight: 700, color: '#E3E9F2' }}>{c.platinum}</span>
+              <span style={{ fontSize: 26, color: '#838A96', marginTop: 6 }}>Platinum</span>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '30px 44px', borderRadius: 28, background: 'rgba(227,181,82,0.1)', border: '2px solid rgba(227,181,82,0.38)' }}>
-              <span style={{ fontSize: 72, fontWeight: 700, color: '#F6DFA2' }}>{c.gold}</span>
-              <span style={{ fontSize: 28, color: '#F6DFA2' }}>Gold</span>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <span style={{ fontSize: 72, fontWeight: 700, color: '#DCB65D' }}>{c.gold}</span>
+              <span style={{ fontSize: 26, color: '#838A96', marginTop: 6 }}>Gold</span>
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 28, color: '#8797B2' }}>
-          <img src={goldUri} width={52} height={52} alt="" />
-          <span>{APP_CONFIG.domain}/u/{data.profile.username}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 26, color: '#838A96' }}>
+          <img src={goldUri} width={44} height={44} alt="" />
+          <span>
+            {APP_CONFIG.domain}/u/{data.profile.username}
+          </span>
         </div>
       </div>
     ),
