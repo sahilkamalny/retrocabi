@@ -1,79 +1,134 @@
-# retrocabi.net
+<div align="center">
+  <h1>retrocabi.net</h1>
+  <p><strong>A calm, console-grade 3D trophy cabinet for RetroAchievements profiles.</strong></p>
+  <p>
+    <img src="https://img.shields.io/badge/Next.js-16.5-111214?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 16.5" />
+    <img src="https://img.shields.io/badge/React-19.3-111214?style=flat-square&logo=react&logoColor=61DAFB" alt="React 19.3" />
+    <img src="https://img.shields.io/badge/TypeScript-5.9-111214?style=flat-square&logo=typescript&logoColor=3178C6" alt="TypeScript 5.9" />
+    <img src="https://img.shields.io/badge/Three.js-0.188-111214?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js 0.188" />
+    <img src="https://img.shields.io/badge/Playwright-28%2F28_passing-111214?style=flat-square&logo=playwright&logoColor=45BA4B" alt="Playwright 28/28 passing" />
+  </p>
+  <p>
+    <a href="#visual-showcase">Showcase</a> ·
+    <a href="#engineering-highlights">Engineering</a> ·
+    <a href="#architecture">Architecture</a> ·
+    <a href="#quick-start">Quick Start</a> ·
+    <a href="#verification">Verification</a>
+  </p>
+</div>
 
-Turn any [RetroAchievements](https://retroachievements.org) profile into a calm, graphite trophy gallery with physical wall-mounted display shelves, unified procedural 3D trophies, real game cover art, rarity breakdowns, milestones, a chronological Trophy Log, shareable Mastery Mosaics, and optional passwordless motto sign-in.
+<br />
 
-> **Unofficial fan project** — not affiliated with RetroAchievements or Sony Interactive Entertainment. No ads, no trackers, and no user passwords or personal API keys ever requested. All screenshots below use clearly labeled **Demo Mode** fixtures with zero copyrighted game art.
+![retrocabi.net landing page displaying five unified procedural 3D trophies on a floating gallery shelf](docs/screenshots/hero.png)
 
-![retrocabi.net landing page with unified 3D trophies on a floating display shelf](docs/screenshots/landing.png)
+<p align="center">
+  <sub>Unofficial fan project — not affiliated with RetroAchievements or Sony Interactive Entertainment. No ads, trackers, passwords, or user API keys ever requested. Screenshots use copyright-free Demo Mode fixtures.</sub>
+</p>
 
-## Gallery Preview
+---
 
-![retrocabi.net shelf view with continuous floating shelves and spotlight](docs/screenshots/shelf.png)
+## Visual Showcase
 
-| Shelf Share Card (`1200×630`) | Story Share Card (`1080×1920`) |
-| :---: | :---: |
-| ![Shelf OG Card](docs/screenshots/og-shelf.png) | <img src="docs/screenshots/og-story.png" alt="Story OG Card" width="240" /> |
+### Trophy Shelf & Live Spotlight
+Window-virtualized for 1,000+ game libraries (`useWindowVirtualizer`, `O(1)` indexing) with continuous wall-mounted display shelves, real native-ratio `ImageBoxArt` loading, keyboard + touch + Gamepad API navigation, and an on-demand 360° 3D spotlight.
 
-## Features
-- **Zero-login browsing & durable links**: open `/u/<username>` or `/u/<ULID>` (survives username renames).
-- **Physical display shelves + list toggle**: window-virtualized (`useWindowVirtualizer`, `O(1)` indexing, `content-visibility: auto`) with angled top decks, beveled anodized front fascias, cast wall shadows, and grounded contact shadows across desktop and mobile. Keyboard + touch + Gamepad API navigation.
-- **Procedural 3D trophies (models → photos → live 3D)**: five unified trophies (`bronze = silver = gold = 1.750`, `completed = platinum = 2.280` with identical grand silhouette) authored in Three.js (`src/lib/trophy3d/geometry.ts`), pre-rendered offscreen to transparent WebP/PNG snapshots for fast initial loads, and spun live 360° via `OrbitControls` with 1:1 `RoomEnvironment` lighting Parity when clicking **`3D`** (`frameloop="demand"`, double-click resets).
-- **Real RA game cover art**: loads native-ratio `ImageBoxArt` from `media.retroachievements.org` for visible shelf rows (`?lite=1`, 7-day cached `API_GetGame.php`), falls back to crisp pixel-art `ImageIcon`, and uses original geometric covers in Demo Mode (never committing copyrighted RA art).
-- **Honest RA domain rules**: Casual (never Softcore), `VisibleUserAwards` only, Events (`ConsoleID: 101` / `IsGameSystem: false`) excluded, set-updated trophies preserved, RetroRatio multiplier, and real distinct-player denominators. Game shelves map RA's 4 real awards (`Silver` beaten-casual, `Gold` beaten-hardcore, `Completed` casual 100%, `Platinum` hardcore 100%); Bronze (`0–5 pts`) is used only for individual achievements inside Game Detail pages.
-- **Full game pages**: cover art beside the title, deduplicated metrics, `Default order` default sort (persisted), missable/progression/win tags, earned-only tier trophy art (never shown on locked achievements), `UserTotalPlaytime`, median times, and direct RA game/forum/achievement links.
-- **Stats Room & Trophy Log**: houses `RetroPts`, `Casual pts`, `Completion (HC)`, `Shelf level` (formula tooltip), milestones (`#1`, `#10`, `#25`, …), console & year charts, activity heatmap with streaks, hardest unlocks, and chronological unlock ledger.
-- **Share & OG PNG exports**: Discord/Reddit previews, ascending **Shelf card** (`1200×630`) & **Story card** (`1080×1920`) displaying up to 3 distinct **earned** categories left-to-right (`silver → gold → completed → platinum`, graceful `0/1/2/3`), single trophy card (`1200×630`), and Mastery Mosaic (`1200×900`).
-- **Optional motto sign-in**: passwordless ownership proof checked fresh via `API_GetUserProfile`, ULID-keyed accounts, HMAC-hashed single-use challenges & sessions, CSRF protection, explicit header `Account` / `Sign out` controls, sign out everywhere, and permanent account deletion.
+![retrocabi.net shelf view with continuous floating shelves, cover art, and focused spotlight](docs/screenshots/shelf.png)
 
-## Setup
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Copy `.env.example` to `.env.local` and set your keys:
-   ```bash
-   cp .env.example .env.local
-   ```
-   Get your Web API key from **RetroAchievements → Settings → Keys** and place it in `RA_API_KEY` (or set `DEMO_MODE=true` to run with zero API key).
-3. Optional: regenerate pre-rendered 3D trophy assets & icons:
-   ```bash
-   npm run render:trophies
-   ```
-4. Start the dev server:
-   ```bash
-   npm run dev
-   ```
-   Open `http://localhost:3000`.
+### Game Detail & Achievement Ledger
+Clean deduplicated metrics, `Default order` persisted sorting, missable/progression/win tags, earned-only tier trophy art (never displayed on locked achievements), playtime, rarity denominators, and direct RetroAchievements game/forum links.
 
-## Environment Variables
-See [`.env.example`](./.env.example):
-- `RA_API_KEY` — server-only RetroAchievements Web API key
-- `SITE_URL` — canonical public origin (e.g. `https://retrocabi.net`) for `metadataBase` & OG previews
-- `CONTACT_EMAIL` — displayed on `/privacy` and `/terms` for removal requests
-- `DATABASE_URL` — optional Postgres connection string (defaults to local SQLite `data/retrocabi.db` via `node:sqlite`)
-- `REDIS_URL` & `REDIS_TOKEN` — optional Upstash/Redis REST store for multi-instance cache, rate limits, and singleflight locks
-- `SESSION_SECRET` — secret for HMAC-hashing session tokens, verification codes, and daily-salted visitor IPs (`openssl rand -hex 32`)
-- `TRUSTED_PROXY` — `vercel`, `cloudflare`, or `none` (prevents blind `x-forwarded-for` spoofing)
-- `DEMO_MODE` — `true` to force demo mode
+![retrocabi.net game detail page showing cover art, single-pedestal trophy shelf, and earned tier trophies](docs/screenshots/game.png)
 
-## Verification Commands
+### Shareable OG Export Suite
+Server-rendered PNG exports via `next/og` (Satori): **Shelf Card** (`1200×630`), **Mastery Mosaic** (`1200×900`), and **Story Card** (`1080×1920`). Both Shelf and Story cards display up to 3 distinct **earned** tiers ascending left-to-right (`Silver → Gold → Completed → Platinum`), adapting cleanly for `0`, `1`, `2`, or `3` unlocked categories.
+
+![retrocabi.net share suite showing Shelf OG card, Mastery Mosaic, and Story card](docs/screenshots/share-suite.png)
+
+---
+
+## Engineering Highlights
+
+| Area | Implementation |
+| :--- | :--- |
+| **3D Pipeline (`models → renders → live 3D`)** | Procedural Three.js geometry (`LatheGeometry`, `TorusGeometry`, `TubeGeometry`, `MeshPhysicalMaterial`) defined once in `src/lib/trophy3d/geometry.ts`. Standard (`bronze = silver = gold = 1.750`) and grand (`completed = platinum = 2.280`) tiers share smooth 96-segment circular plinths (`y = 0.000`), enforced by Vitest `Box3` invariants. Headless Chromium pre-renders transparent WebP/PNG snapshots for 0% idle GPU; clicking **`3D`** dynamically loads R3F + `OrbitControls` with 1:1 `RoomEnvironment` PMREM lighting and `ACESFilmicToneMapping` parity (`exposure: 1.08`). |
+| **Performance & Virtualization** | `three.js` is completely code-split out of initial shelf loads (`~157–192 KB` JS, `10–11 KB` CSS transferred). `useWindowVirtualizer` renders only `~392` DOM nodes for a `1,050`-game profile; achievement rows use `content-visibility: auto`; stacked `backdrop-filter` blurs are eliminated. |
+| **Resilient RA API Adapter** | All external requests sit behind `src/lib/ra/` with Zod runtime validation, `MAX_IN_FLIGHT = 3` concurrency semaphore, parallel completion pagination, singleflight deduplication, negative caching (`120s`), `Retry-After` backoff, `7d`-cached `?lite=1` box-art loading, and automatic `y=` secret redaction. |
+| **Honest Domain Rules** | Translates API `softcore` to `Casual` in one place; builds counts strictly from `VisibleUserAwards` (never leaks hidden titles); excludes `Events`/`Hubs` (`IsGameSystem: false`); preserves set-updated trophies; separates hardcore mastery and casual completion denominators verified live. |
+| **Passwordless Auth & Security** | Zero-login browsing + durable `/u/<ULID>` links. Optional sign-in verifies account ownership via a single-use, 10-minute RA motto code (never asking for passwords or API keys), storing only ULID-keyed accounts, HMAC-hashed tokens, CSRF protection, `Cache-Control: private, no-store` on `/api/auth/*` & `/api/me/*`, strict CSP + SSRF image allowlist, and a server-side ULID opt-out blocklist. |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser["Browser / PWA"] --> Proxy["Next.js 16 Proxy (CSP + Handle Check)"]
+  Proxy --> App["App Router RSC + API Handlers"]
+  App --> Domain["Domain Engine (Awards · Tiers · Rarity)"]
+  App --> OG["Satori OG PNG Suite (Shelf · Trophy · Story · Mosaic)"]
+  App --> RA["RA API Adapter (Zod · Semaphore · Singleflight)"]
+  RA --> Store["SharedStore (Memory / Redis REST)"]
+  App --> DB["DurableDatabase (node:sqlite / Postgres)"]
+  RA --> API["RetroAchievements Web API v1"]
+  Browser -. "img-src allowlist" .-> Media["media.retroachievements.org"]
+  Browser -. "on click: 3D" .-> Three["Lazy R3F + RoomEnvironment"]
+```
+
+---
+
+## Quick Start
+
 ```bash
-npm run typecheck
-npm run lint
-npm test
-npm run build
-npm run test:e2e
+git clone https://github.com/sahilkamalny/retrocabi.git
+cd retrocabi
+npm install
+cp .env.example .env.local
+```
+
+Set `RA_API_KEY` in `.env.local` (from **RetroAchievements → Settings → Keys**), or set `DEMO_MODE=true` to explore locally with zero API key.
+
+```bash
+npm run dev            # Start local dev server at http://localhost:3000
+npm run render:trophies  # Optional: regenerate 3D WebP/PNG trophy assets & icons
+```
+
+### Environment Variables
+
+| Variable | Purpose |
+| :--- | :--- |
+| `RA_API_KEY` | Server-only RetroAchievements Web API key |
+| `DEMO_MODE` | Set `true` to run strictly on copyright-free Demo Mode fixtures |
+| `SITE_URL` | Canonical origin (e.g. `https://retrocabi.net`) for metadata & OG URLs |
+| `CONTACT_EMAIL` | Displayed on `/privacy` and `/terms` for removal/security requests |
+| `DATABASE_URL` | Optional Postgres URL (defaults to local `node:sqlite` at `data/retrocabi.db`) |
+| `REDIS_URL` / `REDIS_TOKEN` | Optional Upstash/Redis REST store for multi-instance cache & rate limits |
+| `SESSION_SECRET` | Secret for HMAC-hashing sessions, motto codes, and daily-salted IP hashes |
+| `TRUSTED_PROXY` | `vercel`, `cloudflare`, or `none` (prevents spoofed `x-forwarded-for`) |
+
+---
+
+## Verification
+
+Every commit is validated against the full static, unit, build, security, and 4-browser E2E pipeline:
+
+```bash
+npm run typecheck && npm run lint && npm test && npm run build
+DEMO_MODE=true npm run test:e2e
 node --env-file=.env.local .agents/skills/verify/scripts/scan-secrets.mjs
 npm audit --audit-level=moderate
 ```
 
-## Documentation & Naming
-- **Displayed brand**: `retrocabi.net` everywhere in the UI, wordmark, titles, OG cards, and docs.
-- **Internal slug**: `retrocabi` for `package.json`, GitHub repository, folder name, local DB (`data/retrocabi.db`), and `localStorage` prefix (`retrocabi:*`), avoiding dot-related friction in npm/CLI/tooling.
-- Docs: [`docs/PLAN.md`](docs/PLAN.md) · [`docs/RESEARCH.md`](docs/RESEARCH.md) · [`docs/API.md`](docs/API.md) · [`docs/DECISIONS.md`](docs/DECISIONS.md) · [`docs/STATUS.md`](docs/STATUS.md) · [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
+| Check | Status |
+| :--- | :--- |
+| `tsc --noEmit` + `eslint .` | **PASS** (0 errors, 0 warnings) |
+| Vitest unit & `Box3` geometry invariants | **17 / 17 PASS** |
+| Playwright E2E (`Chromium`, `WebKit iPhone`, `Android`, `Firefox`) | **28 / 28 PASS** |
+| Secret-leak scan + `npm audit --audit-level=moderate` | **PASS** (`0` vulnerabilities) |
 
-## Deployment Notes
-- Deploy to Vercel or any Node 24/25 host (`next build && next start`).
-- Configure `DATABASE_URL`, `REDIS_URL`, `REDIS_TOKEN`, `SESSION_SECRET`, `SITE_URL`, `CONTACT_EMAIL`, and `TRUSTED_PROXY` in production.
-- Before heavy public traffic (e.g., launching on `r/RetroAchievements`), check in with **`#coders` on the official RetroAchievements Discord** regarding rate-limit etiquette.
-- Preview deploys automatically emit `X-Robots-Tag: noindex, nofollow`. Production `/u/` pages emit `noindex` while keeping `robots.txt` open so Discord/Reddit crawlers can read Open Graph tags.
+---
+
+## Documentation & Naming
+
+- **Displayed brand**: `retrocabi.net` everywhere user-facing; **internal slug**: `retrocabi` for `package.json`, repository, folder, DB path, and storage keys.
+- Reference docs: [`docs/PLAN.md`](docs/PLAN.md) · [`docs/RESEARCH.md`](docs/RESEARCH.md) · [`docs/API.md`](docs/API.md) · [`docs/DECISIONS.md`](docs/DECISIONS.md) · [`docs/STATUS.md`](docs/STATUS.md) · [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+- Before heavy public traffic, check in with **`#coders` on the official RetroAchievements Discord** regarding rate-limit etiquette.
