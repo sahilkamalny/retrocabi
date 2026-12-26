@@ -1,0 +1,19 @@
+{
+  "Title": "~Hack~ Pokémon Unbound",
+  "GameTitle": "~Hack~ Pokémon Unbound",
+  "ConsoleID": 5,
+  "ConsoleName": "Game Boy Advance",
+  "Console": "Game Boy Advance",
+  "ForumTopicID": 12800,
+  "Flags": 0,
+  "GameIcon": "/Images/157383.png",
+  "ImageIcon": "/Images/157383.png",
+  "ImageTitle": "/Images/130338.png",
+  "ImageIngame": "/Images/042903.png",
+  "ImageBoxArt": "/Images/067057.png",
+  "Publisher": null,
+  "Developer": "Skeli",
+  "Genre": "Turn-Based RPG",
+  "Released": "2020-12-01",
+  "ReleasedAtGranularity": "day"
+}

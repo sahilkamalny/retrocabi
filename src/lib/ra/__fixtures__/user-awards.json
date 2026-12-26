@@ -1,0 +1,25 @@
+{
+  "TotalAwardsCount": 1,
+  "HiddenAwardsCount": 0,
+  "MasteryAwardsCount": 0,
+  "CompletionAwardsCount": 0,
+  "BeatenHardcoreAwardsCount": 0,
+  "BeatenSoftcoreAwardsCount": 1,
+  "EventAwardsCount": 0,
+  "SiteAwardsCount": 0,
+  "VisibleUserAwards": [
+    {
+      "AwardedAt": "2025-06-11T20:26:40+00:00",
+      "Title": "Shock Troopers",
+      "ConsoleID": 27,
+      "ConsoleName": "Arcade",
+      "Flags": null,
+      "ImageIcon": "/Images/040086.png",
+      "display_award_tier": null,
+      "AwardType": "Game Beaten",
+      "AwardData": 11767,
+      "AwardDataExtra": 0,
+      "DisplayOrder": 0
+    }
+  ]
+}
