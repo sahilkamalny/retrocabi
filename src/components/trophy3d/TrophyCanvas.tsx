@@ -182,7 +182,7 @@ export function TrophyCanvas({ kind, label, className, onStatusChange }: TrophyC
         }}
       >
         <InvalidateBridge register={(fn) => { invalidateRef.current = fn; }} />
-        <ambientLight intensity={kind === 'completed' ? 0.16 : 0.24} color="#D8DCE3" />
+        <ambientLight intensity={0.24} color="#D8DCE3" />
         <directionalLight position={[3, 5, 4]} intensity={2.0} color="#FAF7F2" />
         <directionalLight position={[-3.5, 2.4, 1.5]} intensity={0.9} color="#C8D4E8" />
         <directionalLight position={[-2.2, 3.2, -3.5]} intensity={1.1} color="#E8ECF2" />

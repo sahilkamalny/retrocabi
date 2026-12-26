@@ -182,7 +182,10 @@ export function LandingClient({
           <ShelfLedge size="hero" />
           <div className="-mt-1 grid grid-cols-5 gap-1 px-4 text-center text-[11px] text-[#838A96] sm:gap-4 sm:px-8 sm:text-xs">
             {LINEUP.map((piece) => (
-              <span key={`lbl-${piece.kind}`} className="truncate font-medium">
+              <span
+                key={`lbl-${piece.kind}`}
+                className={`truncate font-medium ${piece.kind === 'completed' ? 'text-[#6CA4EE]' : ''}`}
+              >
                 {piece.label}
               </span>
             ))}

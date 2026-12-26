@@ -74,9 +74,9 @@ export const TROPHY_META: Record<
     label: 'Completed · Casual',
     shortLabel: 'Completed',
     mode: 'casual',
-    shapeName: 'Frosted halo chalice',
+    shapeName: 'Cobalt halo chalice',
     apiKind: 'completed',
-    finish: 'Matte frosted',
+    finish: 'Anodized sapphire blue',
   },
   gold: {
     label: 'Gold · Beaten Hardcore',

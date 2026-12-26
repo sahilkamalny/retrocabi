@@ -20,6 +20,8 @@
 - 2026-12-26: Show game cover art across desktop + mobile shelf rows, spotlight, focus sheet, and Game Detail hero: real RA `ImageBoxArt` via rate-limit-safe `?lite=1` (7-day cached `API_GetGame.php` for first 6 visible live games), crisp pixel-art `ImageIcon` fallback for remaining games, and restrained original procedural sleeves in Demo Mode (never committing RA copyrighted art).
 - 2026-12-26: Declutter shelf/spotlight/game headers: keep Rank, pts, Join date + 4 trophy counts on `/u/[handle]`, remove duplicate `Mastered` / `All unlocks` labels when equal to Hardcore, and move secondary metrics (`RetroPts`, `Casual pts`, `Completion %`, `Shelf level`) to the `Stats` room.
 - 2026-12-26: Normalize `imageIcon` through `toRaMediaUrl()` inside `buildShelfFromAwardsAndProgress()` — fixed a live HTTP 404 where raw `/Images/*.png` paths resolved against localhost instead of `https://media.retroachievements.org`. Replace Game Detail checkmarks with earned-only tier trophy art (`bronze`/`silver`/`gold` in demo/fallback, `15px` badge accent on live RA); keep locked rows trophy-free.
+- 2026-12-26: Recolor `Completed` from frosted grey (`#A0AEBF`) to anodized cobalt-sapphire blue (`#4D86D1` primary / `#7AAEE8` accent in 3D, `#6CA4EE` text/glyph token at ~7.2:1 contrast on `#111214`) while keeping the exact `2.280` grand silhouette and circular plinth — pops cleanly against mirror Platinum and satin Silver.
+
 
 
 

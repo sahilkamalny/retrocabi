@@ -8,7 +8,7 @@ export type ApiHighestAwardKind =
 
 export type TrophyKind =
   | 'platinum' // Mastered (100% hardcore)
-  | 'completed' // Completed (100% casual — frosted platinum shape)
+  | 'completed' // Completed (100% casual — sapphire blue grand silhouette)
   | 'gold' // Beaten hardcore
   | 'silver'; // Beaten casual
 

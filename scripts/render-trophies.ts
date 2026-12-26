@@ -87,7 +87,7 @@ async function render3DTrophies(): Promise<void> {
           rim.position.set(-2.2, 3.2, -3.5);
           scene.add(rim);
 
-          const amb = new THREE.AmbientLight('#D6D9DF', kind === 'completed' ? 0.14 : 0.2);
+          const amb = new THREE.AmbientLight('#D6D9DF', 0.2);
           scene.add(amb);
 
           const { group, dispose } = buildTrophyGroup(kind);

@@ -62,19 +62,20 @@ export function createTrophyMaterials(kind: TrophyVisualKind): TrophyMaterialSet
         plinth,
       };
     case 'completed':
-      // Same grand silhouette as platinum — distinct calm frosted matte glass/pewter finish
+      // Same grand silhouette as platinum — distinct satin anodized sapphire/cobalt blue
       return {
         primary: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#A0AEBF'),
-          metalness: 0.22,
-          roughness: 0.66,
-          clearcoat: 0.12,
-          clearcoatRoughness: 0.58,
+          color: new THREE.Color('#4D86D1'),
+          metalness: 0.72,
+          roughness: 0.28,
+          clearcoat: 0.45,
+          clearcoatRoughness: 0.24,
         }),
         accent: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#8A99AC'),
-          metalness: 0.28,
-          roughness: 0.6,
+          color: new THREE.Color('#7AAEE8'),
+          metalness: 0.78,
+          roughness: 0.22,
+          clearcoat: 0.52,
         }),
         plinth,
       };

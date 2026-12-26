@@ -779,20 +779,20 @@ export function ShelfClient({
             {/* Quiet typographic trophy counts */}
             <div className="flex flex-wrap items-center gap-5 sm:gap-7 tabular-nums">
               {[
-                { kind: 'platinum' as const, count: profile.trophyCounts.platinum, label: 'Platinum' },
-                { kind: 'completed' as const, count: profile.trophyCounts.completed, label: 'Completed' },
-                { kind: 'gold' as const, count: profile.trophyCounts.gold, label: 'Gold' },
-                { kind: 'silver' as const, count: profile.trophyCounts.silver, label: 'Silver' },
+                { kind: 'platinum' as const, count: profile.trophyCounts.platinum, label: 'Platinum', color: 'text-[#E3E9F2]' },
+                { kind: 'completed' as const, count: profile.trophyCounts.completed, label: 'Completed', color: 'text-[#6CA4EE]' },
+                { kind: 'gold' as const, count: profile.trophyCounts.gold, label: 'Gold', color: 'text-[#DCB65D]' },
+                { kind: 'silver' as const, count: profile.trophyCounts.silver, label: 'Silver', color: 'text-[#BAC3CF]' },
               ].map((c) => (
                 <button
                   key={c.kind}
                   type="button"
                   onClick={() => setKindFilter((prev) => (prev === c.kind ? 'all' : c.kind))}
                   className={`cursor-pointer text-left transition ${
-                    kindFilter === c.kind ? 'opacity-100 underline decoration-white/40 underline-offset-8' : 'opacity-85 hover:opacity-100'
+                    kindFilter === c.kind ? 'opacity-100 underline decoration-white/40 underline-offset-8' : 'opacity-90 hover:opacity-100'
                   }`}
                 >
-                  <p className="text-xl font-semibold tracking-[-0.02em] text-[#F2F3F5]">{c.count}</p>
+                  <p className={`text-xl font-semibold tracking-[-0.02em] ${c.color}`}>{c.count}</p>
                   <p className="text-[11px] text-[#838A96]">{c.label}</p>
                 </button>
               ))}
