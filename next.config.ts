@@ -1,0 +1,70 @@
+import type { NextConfig } from 'next';
+
+const nextConfig: NextConfig = {
+  reactStrictMode: true,
+  poweredByHeader: false,
+  serverExternalPackages: ['sharp', 'pg'],
+  images: {
+    unoptimized: true,
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'media.retroachievements.org',
+        pathname: '/Images/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'media.retroachievements.org',
+        pathname: '/UserPic/**',
+      },
+    ],
+  },
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www.retrocabi.net' }],
+        destination: 'https://retrocabi.net/:path*',
+        permanent: true,
+      },
+    ];
+  },
+  async headers() {
+    const isProd = process.env.NODE_ENV === 'production';
+    const isPreview = Boolean(process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production');
+    const securityHeaders = [
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+      {
+        key: 'Permissions-Policy',
+        value: 'camera=(), microphone=(), geolocation=(), usb=(), payment=(), interest-cohort=()',
+      },
+      { key: 'X-Frame-Options', value: 'DENY' },
+    ];
+    if (isProd) {
+      securityHeaders.push({
+        key: 'Strict-Transport-Security',
+        value: 'max-age=31536000; includeSubDomains',
+      });
+    }
+    if (isPreview) {
+      securityHeaders.push({
+        key: 'X-Robots-Tag',
+        value: 'noindex, nofollow',
+      });
+    }
+    return [
+      {
+        source: '/:path*',
+        headers: securityHeaders,
+      },
+      {
+        source: '/u/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+    ];
+  },
+};
+
+export default nextConfig;

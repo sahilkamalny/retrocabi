@@ -1,0 +1,553 @@
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import type { UserPreferences } from '@/lib/domain/types';
+
+export interface AccountRecord {
+  ulid: string;
+  pinnedHomeUlid: string | null;
+  preferences: UserPreferences;
+  lastSeenAwardedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChallengeRecord {
+  id: string;
+  ulid: string;
+  username: string;
+  codeHash: string;
+  browserNonceHash: string;
+  previousMotto: string;
+  expiresAt: string;
+  consumedAt: string | null;
+  createdAt: string;
+}
+
+export interface SessionRecord {
+  tokenHash: string;
+  ulid: string;
+  csrfToken: string;
+  lastActiveAt: string;
+  expiresAt: string;
+  absoluteExpiresAt: string;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export const DEFAULT_USER_PREFERENCES: UserPreferences = {
+  defaultSort: 'recent',
+  defaultView: 'grid',
+  defaultGroup: 'none',
+  defaultMode: 'all',
+  achDefaultSort: 'unearned-first',
+  chimeEnabled: false,
+  showMasteryNumbers: true,
+  chasingGameIds: [],
+  showcase: {
+    pinnedGameIds: [],
+    pinnedAchievements: [],
+    equippedTitle: null,
+    theme: 'vault',
+  },
+};
+
+export interface DurableDatabase {
+  getAccount(ulid: string): Promise<AccountRecord | null>;
+  upsertAccount(record: AccountRecord): Promise<void>;
+  deleteAccount(ulid: string): Promise<void>;
+  createChallenge(record: ChallengeRecord): Promise<void>;
+  getChallengeById(id: string): Promise<ChallengeRecord | null>;
+  consumeChallenge(id: string, consumedAt: string): Promise<boolean>;
+  createSession(record: SessionRecord): Promise<void>;
+  getSession(tokenHash: string): Promise<SessionRecord | null>;
+  touchSession(tokenHash: string, lastActiveAt: string, expiresAt: string): Promise<void>;
+  revokeSession(tokenHash: string, revokedAt: string): Promise<void>;
+  revokeAllSessionsForUser(ulid: string, revokedAt: string): Promise<void>;
+  isOptedOut(ulid: string): Promise<boolean>;
+  addOptOut(ulid: string, reason?: string): Promise<void>;
+  cleanupExpired(nowIso: string): Promise<void>;
+  ping(): Promise<boolean>;
+}
+
+interface SqliteDbLike {
+  exec(sql: string): void;
+  prepare(sql: string): {
+    run(...params: unknown[]): { changes: number };
+    get(...params: unknown[]): Record<string, unknown> | undefined;
+  };
+}
+
+class SqliteDatabase implements DurableDatabase {
+  private db: SqliteDbLike;
+
+  constructor(filePath: string) {
+    if (filePath !== ':memory:') {
+      mkdirSync(dirname(filePath), { recursive: true });
+    }
+    // Load Node's built-in node:sqlite dynamically so bundlers don't choke on it.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const sqlite = process.getBuiltinModule('node:sqlite') as {
+      DatabaseSync: new (path: string) => SqliteDbLike;
+    };
+    this.db = new sqlite.DatabaseSync(filePath);
+    this.migrate();
+  }
+
+  private migrate(): void {
+    this.db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA foreign_keys = ON;
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        version INTEGER PRIMARY KEY,
+        applied_at TEXT NOT NULL
+      );
+    `);
+    const existing = this.db
+      .prepare('SELECT version FROM schema_migrations WHERE version = 1')
+      .get();
+    if (!existing) {
+      this.db.exec(`
+        CREATE TABLE IF NOT EXISTS accounts (
+          ulid TEXT PRIMARY KEY,
+          pinned_home_ulid TEXT,
+          preferences_json TEXT NOT NULL,
+          last_seen_awarded_at TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS challenges (
+          id TEXT PRIMARY KEY,
+          ulid TEXT NOT NULL,
+          username TEXT NOT NULL,
+          code_hash TEXT NOT NULL,
+          browser_nonce_hash TEXT NOT NULL,
+          previous_motto TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          consumed_at TEXT,
+          created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sessions (
+          token_hash TEXT PRIMARY KEY,
+          ulid TEXT NOT NULL,
+          csrf_token TEXT NOT NULL,
+          last_active_at TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          absolute_expires_at TEXT NOT NULL,
+          revoked_at TEXT,
+          created_at TEXT NOT NULL,
+          FOREIGN KEY (ulid) REFERENCES accounts(ulid) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_sessions_ulid ON sessions(ulid);
+        CREATE TABLE IF NOT EXISTS opt_outs (
+          ulid TEXT PRIMARY KEY,
+          reason TEXT,
+          created_at TEXT NOT NULL
+        );
+        INSERT INTO schema_migrations (version, applied_at) VALUES (1, '${new Date().toISOString()}');
+      `);
+    }
+  }
+
+  async getAccount(ulid: string): Promise<AccountRecord | null> {
+    const row = this.db
+      .prepare('SELECT * FROM accounts WHERE ulid = ?')
+      .get(ulid.toUpperCase());
+    if (!row) return null;
+    return {
+      ulid: String(row.ulid),
+      pinnedHomeUlid: row.pinned_home_ulid ? String(row.pinned_home_ulid) : null,
+      preferences: JSON.parse(String(row.preferences_json)) as UserPreferences,
+      lastSeenAwardedAt: row.last_seen_awarded_at ? String(row.last_seen_awarded_at) : null,
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    };
+  }
+
+  async upsertAccount(record: AccountRecord): Promise<void> {
+    this.db
+      .prepare(`
+        INSERT INTO accounts (ulid, pinned_home_ulid, preferences_json, last_seen_awarded_at, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(ulid) DO UPDATE SET
+          pinned_home_ulid = excluded.pinned_home_ulid,
+          preferences_json = excluded.preferences_json,
+          last_seen_awarded_at = excluded.last_seen_awarded_at,
+          updated_at = excluded.updated_at
+      `)
+      .run(
+        record.ulid.toUpperCase(),
+        record.pinnedHomeUlid,
+        JSON.stringify(record.preferences),
+        record.lastSeenAwardedAt,
+        record.createdAt,
+        record.updatedAt,
+      );
+  }
+
+  async deleteAccount(ulid: string): Promise<void> {
+    const key = ulid.toUpperCase();
+    this.db.prepare('DELETE FROM sessions WHERE ulid = ?').run(key);
+    this.db.prepare('DELETE FROM challenges WHERE ulid = ?').run(key);
+    this.db.prepare('DELETE FROM accounts WHERE ulid = ?').run(key);
+  }
+
+  async createChallenge(record: ChallengeRecord): Promise<void> {
+    this.db
+      .prepare(`
+        INSERT INTO challenges (id, ulid, username, code_hash, browser_nonce_hash, previous_motto, expires_at, consumed_at, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      .run(
+        record.id,
+        record.ulid.toUpperCase(),
+        record.username,
+        record.codeHash,
+        record.browserNonceHash,
+        record.previousMotto,
+        record.expiresAt,
+        record.consumedAt,
+        record.createdAt,
+      );
+  }
+
+  async getChallengeById(id: string): Promise<ChallengeRecord | null> {
+    const row = this.db.prepare('SELECT * FROM challenges WHERE id = ?').get(id);
+    if (!row) return null;
+    return {
+      id: String(row.id),
+      ulid: String(row.ulid),
+      username: String(row.username),
+      codeHash: String(row.code_hash),
+      browserNonceHash: String(row.browser_nonce_hash),
+      previousMotto: String(row.previous_motto),
+      expiresAt: String(row.expires_at),
+      consumedAt: row.consumed_at ? String(row.consumed_at) : null,
+      createdAt: String(row.created_at),
+    };
+  }
+
+  async consumeChallenge(id: string, consumedAt: string): Promise<boolean> {
+    const res = this.db
+      .prepare('UPDATE challenges SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL')
+      .run(consumedAt, id);
+    return res.changes === 1;
+  }
+
+  async createSession(record: SessionRecord): Promise<void> {
+    this.db
+      .prepare(`
+        INSERT INTO sessions (token_hash, ulid, csrf_token, last_active_at, expires_at, absolute_expires_at, revoked_at, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      .run(
+        record.tokenHash,
+        record.ulid.toUpperCase(),
+        record.csrfToken,
+        record.lastActiveAt,
+        record.expiresAt,
+        record.absoluteExpiresAt,
+        record.revokedAt,
+        record.createdAt,
+      );
+  }
+
+  async getSession(tokenHash: string): Promise<SessionRecord | null> {
+    const row = this.db.prepare('SELECT * FROM sessions WHERE token_hash = ?').get(tokenHash);
+    if (!row) return null;
+    return {
+      tokenHash: String(row.token_hash),
+      ulid: String(row.ulid),
+      csrfToken: String(row.csrf_token),
+      lastActiveAt: String(row.last_active_at),
+      expiresAt: String(row.expires_at),
+      absoluteExpiresAt: String(row.absolute_expires_at),
+      revokedAt: row.revoked_at ? String(row.revoked_at) : null,
+      createdAt: String(row.created_at),
+    };
+  }
+
+  async touchSession(tokenHash: string, lastActiveAt: string, expiresAt: string): Promise<void> {
+    this.db
+      .prepare('UPDATE sessions SET last_active_at = ?, expires_at = ? WHERE token_hash = ?')
+      .run(lastActiveAt, expiresAt, tokenHash);
+  }
+
+  async revokeSession(tokenHash: string, revokedAt: string): Promise<void> {
+    this.db
+      .prepare('UPDATE sessions SET revoked_at = ? WHERE token_hash = ?')
+      .run(revokedAt, tokenHash);
+  }
+
+  async revokeAllSessionsForUser(ulid: string, revokedAt: string): Promise<void> {
+    this.db
+      .prepare('UPDATE sessions SET revoked_at = ? WHERE ulid = ? AND revoked_at IS NULL')
+      .run(revokedAt, ulid.toUpperCase());
+  }
+
+  async isOptedOut(ulid: string): Promise<boolean> {
+    const row = this.db
+      .prepare('SELECT ulid FROM opt_outs WHERE ulid = ?')
+      .get(ulid.toUpperCase());
+    return Boolean(row);
+  }
+
+  async addOptOut(ulid: string, reason = 'user-request'): Promise<void> {
+    const key = ulid.toUpperCase();
+    this.db
+      .prepare('INSERT OR REPLACE INTO opt_outs (ulid, reason, created_at) VALUES (?, ?, ?)')
+      .run(key, reason, new Date().toISOString());
+    await this.deleteAccount(key);
+  }
+
+  async cleanupExpired(nowIso: string): Promise<void> {
+    this.db
+      .prepare('DELETE FROM challenges WHERE expires_at < ? OR consumed_at IS NOT NULL')
+      .run(nowIso);
+    this.db
+      .prepare('DELETE FROM sessions WHERE expires_at < ? OR absolute_expires_at < ? OR revoked_at IS NOT NULL')
+      .run(nowIso, nowIso);
+  }
+
+  async ping(): Promise<boolean> {
+    const row = this.db.prepare('SELECT 1 AS ok').get();
+    return Number(row?.ok) === 1;
+  }
+}
+
+class PostgresDatabase implements DurableDatabase {
+  private poolPromise: Promise<import('pg').Pool>;
+  private migrated = false;
+
+  constructor(connectionString: string) {
+    this.poolPromise = import('pg').then(({ Pool }) => new Pool({ connectionString, max: 5 }));
+  }
+
+  private async ensureMigrated(): Promise<import('pg').Pool> {
+    const pool = await this.poolPromise;
+    if (this.migrated) return pool;
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        version INTEGER PRIMARY KEY,
+        applied_at TIMESTAMPTZ NOT NULL
+      );
+    `);
+    const { rows } = await pool.query('SELECT version FROM schema_migrations WHERE version = 1');
+    if (rows.length === 0) {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS accounts (
+          ulid TEXT PRIMARY KEY,
+          pinned_home_ulid TEXT,
+          preferences_json JSONB NOT NULL,
+          last_seen_awarded_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS challenges (
+          id TEXT PRIMARY KEY,
+          ulid TEXT NOT NULL,
+          username TEXT NOT NULL,
+          code_hash TEXT NOT NULL,
+          browser_nonce_hash TEXT NOT NULL,
+          previous_motto TEXT NOT NULL,
+          expires_at TIMESTAMPTZ NOT NULL,
+          consumed_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS sessions (
+          token_hash TEXT PRIMARY KEY,
+          ulid TEXT NOT NULL REFERENCES accounts(ulid) ON DELETE CASCADE,
+          csrf_token TEXT NOT NULL,
+          last_active_at TIMESTAMPTZ NOT NULL,
+          expires_at TIMESTAMPTZ NOT NULL,
+          absolute_expires_at TIMESTAMPTZ NOT NULL,
+          revoked_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_sessions_ulid ON sessions(ulid);
+        CREATE TABLE IF NOT EXISTS opt_outs (
+          ulid TEXT PRIMARY KEY,
+          reason TEXT,
+          created_at TIMESTAMPTZ NOT NULL
+        );
+        INSERT INTO schema_migrations (version, applied_at) VALUES (1, NOW()) ON CONFLICT DO NOTHING;
+      `);
+    }
+    this.migrated = true;
+    return pool;
+  }
+
+  async getAccount(ulid: string): Promise<AccountRecord | null> {
+    const pool = await this.ensureMigrated();
+    const { rows } = await pool.query('SELECT * FROM accounts WHERE ulid = $1', [ulid.toUpperCase()]);
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      ulid: r.ulid,
+      pinnedHomeUlid: r.pinned_home_ulid,
+      preferences: r.preferences_json,
+      lastSeenAwardedAt: r.last_seen_awarded_at ? new Date(r.last_seen_awarded_at).toISOString() : null,
+      createdAt: new Date(r.created_at).toISOString(),
+      updatedAt: new Date(r.updated_at).toISOString(),
+    };
+  }
+
+  async upsertAccount(record: AccountRecord): Promise<void> {
+    const pool = await this.ensureMigrated();
+    await pool.query(
+      `INSERT INTO accounts (ulid, pinned_home_ulid, preferences_json, last_seen_awarded_at, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (ulid) DO UPDATE SET
+         pinned_home_ulid = EXCLUDED.pinned_home_ulid,
+         preferences_json = EXCLUDED.preferences_json,
+         last_seen_awarded_at = EXCLUDED.last_seen_awarded_at,
+         updated_at = EXCLUDED.updated_at`,
+      [record.ulid.toUpperCase(), record.pinnedHomeUlid, record.preferences, record.lastSeenAwardedAt, record.createdAt, record.updatedAt],
+    );
+  }
+
+  async deleteAccount(ulid: string): Promise<void> {
+    const pool = await this.ensureMigrated();
+    const key = ulid.toUpperCase();
+    await pool.query('DELETE FROM sessions WHERE ulid = $1', [key]);
+    await pool.query('DELETE FROM challenges WHERE ulid = $1', [key]);
+    await pool.query('DELETE FROM accounts WHERE ulid = $1', [key]);
+  }
+
+  async createChallenge(record: ChallengeRecord): Promise<void> {
+    const pool = await this.ensureMigrated();
+    await pool.query(
+      `INSERT INTO challenges (id, ulid, username, code_hash, browser_nonce_hash, previous_motto, expires_at, consumed_at, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [record.id, record.ulid.toUpperCase(), record.username, record.codeHash, record.browserNonceHash, record.previousMotto, record.expiresAt, record.consumedAt, record.createdAt],
+    );
+  }
+
+  async getChallengeById(id: string): Promise<ChallengeRecord | null> {
+    const pool = await this.ensureMigrated();
+    const { rows } = await pool.query('SELECT * FROM challenges WHERE id = $1', [id]);
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      id: r.id,
+      ulid: r.ulid,
+      username: r.username,
+      codeHash: r.code_hash,
+      browserNonceHash: r.browser_nonce_hash,
+      previousMotto: r.previous_motto,
+      expiresAt: new Date(r.expires_at).toISOString(),
+      consumedAt: r.consumed_at ? new Date(r.consumed_at).toISOString() : null,
+      createdAt: new Date(r.created_at).toISOString(),
+    };
+  }
+
+  async consumeChallenge(id: string, consumedAt: string): Promise<boolean> {
+    const pool = await this.ensureMigrated();
+    const res = await pool.query(
+      'UPDATE challenges SET consumed_at = $1 WHERE id = $2 AND consumed_at IS NULL',
+      [consumedAt, id],
+    );
+    return (res.rowCount ?? 0) === 1;
+  }
+
+  async createSession(record: SessionRecord): Promise<void> {
+    const pool = await this.ensureMigrated();
+    await pool.query(
+      `INSERT INTO sessions (token_hash, ulid, csrf_token, last_active_at, expires_at, absolute_expires_at, revoked_at, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [record.tokenHash, record.ulid.toUpperCase(), record.csrfToken, record.lastActiveAt, record.expiresAt, record.absoluteExpiresAt, record.revokedAt, record.createdAt],
+    );
+  }
+
+  async getSession(tokenHash: string): Promise<SessionRecord | null> {
+    const pool = await this.ensureMigrated();
+    const { rows } = await pool.query('SELECT * FROM sessions WHERE token_hash = $1', [tokenHash]);
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      tokenHash: r.token_hash,
+      ulid: r.ulid,
+      csrfToken: r.csrf_token,
+      lastActiveAt: new Date(r.last_active_at).toISOString(),
+      expiresAt: new Date(r.expires_at).toISOString(),
+      absoluteExpiresAt: new Date(r.absolute_expires_at).toISOString(),
+      revokedAt: r.revoked_at ? new Date(r.revoked_at).toISOString() : null,
+      createdAt: new Date(r.created_at).toISOString(),
+    };
+  }
+
+  async touchSession(tokenHash: string, lastActiveAt: string, expiresAt: string): Promise<void> {
+    const pool = await this.ensureMigrated();
+    await pool.query(
+      'UPDATE sessions SET last_active_at = $1, expires_at = $2 WHERE token_hash = $3',
+      [lastActiveAt, expiresAt, tokenHash],
+    );
+  }
+
+  async revokeSession(tokenHash: string, revokedAt: string): Promise<void> {
+    const pool = await this.ensureMigrated();
+    await pool.query('UPDATE sessions SET revoked_at = $1 WHERE token_hash = $2', [revokedAt, tokenHash]);
+  }
+
+  async revokeAllSessionsForUser(ulid: string, revokedAt: string): Promise<void> {
+    const pool = await this.ensureMigrated();
+    await pool.query(
+      'UPDATE sessions SET revoked_at = $1 WHERE ulid = $2 AND revoked_at IS NULL',
+      [revokedAt, ulid.toUpperCase()],
+    );
+  }
+
+  async isOptedOut(ulid: string): Promise<boolean> {
+    const pool = await this.ensureMigrated();
+    const { rows } = await pool.query('SELECT ulid FROM opt_outs WHERE ulid = $1', [ulid.toUpperCase()]);
+    return rows.length > 0;
+  }
+
+  async addOptOut(ulid: string, reason = 'user-request'): Promise<void> {
+    const pool = await this.ensureMigrated();
+    const key = ulid.toUpperCase();
+    await pool.query(
+      'INSERT INTO opt_outs (ulid, reason, created_at) VALUES ($1, $2, NOW()) ON CONFLICT (ulid) DO UPDATE SET reason = EXCLUDED.reason',
+      [key, reason],
+    );
+    await this.deleteAccount(key);
+  }
+
+  async cleanupExpired(nowIso: string): Promise<void> {
+    const pool = await this.ensureMigrated();
+    await pool.query('DELETE FROM challenges WHERE expires_at < $1 OR consumed_at IS NOT NULL', [nowIso]);
+    await pool.query('DELETE FROM sessions WHERE expires_at < $1 OR absolute_expires_at < $1 OR revoked_at IS NOT NULL', [nowIso]);
+  }
+
+  async ping(): Promise<boolean> {
+    try {
+      const pool = await this.ensureMigrated();
+      await pool.query('SELECT 1');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+const globalForDb = globalThis as unknown as { __retrocabiDb?: DurableDatabase };
+
+export function getDatabase(): DurableDatabase {
+  if (!globalForDb.__retrocabiDb) {
+    const pgUrl = process.env.DATABASE_URL?.trim();
+    if (pgUrl && (pgUrl.startsWith('postgres://') || pgUrl.startsWith('postgresql://'))) {
+      globalForDb.__retrocabiDb = new PostgresDatabase(pgUrl);
+    } else {
+      const sqlitePath = process.env.SQLITE_PATH?.trim() || resolve(process.cwd(), 'data/retrocabi.db');
+      globalForDb.__retrocabiDb = new SqliteDatabase(sqlitePath);
+    }
+  }
+  return globalForDb.__retrocabiDb;
+}
+
+export function setTestDatabase(db: DurableDatabase): void {
+  globalForDb.__retrocabiDb = db;
+}
+
+export function createInMemoryTestDatabase(): DurableDatabase {
+  return new SqliteDatabase(':memory:');
+}
