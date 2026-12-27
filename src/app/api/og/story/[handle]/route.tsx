@@ -23,17 +23,15 @@ export async function GET(
   }
 
   const c = data.profile.trophyCounts;
-  // Same rule as Shelf OG Card: up to 3 distinct earned categories ordered ascending left-to-right
-  const displayKinds = pickShelfDisplayKinds(c, 3);
+  const displayKinds = pickShelfDisplayKinds(c, 2);
   const displayAssets = displayKinds.map((kind) => ({
     kind,
     uri: loadTrophyPngDataUri(kind),
   }));
 
-  // Consistent box sizing per trophy preserves exact real 3D height ratio (B=S=G < C=P)
-  const trophySize = displayAssets.length === 1 ? 420 : displayAssets.length === 2 ? 330 : 284;
-  const overlap = displayAssets.length === 3 ? -48 : displayAssets.length === 2 ? -14 : 0;
-  const shelfWidth = displayAssets.length === 1 ? 480 : displayAssets.length === 2 ? 660 : 780;
+  const trophySize = displayAssets.length === 1 ? 420 : 350;
+  const overlap = displayAssets.length === 2 ? -24 : 0;
+  const shelfWidth = displayAssets.length <= 1 ? 480 : 690;
   const footerIconUri =
     displayAssets.length > 0 ? displayAssets[displayAssets.length - 1]!.uri : null;
 
@@ -82,6 +80,13 @@ export async function GET(
                 </div>
               ))}
             </div>
+          ) : c.beaten > 0 ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 260 }}>
+              <svg width={190} height={190} viewBox="0 0 64 64">
+                <circle cx="32" cy="32" r="28" fill="#181A1F" stroke="#DCB65D" strokeOpacity="0.45" strokeWidth="2" />
+                <polygon points="32,11 38.4,24.1 52.8,26.2 42.4,36.3 44.8,50.7 32,43.9 19.2,50.7 21.6,36.3 11.2,26.2 25.6,24.1" fill="#DCB65D" />
+              </svg>
+            </div>
           ) : (
             <div
               style={{
@@ -93,11 +98,10 @@ export async function GET(
                 color: '#838A96',
               }}
             >
-              No trophies yet
+              No mastery trophies yet
             </div>
           )}
 
-          {/* Physical floating display shelf */}
           <div
             style={{
               display: 'flex',
@@ -146,27 +150,23 @@ export async function GET(
           <div
             style={{
               display: 'flex',
-              gap: 64,
+              gap: 88,
               marginTop: 84,
               borderTop: '1px solid rgba(255,255,255,0.1)',
               paddingTop: 52,
             }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <span style={{ fontSize: 64, fontWeight: 700, color: '#E3E9F2' }}>{c.platinum}</span>
+              <span style={{ fontSize: 66, fontWeight: 700, color: '#5499F0' }}>{c.sapphire}</span>
+              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Sapphire</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <span style={{ fontSize: 66, fontWeight: 700, color: '#E8F1FF' }}>{c.platinum}</span>
               <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Platinum</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <span style={{ fontSize: 64, fontWeight: 700, color: '#5499F0' }}>{c.completed}</span>
-              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Completed</span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <span style={{ fontSize: 64, fontWeight: 700, color: '#DCB65D' }}>{c.gold}</span>
-              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Gold</span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <span style={{ fontSize: 64, fontWeight: 700, color: '#BAC3CF' }}>{c.silver}</span>
-              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Silver</span>
+              <span style={{ fontSize: 66, fontWeight: 700, color: '#DCB65D' }}>{c.beaten}</span>
+              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Beaten</span>
             </div>
           </div>
         </div>

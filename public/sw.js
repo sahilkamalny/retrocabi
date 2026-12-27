@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retrocabi-static-v1';
+const CACHE_NAME = 'retrocabi-static-v2';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -7,8 +7,8 @@ const PRECACHE_URLS = [
   '/trophies/bronze.webp',
   '/trophies/silver.webp',
   '/trophies/gold.webp',
-  '/trophies/completed.webp',
   '/trophies/platinum.webp',
+  '/trophies/sapphire.webp',
 ];
 
 self.addEventListener('install', (event) => {

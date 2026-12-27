@@ -9,6 +9,7 @@ import { Wordmark } from '@/components/ui/Wordmark';
 import { Footer } from '@/components/ui/Footer';
 import { LocalTime } from '@/components/ui/LocalTime';
 import { shortConsoleName } from '@/components/ui/GameCoverTile';
+import { GoldStarIcon } from '@/components/ui/TrophyBadgeIcon';
 
 interface ActiveMe {
   authenticated: true;
@@ -205,10 +206,9 @@ export function FriendsClient({ signInEnabled }: { signInEnabled: boolean }) {
                         {!f.unavailable && (
                           <p className="mt-1 text-xs text-[#838A96] tabular-nums">
                             Lv {f.shelfLevel} · {f.hardcorePoints.toLocaleString()} pts ·{' '}
-                            <span className="text-[#E3E9F2]">{f.trophyCounts.platinum}P</span>{' '}
-                            <span className="text-[#5499F0]">{f.trophyCounts.completed}C</span>{' '}
-                            <span className="text-[#DCB65D]">{f.trophyCounts.gold}G</span>{' '}
-                            <span className="text-[#BAC3CF]">{f.trophyCounts.silver}S</span>
+                            <span className="text-[#5499F0]">{f.trophyCounts.sapphire}S</span>{' '}
+                            <span className="text-[#E8F1FF]">{f.trophyCounts.platinum}P</span>{' '}
+                            <span className="text-[#DCB65D]">{f.trophyCounts.beaten}★</span>
                           </p>
                         )}
                       </div>
@@ -242,7 +242,11 @@ export function FriendsClient({ signInEnabled }: { signInEnabled: boolean }) {
                             href={`/u/${encodeURIComponent(f.friendUlid)}/game/${t.gameId}`}
                             className="flex items-center gap-2.5 rounded-lg border border-white/[0.06] bg-[#17191D] p-2.5 transition hover:border-white/[0.16]"
                           >
-                            <img src={`/trophies/${t.trophyKind}.webp`} alt="" className="h-9 w-9 shrink-0 object-contain" />
+                            {t.trophyKind === 'beaten' ? (
+                              <GoldStarIcon className="h-8 w-8 shrink-0" />
+                            ) : t.trophyKind ? (
+                              <img src={`/trophies/${t.trophyKind}.webp`} alt="" className="h-9 w-9 shrink-0 object-contain" />
+                            ) : null}
                             <div className="min-w-0">
                               <p className="truncate text-xs font-medium text-[#F2F3F5]">{t.title}</p>
                               <p className="text-[11px] text-[#838A96]">

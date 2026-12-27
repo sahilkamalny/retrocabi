@@ -11,7 +11,6 @@ import {
   normalizeAchievement,
   parseGameTitle,
   translateMode,
-  TROPHY_META,
   type RawCompletionEntry,
   type RawVisibleAward,
 } from '@/lib/domain/rules';
@@ -554,6 +553,30 @@ const DEMO_GAMES: DemoGameSeed[] = [
     released: '2003-04-01',
     year: '2003',
   },
+  {
+    id: 2004,
+    title: 'Frostline Express',
+    consoleId: 3,
+    consoleName: 'SNES/Super Famicom',
+    accent: '#7D96B8',
+    award: null,
+    awardedAt: null,
+    displayOrder: 0,
+    maxPossible: 36,
+    numAwarded: 0,
+    numAwardedHardcore: 0,
+    distinctPlayers: 1940,
+    hardcoreMasters: 48,
+    casualCompletions: 12,
+    medianBeatSec: 25200,
+    medianMasterSec: 68400,
+    playtimeSec: 1800,
+    publisher: 'Northrail',
+    developer: 'Signal Six',
+    genre: 'Action',
+    released: '1995-10-12',
+    year: '1995',
+  },
 ];
 
 export function isDemoHandle(handle: string): boolean {
@@ -665,13 +688,13 @@ export function buildDemoProfileShelf(handle: string): ProfileShelfPayload {
     ImageIcon: null,
   });
 
-  const { trophies, unfinished, counts } = buildShelfFromAwardsAndProgress({
+  const { trophies, allGames, unfinished, counts, beatenHardcoreCount } = buildShelfFromAwardsAndProgress({
     visibleAwards,
     completionProgress,
   });
 
   const seedById = new Map(sourceGames.map((g) => [g.id, g]));
-  const enrichedTrophies: ShelfTrophy[] = trophies.map((t) => {
+  const enrichItem = (t: ShelfTrophy): ShelfTrophy => {
     const seed = seedById.get(t.gameId);
     return {
       ...t,
@@ -686,7 +709,9 @@ export function buildDemoProfileShelf(handle: string): ProfileShelfPayload {
       medianTimeToMasterSec: seed?.medianMasterSec ?? null,
       medianTimeToBeatSec: seed?.medianBeatSec ?? null,
     };
-  });
+  };
+  const enrichedTrophies = trophies.map(enrichItem);
+  const enrichedAllGames = allGames.map(enrichItem);
 
   const totals = computeCompletionTotals(completionProgress);
   const hardcorePoints = isEmpty ? 1240 : isOneGame ? 1680 : isRival ? 22140 : isMega ? 184250 : 28450;
@@ -694,7 +719,7 @@ export function buildDemoProfileShelf(handle: string): ProfileShelfPayload {
   const retroPoints = Math.round(hardcorePoints * (isRival ? 2.15 : 2.48));
 
   const consoleMap = new Map<number, { id: number; name: string; count: number }>();
-  for (const t of enrichedTrophies) {
+  for (const t of enrichedAllGames) {
     const existing = consoleMap.get(t.consoleId);
     if (existing) existing.count += 1;
     else consoleMap.set(t.consoleId, { id: t.consoleId, name: t.consoleName, count: 1 });
@@ -730,7 +755,7 @@ export function buildDemoProfileShelf(handle: string): ProfileShelfPayload {
       contribCount: isEmpty ? 0 : 14,
       contribYield: isEmpty ? 0 : 1240,
       trophyCounts: counts,
-      shelfLevel: computeShelfLevel(hardcorePoints, counts),
+      shelfLevel: computeShelfLevel(hardcorePoints, counts, beatenHardcoreCount),
       completionPctHardcore: totals.completionPctHardcore,
       completionPctAll: totals.completionPctAll,
       startedGamesCount: totals.startedGamesCount,
@@ -743,6 +768,7 @@ export function buildDemoProfileShelf(handle: string): ProfileShelfPayload {
       isRateLimitedFallback: false,
     },
     trophies: enrichedTrophies,
+    allGames: enrichedAllGames,
     unfinished,
     milestones: computeMilestones(enrichedTrophies),
     consoles: [...consoleMap.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
@@ -819,17 +845,27 @@ export function buildDemoGameDetail(gameId: number): GameDetailPayload {
 
   const trophyKind =
     seed.award === 'mastered'
-      ? 'platinum'
+      ? 'sapphire'
       : seed.award === 'completed'
-        ? 'completed'
-        : seed.award === 'beaten-hardcore'
-          ? 'gold'
-          : seed.award === 'beaten-softcore'
-            ? 'silver'
-            : null;
+        ? 'platinum'
+        : seed.award === 'beaten-hardcore' || seed.award === 'beaten-softcore'
+          ? 'beaten'
+          : null;
 
   const setUpdated =
-    seed.award === 'mastered' && seed.numAwardedHardcore < seed.maxPossible;
+    (seed.award === 'mastered' && seed.numAwardedHardcore < seed.maxPossible) ||
+    (seed.award === 'completed' && seed.numAwarded < seed.maxPossible);
+
+  const trophyLabel =
+    seed.award === 'mastered'
+      ? 'Sapphire · Hardcore'
+      : seed.award === 'completed'
+        ? 'Platinum · Casual'
+        : seed.award === 'beaten-hardcore'
+          ? 'Beaten · Hardcore'
+          : seed.award === 'beaten-softcore'
+            ? 'Beaten · Casual'
+            : null;
 
   return {
     gameId: seed.id,
@@ -858,7 +894,7 @@ export function buildDemoGameDetail(gameId: number): GameDetailPayload {
     userTotalPlaytimeSec: seed.playtimeSec,
     highestAwardKind: seed.award,
     trophyKind,
-    trophyLabel: trophyKind ? TROPHY_META[trophyKind].label : null,
+    trophyLabel,
     highestAwardDate: seed.awardedAt,
     setUpdated,
     rarity: computeMasteryRarity({
@@ -887,17 +923,18 @@ export function buildDemoGameDetail(gameId: number): GameDetailPayload {
 
 export function buildDemoStats(handle: string): StatsPayload {
   const shelf = buildDemoProfileShelf(handle);
-  const consoleAgg = new Map<string, { consoleName: string; count: number; platinum: number; completed: number; gold: number; silver: number }>();
-  const yearAgg = new Map<number, { year: number; count: number; platinum: number; completed: number; gold: number; silver: number }>();
+  const consoleAgg = new Map<string, { consoleName: string; count: number; sapphire: number; platinum: number; beaten: number }>();
+  const yearAgg = new Map<number, { year: number; count: number; sapphire: number; platinum: number; beaten: number }>();
 
   for (const t of shelf.trophies) {
-    const c = consoleAgg.get(t.consoleName) ?? { consoleName: t.consoleName, count: 0, platinum: 0, completed: 0, gold: 0, silver: 0 };
+    if (!t.trophyKind) continue;
+    const c = consoleAgg.get(t.consoleName) ?? { consoleName: t.consoleName, count: 0, sapphire: 0, platinum: 0, beaten: 0 };
     c.count += 1;
     c[t.trophyKind] += 1;
     consoleAgg.set(t.consoleName, c);
 
     const yr = t.awardedAt ? new Date(t.awardedAt).getUTCFullYear() : 2026;
-    const y = yearAgg.get(yr) ?? { year: yr, count: 0, platinum: 0, completed: 0, gold: 0, silver: 0 };
+    const y = yearAgg.get(yr) ?? { year: yr, count: 0, sapphire: 0, platinum: 0, beaten: 0 };
     y.count += 1;
     y[t.trophyKind] += 1;
     yearAgg.set(yr, y);

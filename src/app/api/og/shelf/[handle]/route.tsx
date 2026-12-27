@@ -25,17 +25,16 @@ export async function GET(
   }
 
   const c = data.profile.trophyCounts;
-  // Top 3 distinct earned categories ordered strictly ascending: silver -> gold -> completed -> platinum
-  const displayKinds = pickShelfDisplayKinds(c, 3);
+  // Ascending left-to-right: platinum (100% Casual) -> sapphire (100% Hardcore)
+  const displayKinds = pickShelfDisplayKinds(c, 2);
   const displayAssets = displayKinds.map((kind) => ({
     kind,
     uri: loadTrophyPngDataUri(kind),
   }));
 
-  // Keep consistent scale hierarchy (B=S=G < C=P) by sizing each box identically per count
-  const trophySize = displayAssets.length === 1 ? 248 : displayAssets.length === 2 ? 214 : 186;
-  const overlap = displayAssets.length === 3 ? -36 : displayAssets.length === 2 ? -10 : 0;
-  const shelfWidth = displayAssets.length === 1 ? 300 : displayAssets.length === 2 ? 410 : 454;
+  const trophySize = displayAssets.length === 1 ? 256 : 224;
+  const overlap = displayAssets.length === 2 ? -18 : 0;
+  const shelfWidth = displayAssets.length <= 1 ? 310 : 440;
 
   const img = new ImageResponse(
     (
@@ -87,27 +86,22 @@ export async function GET(
               {data.profile.hardcorePoints.toLocaleString()} HC pts ·{' '}
               {data.profile.retroPoints.toLocaleString()} RetroPts
             </div>
-            <div style={{ display: 'flex', gap: 36, marginTop: 40 }}>
+            <div style={{ display: 'flex', gap: 44, marginTop: 40 }}>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 38, fontWeight: 700, color: '#E3E9F2' }}>{c.platinum}</span>
+                <span style={{ fontSize: 40, fontWeight: 700, color: '#5499F0' }}>{c.sapphire}</span>
+                <span style={{ fontSize: 15, color: '#838A96' }}>Sapphire</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: 40, fontWeight: 700, color: '#E8F1FF' }}>{c.platinum}</span>
                 <span style={{ fontSize: 15, color: '#838A96' }}>Platinum</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 38, fontWeight: 700, color: '#5499F0' }}>{c.completed}</span>
-                <span style={{ fontSize: 15, color: '#838A96' }}>Completed</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 38, fontWeight: 700, color: '#DCB65D' }}>{c.gold}</span>
-                <span style={{ fontSize: 15, color: '#838A96' }}>Gold</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 38, fontWeight: 700, color: '#BAC3CF' }}>{c.silver}</span>
-                <span style={{ fontSize: 15, color: '#838A96' }}>Silver</span>
+                <span style={{ fontSize: 40, fontWeight: 700, color: '#DCB65D' }}>{c.beaten}</span>
+                <span style={{ fontSize: 15, color: '#838A96' }}>Beaten</span>
               </div>
             </div>
           </div>
 
-          {/* Physical wall-mounted gallery display shelf */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 470 }}>
             {displayAssets.length > 0 ? (
               <div
@@ -125,18 +119,19 @@ export async function GET(
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
-                      position: 'relative',
                       marginLeft: idx === 0 ? 0 : overlap,
                     }}
                   >
-                    <img
-                      src={item.uri}
-                      width={trophySize}
-                      height={trophySize}
-                      alt=""
-                    />
+                    <img src={item.uri} width={trophySize} height={trophySize} alt="" />
                   </div>
                 ))}
+              </div>
+            ) : c.beaten > 0 ? (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 170 }}>
+                <svg width={120} height={120} viewBox="0 0 64 64">
+                  <circle cx="32" cy="32" r="28" fill="#181A1F" stroke="#DCB65D" strokeOpacity="0.45" strokeWidth="2" />
+                  <polygon points="32,11 38.4,24.1 52.8,26.2 42.4,36.3 44.8,50.7 32,43.9 19.2,50.7 21.6,36.3 11.2,26.2 25.6,24.1" fill="#DCB65D" />
+                </svg>
               </div>
             ) : (
               <div
@@ -149,11 +144,10 @@ export async function GET(
                   color: '#838A96',
                 }}
               >
-                No trophies yet
+                No mastery trophies yet
               </div>
             )}
 
-            {/* Shelf top deck (lighter rear-to-front surface) */}
             <div
               style={{
                 display: 'flex',
@@ -163,7 +157,6 @@ export async function GET(
                 borderTop: '1px solid rgba(255,255,255,0.06)',
               }}
             />
-            {/* Thick beveled front fascia slab */}
             <div
               style={{
                 display: 'flex',
@@ -175,7 +168,6 @@ export async function GET(
                 borderBottom: '1px solid rgba(0,0,0,0.85)',
               }}
             />
-            {/* Soft cast shadow underneath shelf */}
             <div
               style={{
                 display: 'flex',

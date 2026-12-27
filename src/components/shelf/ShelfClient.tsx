@@ -11,6 +11,7 @@ import {
   BarChart3,
   Bookmark,
   Check,
+  ExternalLink,
   Grid2x2,
   List,
   LogOut,
@@ -49,19 +50,20 @@ import {
 } from '@/lib/client/storage';
 import { playTrophyChime } from '@/lib/client/chime';
 import { useGamepadNav } from '@/lib/client/useGamepadNav';
-import { APP_CONFIG } from '@/lib/config';
+import { APP_CONFIG, toRaUserUrl } from '@/lib/config';
 import { Wordmark } from '@/components/ui/Wordmark';
 import { Footer } from '@/components/ui/Footer';
 import { LocalTime } from '@/components/ui/LocalTime';
 import { ShelfLedge } from '@/components/ui/ShelfLedge';
 import { GameCoverTile, shortConsoleName } from '@/components/ui/GameCoverTile';
-import { TrophyKindChip } from '@/components/ui/TrophyBadgeIcon';
+import { GoldStarIcon, TrophyKindChip } from '@/components/ui/TrophyBadgeIcon';
 import { useAnnounce } from '@/components/ui/LiveAnnouncer';
 import { LazyTrophyStage } from '@/components/trophy3d/LazyTrophyStage';
 import { FocusSheet } from './FocusSheet';
 
-type ShelfTab = 'shelf' | 'chasing' | 'almost';
-type TrophyFilterKind = 'all' | 'platinum' | 'completed' | 'gold' | 'silver';
+type ShelfTab = 'shelf' | 'mastered' | 'chasing' | 'almost';
+type TrophyFilterKind = 'all' | 'sapphire' | 'platinum' | 'beaten';
+const GAMES_PER_PAGE = 24;
 
 interface ShelfClientProps {
   initialData: ProfileShelfPayload;
@@ -110,7 +112,8 @@ export function ShelfClient({
   const announce = useAnnounce();
   const { profile } = initialData;
 
-  const [trophies, setTrophies] = useState<ShelfTrophy[]>(initialData.trophies);
+  const [trophies, setTrophies] = useState<ShelfTrophy[]>(initialData.allGames);
+  const [page, setPage] = useState(1);
   const [rankInfo, setRankInfo] = useState<{ rank: number | null; totalRanked: number | null }>({
     rank: profile.rank,
     totalRanked: profile.totalRanked,
@@ -256,11 +259,17 @@ export function ShelfClient({
     [csrfToken, signedInUser],
   );
 
+  const masteredCount = useMemo(
+    () => trophies.filter((t) => t.trophyKind === 'sapphire' || t.trophyKind === 'platinum').length,
+    [trophies],
+  );
+
   const filteredTrophies = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     const ninetyDaysAgo = nowMs > 0 ? nowMs - 90 * 86_400_000 : 0;
 
     const list = trophies.filter((t) => {
+      if (tab === 'mastered' && t.trophyKind !== 'sapphire' && t.trophyKind !== 'platinum') return false;
       if (tab === 'chasing' && !prefs.chasingGameIds.includes(t.gameId)) return false;
       if (kindFilter !== 'all' && t.trophyKind !== kindFilter) return false;
       if (prefs.defaultMode !== 'all' && t.mode !== prefs.defaultMode) return false;
@@ -282,7 +291,14 @@ export function ShelfClient({
         sorted.sort(sortByDisplayOrder);
         break;
       case 'rarest':
-        sorted.sort((a, b) => (a.rarity?.hardcoreMasteryPct ?? 999) - (b.rarity?.hardcoreMasteryPct ?? 999) || a.title.localeCompare(b.title));
+        sorted.sort((a, b) => {
+          const aPct = a.rarity?.hardcoreMasteryPct ?? 999;
+          const bPct = b.rarity?.hardcoreMasteryPct ?? 999;
+          if (aPct !== bPct) return aPct - bPct;
+          const aProg = a.maxPossible > 0 ? a.numAwardedHardcore / a.maxPossible : 0;
+          const bProg = b.maxPossible > 0 ? b.numAwardedHardcore / b.maxPossible : 0;
+          return aProg - bProg || a.title.localeCompare(b.title);
+        });
         break;
       case 'title':
         sorted.sort((a, b) => a.title.localeCompare(b.title));
@@ -291,17 +307,24 @@ export function ShelfClient({
         sorted.sort((a, b) => a.consoleName.localeCompare(b.consoleName) || a.title.localeCompare(b.title));
         break;
       default:
-        sorted.sort((a, b) => (b.awardedAt ?? '').localeCompare(a.awardedAt ?? '') || a.title.localeCompare(b.title));
+        sorted.sort((a, b) => (b.awardedAt ?? b.mostRecentAwardedDate ?? '').localeCompare(a.awardedAt ?? a.mostRecentAwardedDate ?? '') || a.title.localeCompare(b.title));
     }
     return sorted;
   }, [consoleFilter, kindFilter, nowMs, prefs.chasingGameIds, prefs.defaultMode, prefs.defaultSort, recentlyActiveOnly, searchTerm, tab, trophies]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredTrophies.length / GAMES_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const pagedTrophies = useMemo(() => {
+    const start = (safePage - 1) * GAMES_PER_PAGE;
+    return filteredTrophies.slice(start, start + GAMES_PER_PAGE);
+  }, [filteredTrophies, safePage]);
+
   // O(1) lookup map replacing per-tile O(N) findIndex inside the virtualized loop
   const indexByGameId = useMemo(() => {
     const map = new Map<number, number>();
-    filteredTrophies.forEach((t, i) => map.set(t.gameId, i));
+    pagedTrophies.forEach((t, i) => map.set(t.gameId, i));
     return map;
-  }, [filteredTrophies]);
+  }, [pagedTrophies]);
 
   const chasingUnfinished: UnfinishedGame[] = useMemo(
     () => initialData.unfinished.filter((u) => prefs.chasingGameIds.includes(u.gameId)),
@@ -415,21 +438,21 @@ export function ShelfClient({
   const rows = useMemo(() => {
     if (defaultGroup === 'none') {
       const out: Array<{ type: 'row'; items: ShelfTrophy[]; key: string }> = [];
-      for (let i = 0; i < filteredTrophies.length; i += cols) {
-        const slice = filteredTrophies.slice(i, i + cols);
+      for (let i = 0; i < pagedTrophies.length; i += cols) {
+        const slice = pagedTrophies.slice(i, i + cols);
         out.push({ type: 'row', items: slice, key: `r-${slice[0]?.gameId ?? i}` });
       }
       return out;
     }
 
     const groups = new Map<string, ShelfTrophy[]>();
-    for (const t of filteredTrophies) {
+    for (const t of pagedTrophies) {
       const gKey =
         defaultGroup === 'console'
           ? t.consoleName
-          : t.awardedAt
-            ? String(new Date(t.awardedAt).getUTCFullYear())
-            : 'Unknown year';
+          : (t.awardedAt ?? t.mostRecentAwardedDate)
+            ? String(new Date((t.awardedAt ?? t.mostRecentAwardedDate)!).getUTCFullYear())
+            : 'In progress';
       const arr = groups.get(gKey) ?? [];
       arr.push(t);
       groups.set(gKey, arr);
@@ -448,7 +471,7 @@ export function ShelfClient({
       }
     }
     return out;
-  }, [cols, filteredTrophies, defaultGroup]);
+  }, [cols, pagedTrophies, defaultGroup]);
 
   useEffect(() => {
     const measure = () => {
@@ -963,14 +986,25 @@ export function ShelfClient({
                       {isWatching ? 'Watching' : 'Watch'}
                     </button>
                   )}
+                  {!profile.isDemo && (
+                    <a
+                      href={toRaUserUrl(profile.username)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-8 items-center gap-1 text-xs text-[#838A96] transition hover:text-[#F2F3F5]"
+                    >
+                      View on RA
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  )}
                 </div>
 
                 {monthlyDelta.delta &&
                   (monthlyDelta.delta.hardcorePoints !== 0 || monthlyDelta.delta.totalTrophies !== 0) && (
                     <p className="mt-1.5 font-mono text-[11px] text-[#9FB6DA] tabular-nums">
                       Last {monthlyDelta.delta.daysSpan}d:{' '}
-                      {monthlyDelta.delta.platinum >= 0 ? '+' : ''}
-                      {monthlyDelta.delta.platinum} Platinum ·{' '}
+                      {monthlyDelta.delta.sapphire >= 0 ? '+' : ''}
+                      {monthlyDelta.delta.sapphire} Sapphire ·{' '}
                       {monthlyDelta.delta.hardcorePoints >= 0 ? '+' : ''}
                       {monthlyDelta.delta.hardcorePoints.toLocaleString()} pts
                     </p>
@@ -1012,13 +1046,12 @@ export function ShelfClient({
               </div>
             </div>
 
-            {/* Quiet typographic trophy counts (click to filter; dim inactive, no sticky underline) */}
-            <div className="flex flex-wrap items-center gap-5 sm:gap-7 tabular-nums">
+            {/* Quiet typographic mastery & beaten counts (click to filter; dim inactive) */}
+            <div className="flex flex-wrap items-center gap-6 sm:gap-8 tabular-nums">
               {[
-                { kind: 'platinum' as const, count: profile.trophyCounts.platinum, label: 'Platinum', color: 'text-[#E3E9F2]' },
-                { kind: 'completed' as const, count: profile.trophyCounts.completed, label: 'Completed', color: 'text-[#5499F0]' },
-                { kind: 'gold' as const, count: profile.trophyCounts.gold, label: 'Gold', color: 'text-[#DCB65D]' },
-                { kind: 'silver' as const, count: profile.trophyCounts.silver, label: 'Silver', color: 'text-[#BAC3CF]' },
+                { kind: 'sapphire' as const, count: profile.trophyCounts.sapphire, label: 'Sapphire', color: 'text-[#5499F0]' },
+                { kind: 'platinum' as const, count: profile.trophyCounts.platinum, label: 'Platinum', color: 'text-[#E8F1FF]' },
+                { kind: 'beaten' as const, count: profile.trophyCounts.beaten, label: 'Beaten', color: 'text-[#DCB65D]' },
               ].map((c) => {
                 const isSelected = kindFilter === c.kind;
                 const dimmed = kindFilter !== 'all' && !isSelected;
@@ -1027,12 +1060,18 @@ export function ShelfClient({
                     key={c.kind}
                     type="button"
                     aria-pressed={isSelected}
-                    onClick={() => setKindFilter((prev) => (prev === c.kind ? 'all' : c.kind))}
+                    onClick={() => {
+                      setPage(1);
+                      setKindFilter((prev) => (prev === c.kind ? 'all' : c.kind));
+                    }}
                     className={`cursor-pointer text-left transition ${
                       dimmed ? 'opacity-40 hover:opacity-80' : 'opacity-100 hover:opacity-90'
                     }`}
                   >
-                    <p className={`text-xl font-semibold tracking-[-0.02em] ${c.color}`}>{c.count}</p>
+                    <p className={`inline-flex items-center gap-1.5 text-xl font-semibold tracking-[-0.02em] ${c.color}`}>
+                      {c.kind === 'beaten' && <GoldStarIcon className="h-4.5 w-4.5" />}
+                      {c.count}
+                    </p>
                     <p className="text-[11px] text-[#838A96]">{c.label}</p>
                   </button>
                 );
@@ -1076,13 +1115,17 @@ export function ShelfClient({
                       onClick={() => openGamePage(t.gameId)}
                       className="group flex cursor-pointer items-center gap-2.5 text-left"
                     >
-                      <img
-                        src={`/trophies/${t.trophyKind}.webp`}
-                        alt=""
-                        width={40}
-                        height={40}
-                        className="h-10 w-10 shrink-0 object-contain object-bottom transition group-hover:-translate-y-0.5 lg:h-11 lg:w-11"
-                      />
+                      {t.trophyKind === 'beaten' ? (
+                        <GoldStarIcon className="h-9 w-9 shrink-0" />
+                      ) : t.trophyKind ? (
+                        <img
+                          src={`/trophies/${t.trophyKind}.webp`}
+                          alt=""
+                          width={40}
+                          height={40}
+                          className="h-10 w-10 shrink-0 object-contain object-bottom transition group-hover:-translate-y-0.5 lg:h-11 lg:w-11"
+                        />
+                      ) : null}
                       <div className="min-w-0">
                         <p className="max-w-[190px] truncate text-sm font-medium text-[#F2F3F5] group-hover:underline underline-offset-4 sm:max-w-[260px] lg:max-w-none">
                           {t.title}
@@ -1202,15 +1245,33 @@ export function ShelfClient({
             <div className="sticky top-24">
               {focusedTrophy ? (
                 <>
-                  <LazyTrophyStage
-                    kind={focusedTrophy.trophyKind}
-                    title={focusedTrophy.title}
-                    label={focusedTrophy.trophyLabel}
-                    awardedAt={focusedTrophy.awardedAt}
-                    masteryIndex={focusedTrophy.masteryIndex}
-                    showMasteryNumber={prefs.showMasteryNumbers}
-                    priority
-                  />
+                  {focusedTrophy.trophyKind ? (
+                    <LazyTrophyStage
+                      kind={focusedTrophy.trophyKind}
+                      title={focusedTrophy.title}
+                      label={focusedTrophy.trophyLabel}
+                      awardedAt={focusedTrophy.awardedAt}
+                      masteryIndex={focusedTrophy.masteryIndex}
+                      showMasteryNumber={prefs.showMasteryNumbers}
+                      priority
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center">
+                      <div className="relative z-10 -mb-[10px] flex h-60 w-full items-end justify-center pb-5 sm:h-64">
+                        <div className="trophy-contact-shadow h-[10px] w-[36%]" aria-hidden="true" />
+                        <GameCoverTile
+                          title={focusedTrophy.title}
+                          consoleName={focusedTrophy.consoleName}
+                          boxArtUrl={focusedTrophy.boxArtUrl}
+                          iconUrl={focusedTrophy.imageIcon}
+                          accentColor={focusedTrophy.accentColor}
+                          className="relative z-10 h-44 w-32 shadow-[0_12px_22px_rgba(0,0,0,0.5)]"
+                        />
+                      </div>
+                      <ShelfLedge size="compact" />
+                      <p className="-mt-1 text-xs text-[#838A96]">{focusedTrophy.trophyLabel}</p>
+                    </div>
+                  )}
 
                   <div className="mt-7 flex items-start gap-3.5">
                     <GameCoverTile
@@ -1318,9 +1379,10 @@ export function ShelfClient({
           <section aria-label="Shelf" className="min-w-0">
             {/* Minimal underline tab bar + controls */}
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3 lg:mb-8 lg:gap-4">
-              <div role="tablist" aria-label="Sections" className="flex items-center gap-6">
+              <div role="tablist" aria-label="Sections" className="flex flex-wrap items-center gap-5 sm:gap-6">
                 {[
                   { id: 'shelf' as const, label: `All (${trophies.length})` },
+                  { id: 'mastered' as const, label: `Mastered (${masteredCount})` },
                   { id: 'chasing' as const, label: `Chasing (${prefs.chasingGameIds.length})` },
                   { id: 'almost' as const, label: `Unfinished (${initialData.unfinished.length})` },
                 ].map((item) => (
@@ -1329,7 +1391,10 @@ export function ShelfClient({
                     type="button"
                     role="tab"
                     aria-selected={tab === item.id}
-                    onClick={() => setTab(item.id)}
+                    onClick={() => {
+                      setPage(1);
+                      setTab(item.id);
+                    }}
                     className={`relative cursor-pointer pb-1 text-sm font-medium transition ${
                       tab === item.id
                         ? 'text-[#F2F3F5] after:absolute after:inset-x-0 after:-bottom-[13px] after:h-[1.5px] after:bg-[#F2F3F5]'
@@ -1341,14 +1406,17 @@ export function ShelfClient({
                 ))}
               </div>
 
-              {tab === 'shelf' && (
+              {(tab === 'shelf' || tab === 'mastered') && (
                 <div className="flex w-full items-center gap-2 sm:w-auto">
                   <div className="relative min-w-0 flex-1 sm:w-44 sm:flex-none">
                     <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#838A96]" aria-hidden="true" />
                     <input
                       type="search"
                       value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
+                      onChange={(e) => {
+                        setPage(1);
+                        setSearchTerm(e.target.value);
+                      }}
                       placeholder="Filter"
                       aria-label="Filter games on shelf"
                       className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#17191D] pl-8 pr-2.5 text-[16px] sm:text-xs text-[#F2F3F5] placeholder:text-[#838A96] focus:border-[#9FB6DA] focus:outline-none"
@@ -1393,18 +1461,20 @@ export function ShelfClient({
               )}
             </div>
 
-            {tab === 'shelf' && (
+            {(tab === 'shelf' || tab === 'mastered') && (
               <>
                 {filteredTrophies.length === 0 ? (
                   <div className="py-20 text-center">
-                    <img src="/trophies/completed.webp" alt="" className="mx-auto h-24 w-24 object-contain opacity-45" />
+                    <img src="/trophies/sapphire.webp" alt="" className="mx-auto h-24 w-24 object-contain opacity-45" />
                     <p className="mt-4 text-base font-medium text-[#F2F3F5]">
-                      {trophies.length === 0 ? 'No trophies yet' : 'No matches'}
+                      {tab === 'mastered' ? 'No mastery trophies yet' : trophies.length === 0 ? 'No games yet' : 'No matches'}
                     </p>
                     <p className="mt-1.5 text-sm text-[#838A96]">
-                      {trophies.length === 0
-                        ? 'Check Unfinished to see what is closest.'
-                        : 'Try clearing a filter.'}
+                      {tab === 'mastered'
+                        ? 'Complete 100% of a game in Casual (Platinum) or Hardcore (Sapphire).'
+                        : trophies.length === 0
+                          ? 'Check Unfinished to see what is closest.'
+                          : 'Try clearing a filter.'}
                     </p>
                     <button
                       type="button"
@@ -1471,23 +1541,39 @@ export function ShelfClient({
                                         isFocused ? 'bg-[#17191D]' : 'hover:bg-[#17191D]/60'
                                       }`}
                                     >
-                                      <img
-                                        src={`/trophies/${t.trophyKind}.webp`}
-                                        alt=""
-                                        width={40}
-                                        height={40}
-                                        className="h-10 w-10 shrink-0 object-contain object-bottom"
-                                      />
+                                      {t.trophyKind === 'beaten' ? (
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center">
+                                          <GoldStarIcon className="h-8 w-8" />
+                                        </div>
+                                      ) : t.trophyKind ? (
+                                        <img
+                                          src={`/trophies/${t.trophyKind}.webp`}
+                                          alt=""
+                                          width={40}
+                                          height={40}
+                                          className="h-10 w-10 shrink-0 object-contain object-bottom"
+                                        />
+                                      ) : (
+                                        <GameCoverTile
+                                          title={t.title}
+                                          consoleName={t.consoleName}
+                                          boxArtUrl={t.boxArtUrl}
+                                          iconUrl={t.imageIcon}
+                                          accentColor={t.accentColor}
+                                          className="h-10 w-8 shrink-0"
+                                        />
+                                      )}
                                       <div className="min-w-0 flex-1">
                                         <p className="truncate text-sm font-medium text-[#F2F3F5]">{t.title}</p>
                                         <p className="mt-0.5 text-xs text-[#838A96]">
                                           {shortConsoleName(t.consoleName)}
                                           {t.awardedAt && <> · <LocalTime iso={t.awardedAt} /></>}
+                                          {!t.trophyKind && t.maxPossible > 0 && <> · {t.numAwarded}/{t.maxPossible}</>}
                                           {t.setUpdated && ' · Updated'}
                                         </p>
                                       </div>
                                       <div className="hidden shrink-0 sm:block">
-                                        <TrophyKindChip kind={t.trophyKind} compact />
+                                        <TrophyKindChip kind={t.trophyKind} mode={t.mode} compact />
                                       </div>
                                       {prefs.showMasteryNumbers && t.masteryIndex && (
                                         <span className="shrink-0 font-mono text-xs text-[#838A96]">#{t.masteryIndex}</span>
@@ -1532,19 +1618,30 @@ export function ShelfClient({
                                           accentColor={t.accentColor}
                                           className="flex h-[68px] w-[52px] shrink-0 shadow-[0_8px_14px_rgba(0,0,0,0.55)] sm:h-[96px] sm:w-[72px]"
                                         />
-                                        <div className="relative flex h-[92px] w-[92px] shrink-0 items-end justify-center sm:h-[116px] sm:w-[116px]">
-                                          <div className="trophy-contact-shadow h-[9px] w-[62%] sm:h-[10px]" aria-hidden="true" />
-                                          <img
-                                            src={`/trophies/${t.trophyKind}.webp`}
-                                            alt=""
-                                            width={116}
-                                            height={116}
-                                            loading={vRow.index < 2 ? 'eager' : 'lazy'}
-                                            className={`relative z-10 h-full w-full object-contain object-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,0.42)] transition duration-200 ${
-                                              isFocused ? '-translate-y-1' : 'group-hover:-translate-y-1'
-                                            }`}
-                                          />
-                                        </div>
+                                        {t.trophyKind === 'beaten' ? (
+                                          <div className="relative flex h-[92px] w-[72px] shrink-0 items-end justify-center pb-3 sm:h-[116px] sm:w-[88px] sm:pb-4">
+                                            <div className="trophy-contact-shadow h-[8px] w-[56%]" aria-hidden="true" />
+                                            <GoldStarIcon
+                                              className={`relative z-10 h-14 w-14 drop-shadow-[0_6px_10px_rgba(0,0,0,0.48)] transition duration-200 sm:h-16 sm:w-16 ${
+                                                isFocused ? '-translate-y-1' : 'group-hover:-translate-y-1'
+                                              }`}
+                                            />
+                                          </div>
+                                        ) : t.trophyKind ? (
+                                          <div className="relative flex h-[92px] w-[92px] shrink-0 items-end justify-center sm:h-[116px] sm:w-[116px]">
+                                            <div className="trophy-contact-shadow h-[9px] w-[62%] sm:h-[10px]" aria-hidden="true" />
+                                            <img
+                                              src={`/trophies/${t.trophyKind}.webp`}
+                                              alt=""
+                                              width={116}
+                                              height={116}
+                                              loading={vRow.index < 2 ? 'eager' : 'lazy'}
+                                              className={`relative z-10 h-full w-full object-contain object-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,0.42)] transition duration-200 ${
+                                                isFocused ? '-translate-y-1' : 'group-hover:-translate-y-1'
+                                              }`}
+                                            />
+                                          </div>
+                                        ) : null}
                                       </button>
                                     );
                                   })}
@@ -1576,6 +1673,7 @@ export function ShelfClient({
                                         </div>
                                         <p className="mt-0.5 text-xs text-[#838A96]">
                                           {shortConsoleName(t.consoleName)}
+                                          {!t.trophyKind && t.maxPossible > 0 ? ` · ${t.numAwarded}/${t.maxPossible}` : ''}
                                           {t.setUpdated ? ' · Updated' : ''}
                                         </p>
                                       </div>
@@ -1589,6 +1687,37 @@ export function ShelfClient({
                       })}
                     </div>
                   </div>
+                )}
+                {totalPages > 1 && (
+                  <nav aria-label="Pagination" className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-5 text-xs tabular-nums">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => {
+                        setPage((p) => Math.max(1, p - 1));
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-white/[0.1] px-3 text-[#F2F3F5] disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      Prev
+                    </button>
+                    <span className="text-[#838A96]">
+                      Page <strong className="text-[#F2F3F5]">{safePage}</strong> of {totalPages} · {filteredTrophies.length} games
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => {
+                        setPage((p) => Math.min(totalPages, p + 1));
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-white/[0.1] px-3 text-[#F2F3F5] disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      Next
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </nav>
                 )}
               </>
             )}
@@ -1687,7 +1816,11 @@ export function ShelfClient({
                       .filter((t) => prefs.chasingGameIds.includes(t.gameId))
                       .map((t) => (
                         <div key={`cht-${t.gameId}`} className="flex items-center gap-4 py-4">
-                          <img src={`/trophies/${t.trophyKind}.webp`} alt="" className="h-10 w-10 object-contain object-bottom" />
+                          {t.trophyKind === 'beaten' ? (
+                            <GoldStarIcon className="h-8 w-8 shrink-0" />
+                          ) : t.trophyKind ? (
+                            <img src={`/trophies/${t.trophyKind}.webp`} alt="" className="h-10 w-10 object-contain object-bottom" />
+                          ) : null}
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium text-[#F2F3F5]">{t.title}</p>
                             <p className="text-xs text-[#838A96]">{shortConsoleName(t.consoleName)}</p>

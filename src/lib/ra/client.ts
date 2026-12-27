@@ -18,6 +18,7 @@ import {
 } from '@/lib/demo/demo-data';
 import {
   awardKindToTrophyKind,
+  awardLabelForApiKind,
   buildShelfFromAwardsAndProgress,
   computeCompletionTotals,
   computeMasteryRarity,
@@ -32,7 +33,6 @@ import {
   parseGameTitle,
   parseRaDate,
   translateMode,
-  TROPHY_META,
   type RawCompletionEntry,
 } from '@/lib/domain/rules';
 import type {
@@ -431,7 +431,7 @@ export async function getProfileShelf(handle: string): Promise<ProfileShelfPaylo
     ImageIcon: a.ImageIcon ?? null,
   }));
 
-  const { trophies, unfinished, counts } = buildShelfFromAwardsAndProgress({
+  const { trophies, allGames, unfinished, counts, beatenHardcoreCount } = buildShelfFromAwardsAndProgress({
     visibleAwards,
     completionProgress: allProgress,
     nonGameConsoleIds: nonGameIds,
@@ -446,7 +446,7 @@ export async function getProfileShelf(handle: string): Promise<ProfileShelfPaylo
   const totals = computeCompletionTotals(safeProgressForTotals);
 
   const consoleMap = new Map<number, { id: number; name: string; count: number }>();
-  for (const t of trophies) {
+  for (const t of allGames) {
     const existing = consoleMap.get(t.consoleId);
     if (existing) existing.count += 1;
     else consoleMap.set(t.consoleId, { id: t.consoleId, name: t.consoleName, count: 1 });
@@ -478,7 +478,7 @@ export async function getProfileShelf(handle: string): Promise<ProfileShelfPaylo
       contribCount: profileRes.data.ContribCount,
       contribYield: profileRes.data.ContribYield,
       trophyCounts: counts,
-      shelfLevel: computeShelfLevel(profileRes.data.TotalPoints, counts),
+      shelfLevel: computeShelfLevel(profileRes.data.TotalPoints, counts, beatenHardcoreCount),
       completionPctHardcore: totals.completionPctHardcore,
       completionPctAll: totals.completionPctAll,
       startedGamesCount: totals.startedGamesCount,
@@ -491,6 +491,7 @@ export async function getProfileShelf(handle: string): Promise<ProfileShelfPaylo
       isRateLimitedFallback: isRl,
     },
     trophies,
+    allGames,
     unfinished,
     milestones: computeMilestones(trophies),
     consoles: [...consoleMap.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
@@ -695,7 +696,7 @@ export async function getGameDetail(handle: string, gameId: number): Promise<Gam
     userTotalPlaytimeSec: info.UserTotalPlaytime,
     highestAwardKind: info.HighestAwardKind,
     trophyKind,
-    trophyLabel: trophyKind ? TROPHY_META[trophyKind].label : null,
+    trophyLabel: info.HighestAwardKind ? awardLabelForApiKind(info.HighestAwardKind) : null,
     highestAwardDate: parseRaDate(info.HighestAwardDate),
     setUpdated,
     rarity: computeMasteryRarity({
@@ -741,16 +742,17 @@ export async function getStatsForProfile(handle: string, daysBack = 365): Promis
     { ttlSec: 900 },
   );
 
-  const consoleAgg = new Map<string, { consoleName: string; count: number; platinum: number; completed: number; gold: number; silver: number }>();
-  const yearAgg = new Map<number, { year: number; count: number; platinum: number; completed: number; gold: number; silver: number }>();
+  const consoleAgg = new Map<string, { consoleName: string; count: number; sapphire: number; platinum: number; beaten: number }>();
+  const yearAgg = new Map<number, { year: number; count: number; sapphire: number; platinum: number; beaten: number }>();
   for (const t of shelf.trophies) {
-    const c = consoleAgg.get(t.consoleName) ?? { consoleName: t.consoleName, count: 0, platinum: 0, completed: 0, gold: 0, silver: 0 };
+    if (!t.trophyKind) continue;
+    const c = consoleAgg.get(t.consoleName) ?? { consoleName: t.consoleName, count: 0, sapphire: 0, platinum: 0, beaten: 0 };
     c.count += 1;
     c[t.trophyKind] += 1;
     consoleAgg.set(t.consoleName, c);
 
     const yr = t.awardedAt ? new Date(t.awardedAt).getUTCFullYear() : new Date().getUTCFullYear();
-    const y = yearAgg.get(yr) ?? { year: yr, count: 0, platinum: 0, completed: 0, gold: 0, silver: 0 };
+    const y = yearAgg.get(yr) ?? { year: yr, count: 0, sapphire: 0, platinum: 0, beaten: 0 };
     y.count += 1;
     y[t.trophyKind] += 1;
     yearAgg.set(yr, y);

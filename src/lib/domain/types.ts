@@ -6,11 +6,13 @@ export type ApiHighestAwardKind =
   | 'beaten-hardcore'
   | 'beaten-softcore';
 
+export type MasteryTrophyKind =
+  | 'sapphire' // 100% Hardcore (royal-cobalt grand orbital chalice)
+  | 'platinum'; // 100% Casual (crystalline ice-platinum grand orbital chalice)
+
 export type TrophyKind =
-  | 'platinum' // Mastered (100% hardcore)
-  | 'completed' // Completed (100% casual — sapphire blue grand silhouette)
-  | 'gold' // Beaten hardcore
-  | 'silver'; // Beaten casual
+  | MasteryTrophyKind
+  | 'beaten'; // Game beaten (gold star emblem — casual or hardcore)
 
 export type AchievementTier = 'bronze' | 'silver' | 'gold';
 
@@ -42,14 +44,14 @@ export interface ShelfTrophy {
   consoleId: number;
   consoleName: string;
   imageIcon: string | null;
-  trophyKind: TrophyKind;
-  apiAwardKind: ApiHighestAwardKind;
-  mode: PlayMode;
+  trophyKind: TrophyKind | null;
+  apiAwardKind: ApiHighestAwardKind | null;
+  mode: PlayMode | null;
   trophyLabel: string;
   awardedAt: string | null; // normalized ISO UTC
   mostRecentAwardedDate: string | null;
   displayOrder: number;
-  masteryIndex: number | null; // #1, #2... chronological for masteries/completions
+  masteryIndex: number | null; // #1, #2... chronological for Sapphire/Platinum
   numAwarded: number;
   numAwardedHardcore: number;
   maxPossible: number;
@@ -92,10 +94,9 @@ export interface MasteryRarity {
 }
 
 export interface TrophyCounts {
-  platinum: number;
-  completed: number;
-  gold: number;
-  silver: number;
+  sapphire: number; // 100% Hardcore
+  platinum: number; // 100% Casual
+  beaten: number; // Beaten (gold star — casual or hardcore)
   total: number;
 }
 
@@ -150,8 +151,9 @@ export interface ProfileSummary {
 
 export interface ProfileShelfPayload {
   profile: ProfileSummary;
-  trophies: ShelfTrophy[];
-  unfinished: UnfinishedGame[];
+  trophies: ShelfTrophy[]; // Awarded games only (sapphire, platinum, beaten)
+  allGames: ShelfTrophy[]; // Every visible played game (incl. 0-trophy started games; excludes hidden awards)
+  unfinished: UnfinishedGame[]; // Played games without Sapphire/Platinum mastery
   milestones: MilestoneEntry[];
   consoles: Array<{ id: number; name: string; count: number }>;
   ownerShowcase?: OwnerShowcase | null;
@@ -257,8 +259,8 @@ export interface StatsPayload {
   hardcoreSharePct: number;
   longestStreakDays: number;
   currentStreakDays: number;
-  byConsole: Array<{ consoleName: string; count: number; platinum: number; completed: number; gold: number; silver: number }>;
-  byYear: Array<{ year: number; count: number; platinum: number; completed: number; gold: number; silver: number }>;
+  byConsole: Array<{ consoleName: string; count: number; sapphire: number; platinum: number; beaten: number }>;
+  byYear: Array<{ year: number; count: number; sapphire: number; platinum: number; beaten: number }>;
   activityDays: Array<{ date: string; count: number }>;
   hardestUnlocks: UnlockLogEntry[];
   trophyLog: UnlockLogEntry[];
@@ -288,10 +290,9 @@ export interface ProgressSnapshot {
   hardcorePoints: number;
   casualPoints: number;
   retroPoints: number;
+  sapphire: number;
   platinum: number;
-  completed: number;
-  gold: number;
-  silver: number;
+  beaten: number;
   earnedHc: number;
   earnedAll: number;
   capturedAt: string;
@@ -304,10 +305,9 @@ export interface ProgressDelta {
   hardcorePoints: number;
   casualPoints: number;
   retroPoints: number;
+  sapphire: number;
   platinum: number;
-  completed: number;
-  gold: number;
-  silver: number;
+  beaten: number;
   totalTrophies: number;
   earnedHc: number;
 }
@@ -328,7 +328,7 @@ export interface WatchlistFeedItem extends WatchlistEntry {
     gameId: number;
     title: string;
     consoleName: string;
-    trophyKind: TrophyKind;
+    trophyKind: TrophyKind | null;
     awardedAt: string | null;
   }>;
   unavailable?: boolean;

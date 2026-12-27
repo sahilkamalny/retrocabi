@@ -130,7 +130,7 @@ async function render3DTrophies(): Promise<void> {
     await page.addScriptTag({ content: bundleCode });
 
     const allDims: Record<string, { minY: number; maxY: number; height: number; widthX: number }> = {};
-    for (const kind of ['bronze', 'silver', 'gold', 'completed', 'platinum'] as const) {
+    for (const kind of ['bronze', 'silver', 'gold', 'platinum', 'sapphire'] as const) {
       const result = await page.evaluate((k) => {
         return (
           window as unknown as {
@@ -146,15 +146,15 @@ async function render3DTrophies(): Promise<void> {
       console.log(`Rendered ${kind}: height=${result.dims.height}, minY=${result.dims.minY}, width=${result.dims.widthX}`);
     }
 
-    // Strict dimensional invariant check
+    // Strict dimensional invariant check: B=S=G < Plat=Saph
     if (allDims.bronze!.height !== allDims.silver!.height || allDims.silver!.height !== allDims.gold!.height) {
       throw new Error(`Standard trophy height mismatch: ${JSON.stringify(allDims)}`);
     }
-    if (allDims.completed!.height !== allDims.platinum!.height) {
+    if (allDims.platinum!.height !== allDims.sapphire!.height) {
       throw new Error(`Grand trophy height mismatch: ${JSON.stringify(allDims)}`);
     }
-    if (allDims.platinum!.height <= allDims.gold!.height) {
-      throw new Error('Grand trophies must be taller than standard trophies');
+    if (allDims.sapphire!.height <= allDims.gold!.height) {
+      throw new Error(`Hierarchy invariant failed: ${JSON.stringify(allDims)}`);
     }
   } finally {
     await browser.close();

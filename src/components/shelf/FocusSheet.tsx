@@ -83,15 +83,28 @@ export function FocusSheet({
           <X className="h-5 w-5" />
         </button>
 
-        <LazyTrophyStage
-          kind={trophy.trophyKind}
-          title={trophy.title}
-          label={trophy.trophyLabel}
-          awardedAt={trophy.awardedAt}
-          masteryIndex={trophy.masteryIndex}
-          showMasteryNumber={showMasteryNumber}
-          compact
-        />
+        {trophy.trophyKind ? (
+          <LazyTrophyStage
+            kind={trophy.trophyKind}
+            title={trophy.title}
+            label={trophy.trophyLabel}
+            awardedAt={trophy.awardedAt}
+            masteryIndex={trophy.masteryIndex}
+            showMasteryNumber={showMasteryNumber}
+            compact
+          />
+        ) : (
+          <div className="flex justify-center py-6">
+            <GameCoverTile
+              title={trophy.title}
+              consoleName={trophy.consoleName}
+              boxArtUrl={trophy.boxArtUrl}
+              iconUrl={trophy.imageIcon}
+              accentColor={trophy.accentColor}
+              className="h-36 w-28"
+            />
+          </div>
+        )}
 
         <div className="mt-5 flex items-start gap-4 border-t border-white/[0.08] pt-5">
           <GameCoverTile

@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
         avatarUrl: null,
         hardcorePoints: 0,
         shelfLevel: 1,
-        trophyCounts: { platinum: 0, completed: 0, gold: 0, silver: 0, total: 0 },
+        trophyCounts: { sapphire: 0, platinum: 0, beaten: 0, total: 0 },
         recentTrophies: [],
         unavailable: true,
       });

@@ -31,17 +31,17 @@
 ## Visual Showcase
 
 ### Trophy Shelf & Live Spotlight
-Window-virtualized for 1,000+ game libraries (`useWindowVirtualizer`, `O(1)` indexing) with continuous wall-mounted display shelves, real native-ratio `ImageBoxArt` loading, keyboard + touch + Gamepad API navigation, and an on-demand 360° 3D spotlight.
+Window-virtualized for 1,000+ game libraries (`useWindowVirtualizer`, `O(1)` indexing) with continuous wall-mounted display shelves, **`All`** (every visible played game including 0-trophy starts, default sort **`Rarest`**, paginated `24`/page) and **`Mastered`** tabs, `Sapphire` (`100% Hardcore`), crystal `Platinum` (`100% Casual`), and brushed-gold 5-point **Star** (`Beaten`) hierarchy, native-ratio `ImageBoxArt` loading, `View on RA` profile link, keyboard + touch + Gamepad API navigation, and an on-demand 360° 3D spotlight with grounded contact shadows.
 
 ![retrocabi.net shelf view with continuous floating shelves, cover art, and focused spotlight](docs/screenshots/shelf.png)
 
 ### Game Detail & Achievement Ledger
-Clean deduplicated metrics, `Default order` persisted sorting, missable/progression/win tags, earned-only tier trophy art (never displayed on locked achievements), playtime, rarity denominators, and direct RetroAchievements game/forum links.
+Clean deduplicated metrics, `Default order` persisted sorting, `Missable`/`Story`/emerald **`Win condition`** tags, earned-only `Bronze`/`Silver`/`Gold` tier trophy art (never displayed on locked achievements), playtime, rarity denominators, and direct RetroAchievements game/forum links.
 
 ![retrocabi.net game detail page showing cover art, single-pedestal trophy shelf, and earned tier trophies](docs/screenshots/game.png)
 
 ### Shareable OG Export Suite
-Server-rendered PNG exports via `next/og` (Satori): **Shelf Card** (`1200×630`), **Mastery Mosaic** (`1200×900`), and **Story Card** (`1080×1920`). Both Shelf and Story cards display up to 3 distinct **earned** tiers ascending left-to-right (`Silver → Gold → Completed → Platinum`), adapting cleanly for `0`, `1`, `2`, or `3` unlocked categories.
+Server-rendered PNG exports via `next/og` (Satori): **Shelf Card** (`1200×630`), **Mastery / Box-Art Mosaic** (`1200×900`, with a live inline preview on `/stats`), and **Story Card** (`1080×1920`). Both Shelf and Story cards display earned mastery trophies ascending left-to-right (`Platinum → Sapphire`) on the floating shelf alongside inline-SVG gold star beaten counts, adapting cleanly for `0`, `1`, or `2` unlocked mastery tiers.
 
 ![retrocabi.net share suite showing Shelf OG card, Mastery Mosaic, and Story card](docs/screenshots/share-suite.png)
 
@@ -51,13 +51,13 @@ Server-rendered PNG exports via `next/og` (Satori): **Shelf Card** (`1200×630`)
 
 | Area | Implementation |
 | :--- | :--- |
-| **3D Pipeline (`models → renders → live 3D`)** | Procedural Three.js geometry (`LatheGeometry`, `TorusGeometry`, `TubeGeometry`, `MeshPhysicalMaterial`) defined once in `src/lib/trophy3d/geometry.ts`. Standard (`bronze = silver = gold = 1.750`) and grand (`completed = platinum = 2.280`) tiers share smooth 96-segment circular plinths (`y = 0.000`), enforced by Vitest `Box3` invariants. Headless Chromium pre-renders transparent WebP/PNG snapshots for 0% idle GPU; clicking **`3D`** dynamically loads R3F + `OrbitControls` with 1:1 `RoomEnvironment` PMREM lighting and `ACESFilmicToneMapping` parity (`exposure: 1.08`). |
+| **3D Pipeline (`models → renders → live 3D`)** | Procedural Three.js geometry (`LatheGeometry`, `TorusGeometry`, `TubeGeometry`, `MeshPhysicalMaterial`) defined once in `src/lib/trophy3d/geometry.ts`. Standard achievement tiers (`bronze = silver = gold = 1.750`) and grand mastery tiers (`platinum = sapphire = 2.280`) share smooth 96-segment circular plinths (`y = 0.000`), enforced by Vitest `Box3` invariants; crystal `Platinum` adds physical iridescence (`1.0`) and clearcoat (`1.0`) to stand cleanly apart from brushed `Silver`. Headless Chromium pre-renders transparent WebP/PNG snapshots for 0% idle GPU; clicking **`3D`** loads R3F + `OrbitControls` with 1:1 `RoomEnvironment` PMREM lighting, `ACESFilmicToneMapping` parity (`exposure: 1.08`), identical `256px` scale framing, and a persisted CSS contact shadow at 0 GPU cost. |
 | **Performance & Virtualization** | `three.js` is completely code-split out of initial shelf loads (`~157–192 KB` JS, `10–11 KB` CSS transferred). `useWindowVirtualizer` renders only `~392` DOM nodes for a `1,050`-game profile; achievement rows use `content-visibility: auto`; stacked `backdrop-filter` blurs are eliminated. |
 | **Resilient RA API Adapter** | All external requests sit behind `src/lib/ra/` with Zod runtime validation, `MAX_IN_FLIGHT = 3` concurrency semaphore, parallel completion pagination, singleflight deduplication, negative caching (`120s`), `Retry-After` backoff, `7d`-cached `?lite=1` box-art loading, and automatic `y=` secret redaction. |
-| **Honest Domain Rules** | Translates API `softcore` to `Casual` in one place; builds counts strictly from `VisibleUserAwards` (never leaks hidden titles); excludes `Events`/`Hubs` (`IsGameSystem: false`); preserves set-updated trophies; separates hardcore mastery and casual completion denominators verified live. |
+| **Honest Domain Rules** | Translates API `softcore` to `Casual` in one place (`Hardcore` / `Casual` labels everywhere); builds counts strictly from `VisibleUserAwards` (never leaks hidden titles, while showing 0-trophy started games under `All`); excludes `Events`/`Hubs` (`IsGameSystem: false`); preserves set-updated trophies; keeps `Win condition` role tags distinct from point tiers; separates hardcore mastery and casual completion denominators verified live. |
 | **Share, Compare & Watchlist** | Four `next/og` PNG routes (Shelf, Trophy, Story, Trophy/Box-Art Mosaic), pure-SVG embeddable `/api/badge/[handle]` (`card` + `compact`, `frame-ancestors 'none'` intact), side-by-side `/compare`, owner showcase captions & reordering, server-verified daily progress snapshots (`30d` deltas), and a capped 10-profile `/friends` watchlist. |
 | **Themes & Offline PWA** | Four calm shelf material themes (`vault`, `obsidian`, `brass`, `frost`), `Easy to finish` discovery filter, and a strict `public/sw.js` service worker that pre-caches static trophy assets while never caching `/api/` responses. |
-| **Passwordless Auth & Security** | Zero-login browsing + durable `/u/<ULID>` links. Optional sign-in verifies account ownership via a single-use, 10-minute RA motto code (never asking for passwords or API keys), storing only ULID-keyed accounts, HMAC-hashed tokens, CSRF protection, `Cache-Control: private, no-store` on `/api/auth/*` & `/api/me/*`, strict CSP + SSRF image allowlist, and a server-side ULID opt-out blocklist. |
+| **Passwordless Auth & Security** | Zero-login browsing + durable `/u/<ULID>` links. Optional sign-in verifies account ownership via a single-use, 10-minute RA motto code (**never** passwords or Web API keys — RA Web API v1 does not bind keys to `z`, so accepting API keys would allow account takeover). Stores only ULID-keyed accounts, HMAC-hashed tokens, CSRF protection, `Cache-Control: private, no-store` on `/api/auth/*` & `/api/me/*`, strict CSP + SSRF image allowlist, and a server-side ULID opt-out blocklist. |
 
 ---
 
@@ -124,7 +124,7 @@ npm audit --audit-level=moderate
 | Check | Status |
 | :--- | :--- |
 | `tsc --noEmit` + `eslint .` | **PASS** (0 errors, 0 warnings) |
-| Vitest unit, DB v2 & `Box3` geometry invariants | **20 / 20 PASS** |
+| Vitest unit, DB v3 & `Box3` geometry invariants | **20 / 20 PASS** |
 | Playwright E2E (`Chromium`, `WebKit iPhone`, `Android`, `Firefox`) | **32 / 32 PASS** |
 | Secret-leak scan + `npm audit --audit-level=moderate` | **PASS** (`0` vulnerabilities) |
 

@@ -269,7 +269,9 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
                 />
               </div>
               <p className="text-xs leading-relaxed text-[#838A96]">
-                No password or API key requested. Verification uses a one-time motto code.
+                No password or personal API key requested. RetroAchievements Web API v1 keys
+                aren&apos;t tied to a single user, so a single-use 10-minute motto code proves
+                ownership safely. Once signed in, sessions stay active for 30–90 days.
               </p>
               <button
                 type="submit"
@@ -305,27 +307,33 @@ export function SignInClient({ nextParam }: { nextParam?: string }) {
                   </button>
                 </div>
 
-                {challenge.previousMotto && (
-                  <div className="pt-2">
-                    <div className="flex items-center justify-between gap-2 text-xs text-[#838A96]">
-                      <span>Current motto (save to restore):</span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await navigator.clipboard.writeText(challenge.previousMotto).catch(() => {});
-                          setCopiedMotto(true);
-                          window.setTimeout(() => setCopiedMotto(false), 1800);
-                        }}
-                        className="cursor-pointer text-[#F2F3F5] hover:underline"
-                      >
-                        {copiedMotto ? 'Copied' : 'Copy'}
-                      </button>
+                {challenge.previousMotto &&
+                  !/^retrocabi-[0-9A-F]{4}-[0-9A-F]{4}$/i.test(challenge.previousMotto.trim()) ? (
+                    <div className="pt-2">
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#838A96]">
+                        <span>Previous motto (save to restore after verifying):</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await navigator.clipboard.writeText(challenge.previousMotto).catch(() => {});
+                            setCopiedMotto(true);
+                            window.setTimeout(() => setCopiedMotto(false), 1800);
+                          }}
+                          className="cursor-pointer text-[#F2F3F5] hover:underline"
+                        >
+                          {copiedMotto ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                      <p className="mt-1 rounded bg-[#111214] px-2.5 py-1.5 text-xs text-[#A4AAB4] [overflow-wrap:anywhere]">
+                        {challenge.previousMotto}
+                      </p>
                     </div>
-                    <p className="mt-1 rounded bg-[#111214] px-2.5 py-1.5 text-xs text-[#A4AAB4] [overflow-wrap:anywhere]">
-                      {challenge.previousMotto}
+                  ) : /^retrocabi-[0-9A-F]{4}-[0-9A-F]{4}$/i.test(challenge.previousMotto.trim()) ? (
+                    <p className="pt-1 text-xs text-[#838A96]">
+                      Replace your previous expired verification code in RA settings with the new
+                      code above.
                     </p>
-                  </div>
-                )}
+                  ) : null}
               </div>
 
               <a

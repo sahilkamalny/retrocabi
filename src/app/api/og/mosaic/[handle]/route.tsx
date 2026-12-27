@@ -85,10 +85,8 @@ export async function GET(
   }
 
   const icons = {
+    sapphire: loadTrophyPngDataUri('sapphire'),
     platinum: loadTrophyPngDataUri('platinum'),
-    completed: loadTrophyPngDataUri('completed'),
-    gold: loadTrophyPngDataUri('gold'),
-    silver: loadTrophyPngDataUri('silver'),
   };
 
   const items = data.trophies.slice(0, 20);
@@ -149,9 +147,8 @@ export async function GET(
               {data.profile.username}
             </div>
             <div style={{ display: 'flex', fontSize: 16, color: '#A4AAB4', marginTop: 4 }}>
-              {data.profile.trophyCounts.platinum} Platinum · {data.profile.trophyCounts.completed}{' '}
-              Completed · {data.profile.trophyCounts.gold} Gold · {data.profile.trophyCounts.silver}{' '}
-              Silver
+              {data.profile.trophyCounts.sapphire} Sapphire · {data.profile.trophyCounts.platinum}{' '}
+              Platinum · {data.profile.trophyCounts.beaten} Beaten
             </div>
           </div>
           {showWatermark && (
@@ -221,7 +218,14 @@ export async function GET(
                             style={{ objectFit: 'contain', borderRadius: 4 }}
                             alt=""
                           />
-                          <img src={icons[t.trophyKind]} width={50} height={50} alt="" />
+                          {t.trophyKind === 'beaten' ? (
+                            <svg width={36} height={36} viewBox="0 0 64 64">
+                              <circle cx="32" cy="32" r="28" fill="#181A1F" stroke="#DCB65D" strokeOpacity="0.45" strokeWidth="2" />
+                              <polygon points="32,11 38.4,24.1 52.8,26.2 42.4,36.3 44.8,50.7 32,43.9 19.2,50.7 21.6,36.3 11.2,26.2 25.6,24.1" fill="#DCB65D" />
+                            </svg>
+                          ) : t.trophyKind ? (
+                            <img src={icons[t.trophyKind]} width={50} height={50} alt="" />
+                          ) : null}
                         </div>
                       ) : (
                         <div
@@ -253,11 +257,25 @@ export async function GET(
                             <span style={{ color: '#A4AAB4', fontSize: 8 }}>{shortSys(t.consoleName)}</span>
                             <span>{cleanTruncate(t.title, 18)}</span>
                           </div>
-                          <img src={icons[t.trophyKind]} width={54} height={54} alt="" />
+                          {t.trophyKind === 'beaten' ? (
+                            <svg width={38} height={38} viewBox="0 0 64 64">
+                              <circle cx="32" cy="32" r="28" fill="#181A1F" stroke="#DCB65D" strokeOpacity="0.45" strokeWidth="2" />
+                              <polygon points="32,11 38.4,24.1 52.8,26.2 42.4,36.3 44.8,50.7 32,43.9 19.2,50.7 21.6,36.3 11.2,26.2 25.6,24.1" fill="#DCB65D" />
+                            </svg>
+                          ) : t.trophyKind ? (
+                            <img src={icons[t.trophyKind]} width={54} height={54} alt="" />
+                          ) : null}
                         </div>
                       )
-                    ) : (
+                    ) : t.trophyKind === 'beaten' ? (
+                      <svg width={50} height={50} viewBox="0 0 64 64">
+                        <circle cx="32" cy="32" r="28" fill="#181A1F" stroke="#DCB65D" strokeOpacity="0.45" strokeWidth="2" />
+                        <polygon points="32,11 38.4,24.1 52.8,26.2 42.4,36.3 44.8,50.7 32,43.9 19.2,50.7 21.6,36.3 11.2,26.2 25.6,24.1" fill="#DCB65D" />
+                      </svg>
+                    ) : t.trophyKind ? (
                       <img src={icons[t.trophyKind]} width={82} height={82} alt="" />
+                    ) : (
+                      <span style={{ fontSize: 12, color: '#838A96' }}>Played</span>
                     )}
                     <div
                       style={{

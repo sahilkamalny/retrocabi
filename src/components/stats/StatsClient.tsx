@@ -8,7 +8,7 @@ import { APP_CONFIG } from '@/lib/config';
 import { Wordmark } from '@/components/ui/Wordmark';
 import { Footer } from '@/components/ui/Footer';
 import { LocalTime } from '@/components/ui/LocalTime';
-import { TrophyKindChip } from '@/components/ui/TrophyBadgeIcon';
+import { GoldStarIcon } from '@/components/ui/TrophyBadgeIcon';
 
 export function StatsClient({
   shelf,
@@ -24,6 +24,7 @@ export function StatsClient({
   const [mosaicMode, setMosaicMode] = useState<'trophies' | 'boxart'>('trophies');
   const [badgeCompact, setBadgeCompact] = useState(false);
   const [copiedBadge, setCopiedBadge] = useState(false);
+  const [mosaicPreviewLoaded, setMosaicPreviewLoaded] = useState(false);
 
   const groupedLog = useMemo(() => {
     const map = new Map<string, StatsPayload['trophyLog']>();
@@ -140,7 +141,12 @@ export function StatsClient({
               <div className="inline-flex rounded-md border border-white/[0.1] p-0.5 text-[11px]">
                 <button
                   type="button"
-                  onClick={() => setMosaicMode('trophies')}
+                  onClick={() => {
+                    if (mosaicMode !== 'trophies') {
+                      setMosaicPreviewLoaded(false);
+                      setMosaicMode('trophies');
+                    }
+                  }}
                   className={`cursor-pointer rounded px-2 py-1 transition ${
                     mosaicMode === 'trophies' ? 'bg-white/[0.1] text-[#F2F3F5]' : 'text-[#838A96]'
                   }`}
@@ -149,7 +155,12 @@ export function StatsClient({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMosaicMode('boxart')}
+                  onClick={() => {
+                    if (mosaicMode !== 'boxart') {
+                      setMosaicPreviewLoaded(false);
+                      setMosaicMode('boxart');
+                    }
+                  }}
                   className={`cursor-pointer rounded px-2 py-1 transition ${
                     mosaicMode === 'boxart' ? 'bg-white/[0.1] text-[#F2F3F5]' : 'text-[#838A96]'
                   }`}
@@ -203,6 +214,23 @@ export function StatsClient({
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Story PNG
             </a>
+          </div>
+
+          {/* Live inline Mosaic preview so toggling 3D trophies / Box art visibly updates */}
+          <div className="mt-6 overflow-hidden rounded-lg border border-white/[0.08] bg-[#0E0F12]">
+            <div className="flex items-center justify-between border-b border-white/[0.06] px-3.5 py-2 text-[11px] text-[#838A96]">
+              <span>Live mosaic preview ({mosaicMode === 'boxart' ? 'Box art' : '3D trophies'})</span>
+              {!mosaicPreviewLoaded && <span className="font-mono">Rendering…</span>}
+            </div>
+            <img
+              key={mosaicUrl}
+              src={mosaicUrl}
+              alt={`${shelf.profile.username} ${mosaicMode === 'boxart' ? 'box art' : '3D trophy'} mosaic preview`}
+              width={1200}
+              height={900}
+              onLoad={() => setMosaicPreviewLoaded(true)}
+              className={`h-auto w-full max-w-[720px] transition duration-300 ${mosaicPreviewLoaded ? 'opacity-100' : 'opacity-50'}`}
+            />
           </div>
 
           {/* Embeddable pure-SVG badge */}
@@ -260,11 +288,15 @@ export function StatsClient({
                   href={`/u/${encodeURIComponent(routeHandle)}/game/${m.gameId}`}
                   className="group flex items-center gap-3.5 border-b border-white/[0.06] pb-3.5 transition hover:border-white/25"
                 >
-                  <img
-                    src={`/trophies/${m.trophyKind}.webp`}
-                    alt=""
-                    className="h-12 w-12 shrink-0 object-contain"
-                  />
+                  {m.trophyKind === 'beaten' ? (
+                    <GoldStarIcon className="h-10 w-10 shrink-0" />
+                  ) : (
+                    <img
+                      src={`/trophies/${m.trophyKind}.webp`}
+                      alt=""
+                      className="h-12 w-12 shrink-0 object-contain"
+                    />
+                  )}
                   <div className="min-w-0">
                     <p className="text-[11px] font-medium text-[#DCB65D]">{m.label}</p>
                     <p className="truncate text-sm font-medium text-[#F2F3F5] group-hover:underline">
@@ -400,16 +432,15 @@ export function StatsClient({
                         <span className="text-[#838A96]"> — {entry.gameTitle}</span>
                       </div>
                       <div className="flex items-center gap-3 tabular-nums">
-                        <TrophyKindChip
-                          kind={
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
                             entry.mode === 'hardcore'
-                              ? entry.tier === 'gold'
-                                ? 'gold'
-                                : 'platinum'
-                              : 'silver'
-                          }
-                          compact
-                        />
+                              ? 'text-[#5499F0] ring-1 ring-[#5499F0]/30'
+                              : 'text-[#A4AAB4] ring-1 ring-white/12'
+                          }`}
+                        >
+                          {entry.mode === 'hardcore' ? 'Hardcore' : 'Casual'}
+                        </span>
                         <span className="text-[#838A96]">
                           <LocalTime iso={entry.unlockedAt} includeTime />
                         </span>

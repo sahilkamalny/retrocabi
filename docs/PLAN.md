@@ -13,11 +13,11 @@
 | `--color-text-primary` | `#F2F3F5` | Primary text (~16.5:1 contrast on `#111214`) |
 | `--color-text-secondary` | `#A4AAB4` | Secondary metadata (~7.7:1 contrast) |
 | `--color-text-muted` | `#838A96` | Subtle labels (~5.2:1 contrast — clears WCAG AA 4.5:1) |
-| `--color-platinum` | `#E3E9F2` | Mastered (mirror chrome) |
-| `--color-completed` | `#5499F0` | Completed / Casual (balanced royal-cobalt text/glyph, ~6.3:1 on `#111214`) |
-| `--color-gold` | `#DCB65D` | Beaten Hardcore & Gold tier (25+ pts) |
-| `--color-silver` | `#BAC3CF` | Beaten Casual & Silver tier (6–24 pts) |
-| `--color-bronze` | `#BE8357` | Bronze tier (0–5 pts, Game Detail achievements only) |
+| `--color-platinum` | `#E8F1FF` | `100% Casual` mastery (opalescent crystal-ice chrome) |
+| `--color-sapphire` | `#5499F0` | `100% Hardcore` mastery (balanced royal-cobalt text/glyph, ~6.3:1 on `#111214`) |
+| `--color-gold` | `#DCB65D` | Beaten games (5-pt brushed-gold star medallion) & Gold tier (25+ pts) |
+| `--color-silver` | `#BAC3CF` | Silver achievement tier (6–24 pts, Game Detail only) |
+| `--color-bronze` | `#BE8357` | Bronze achievement tier (0–5 pts, Game Detail only) |
 | `--color-focus` | `#9FB6DA` | Subtle cool focus ring / fallback wash |
 
 **Typography** (build-time self-hosted via `next/font/google`; `Oxanium` dropped):
@@ -29,20 +29,20 @@ Models are **code-authored 3D geometry first**, then photographed offscreen into
 
 | Tier | Spec | Exact Height | Plinth Radius | Plinth Height | Silhouette & Finish |
 |---|---|---:|---:|---:|---|
-| `bronze` | `standard` | `1.750` | `0.56` | `0.26` | Fluted goblet cup, brushed bronze (`#BE8357`) |
-| `silver` | `standard` | `1.750` | `0.56` | `0.26` | Fluted goblet cup, satin silver (`#BAC3CF`) |
-| `gold` | `standard` | `1.750` | `0.56` | `0.26` | Twin-handled chalice cup, warm gold (`#DCB65D`) |
-| `completed` | `grand` | `2.280` | `0.66` | `0.31` | Spire chalice + orbital collar, royal-cobalt blue (`#2C72CD`) |
-| `platinum` | `grand` | `2.280` | `0.66` | `0.31` | Identical grand silhouette, mirror chrome (`#E3E9F2`) |
+| `bronze` | `standard` | `1.750` | `0.56` | `0.26` | Fluted goblet cup, brushed bronze (`#BE8357`) — achievements 0–5 pts |
+| `silver` | `standard` | `1.750` | `0.56` | `0.26` | Fluted goblet cup, satin silver (`#BAC3CF`) — achievements 6–24 pts |
+| `gold` | `standard` | `1.750` | `0.56` | `0.26` | Twin-handled chalice cup, warm gold (`#DCB65D`) — achievements 25+ pts |
+| `platinum` | `grand` | `2.280` | `0.66` | `0.31` | Spire chalice + orbital collar, opalescent crystal-ice (`#DCE8F7`/`#EFF6FF`, `iridescence: 1.0`, `clearcoat: 1.0`) — 100% Casual mastery |
+| `sapphire` | `grand` | `2.280` | `0.66` | `0.31` | Identical grand silhouette, royal-cobalt blue (`#2C72CD`/`#5295E7`) — 100% Hardcore mastery |
 
-Static renders share **one fixed camera** (`fov: 30, pos: [0, 1.48, 5.15], lookAt: [0, 1.08, 0]`) and warm-neutral softbox lighting. Rendering at equal box dimensions preserves the real `1.75 : 2.28` scale hierarchy across UI and OG cards. Live `3D` mode mounts the identical meshes with conflict-free 360° `OrbitControls` (hover-tilt paused while dragging, double-click resets, honest fallback notice if WebGL is unavailable).
+Beaten (non-mastered) games display a brushed-gold 5-point Star medallion (`GoldStarIcon`, `#DCB65D`) — chosen over a green checkmark circle for gallery harmony. Static renders share **one fixed camera** (`fov: 30, pos: [0, 1.48, 5.15], lookAt: [0, 1.08, 0]`) and warm-neutral softbox lighting. Rendering at equal box dimensions preserves the real `1.75 : 2.28` scale hierarchy across UI and OG cards. Live `3D` mode mounts the identical meshes with conflict-free 360° `OrbitControls` (hover-tilt paused while dragging, double-click resets, grounded CSS contact shadow persisted at 0 GPU cost, honest fallback notice if WebGL is unavailable).
 
 ## 3. Physical Shelving, Cover Art & Information Hierarchy
 - **Wall-mounted `<ShelfLedge />`**: angled perspective top deck, beveled anodized front fascia, cast wall shadow with bracket shadows, and grounded contact shadow ellipses under every plinth. Spans continuously across every shelf row on `/u/[handle]`, plus landing, spotlight, game detail, and OG cards.
 - **Game cover art (`<GameCoverTile />`)**: native-ratio RA `ImageBoxArt` (loaded via rate-limit-safe `?lite=1` 7-day cached `API_GetGame.php` for visible shelf rows, max 2 concurrent) → crisp pixel-art `ImageIcon` fallback → original restrained geometric sleeves in Demo Mode. Uses `failedSrc` state (never locks out newly arrived URLs). Visible on desktop/mobile shelves, spotlight, focus sheet, and Game Detail hero.
 - **Earned-only achievement trophy art**: in `GameDetailClient`, earned achievements replace the checkmark with matching Bronze/Silver/Gold 3D trophy art (in demo/fallback) or display a crisp `15px` tier trophy beside RA's real pixel badge (live). Locked achievements show **zero trophy art** (lock icon or locked grayscale badge only).
-- **Decluttered stats**: Profile header shows Rank, pts, member date, and 4 clickable trophy counts. Spotlight/Focus Sheet/Game Detail deduplicate `All unlocks` when equal to Hardcore. `RetroPts`, `Casual pts`, `Completion (HC)`, and `Shelf level` live in `/u/[handle]/stats`.
-- **Ascending OG cards**: `pickShelfDisplayKinds()` picks up to 3 distinct **earned** categories ordered strictly left-to-right (`silver → gold → completed → platinum`) across both the Shelf card (`1200×630`) and Story card (`1080×1920`), handling 0/1/2/3 honestly with zero fake trophies. Bronze is omitted from game shelves (RA has only 4 game-level awards).
+- **Decluttered stats**: Profile header shows Rank, pts, member date, `View on RA` link (non-demo), and 3 clickable trophy counts (`Sapphire`, `Platinum`, `Beaten`). `All` includes all visible played games (incl. 0-trophy started games; default sort `Rarest`, paginated `24`/page); `Mastered` filters to `Sapphire` + `Platinum`. `Win condition` tags use an emerald outline pill (`#7FD1A6`) distinct from `Gold`. Spotlight/Focus Sheet/Game Detail deduplicate `All unlocks` when equal to Hardcore. `RetroPts`, `Casual pts`, `Completion (HC)`, and `Shelf level` live in `/u/[handle]/stats` with a live inline Mosaic preview.
+- **Ascending OG cards**: `pickShelfDisplayKinds()` picks up to 2 distinct **earned** mastery categories ordered strictly left-to-right (`platinum → sapphire`) across both the Shelf card (`1200×630`) and Story card (`1080×1920`), handling 0/1/2 honestly with zero fake trophies. Beaten counts display an inline SVG gold star (no external glyph fetch).
 - **No stacked `backdrop-filter`**: `.panel` is solid `#17191D`; `.overlay-glass` blur is reserved strictly for sticky header and bottom navigation.
 
 ## 4. Performance & Data Flow Architecture
@@ -56,4 +56,4 @@ Static renders share **one fixed camera** (`fov: 30, pos: [0, 1.48, 5.15], lookA
 ## 5. Milestones & Gate
 1. **M1–M6 (Done)**: Repo memory, live RA verification, full P0 + P1 app, motto sign-in, 4 `next/og` routes, legal/ops pages, CI.
 2. **Pre-P2 Revisions (Done)**: Unified round 3D plinths (`1.75`/`2.28`), calm graphite gallery, physical `<ShelfLedge />`, conflict-free 360° orbit, ascending OG cards, cover art everywhere, earned-only achievement trophy art, decluttered stats, docs/README sync, `17/17` Vitest & `28/28` 4-browser E2E pass, pushed to private GitHub repo `sahilkamalny/retrocabi`.
-3. **P2 + Logged-In Features (Done)**: MIT `LICENSE`, DB v2 (`progress_snapshots` + `friends_watchlist`), showcase achievement captions & favorite ordering, `/compare`, `/friends`, `/api/badge/[handle]` pure-SVG badge, `?mode=boxart` mosaic toggle, 4 shelf material themes (`vault`/`obsidian`/`brass`/`frost`), `Easy to finish` discovery filter, offline service worker (`public/sw.js`).
+3. **P2 + Logged-In Features + v3 Taxonomy (Done)**: MIT `LICENSE`, DB v3 (`progress_snapshots` migrated to `sapphire`/`platinum`/`beaten`, `friends_watchlist`, `defaultSort: 'rarest'`), showcase achievement captions & favorite ordering, `/compare`, `/friends`, XML-escaped pure-SVG `/api/badge/[handle]` (`card` + `compact`), live `?mode=boxart` mosaic preview, 4 shelf material themes (`vault`/`obsidian`/`brass`/`frost`), `Easy to finish` filter, `All` + `Mastered` tabs, `View on RA` profile link, `Sapphire` / crystal `Platinum` / Gold Star `Beaten` taxonomy, and zero-API-caching `public/sw.js` (`retrocabi-static-v2`).

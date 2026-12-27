@@ -55,9 +55,10 @@ test.describe('retrocabi.net core flows', () => {
     await page.goto('/u/UnrankedPlayer');
     await expect(page.getByText('Unranked', { exact: true })).toBeVisible();
 
-    // 1,050 game virtualized shelf
+    // 1,050 game virtualized/paginated shelf
     await page.goto('/u/MegaLibrary1000');
     await expect(page.getByRole('tab', { name: /All \(1050\)/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Mastered \(/ })).toBeVisible();
 
     // Hostile XSS attempt rejected cleanly
     const res = await page.goto('/u/%3Cscript%3Ealert(1)%3C%2Fscript%3E');
@@ -131,7 +132,7 @@ test.describe('retrocabi.net core flows', () => {
     await page.goto('/compare?a=VaultKeeper&b=StarRunner');
     await expect(page.getByRole('heading', { name: /Compare players/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Shared games' })).toBeVisible();
-    await expect(page.getByText(/both Platinum/i)).toBeVisible();
+    await expect(page.getByText(/both Sapphire/i)).toBeVisible();
 
     await page.goto('/friends');
     await expect(page.getByRole('heading', { name: /Friends & Rivals/i })).toBeVisible();

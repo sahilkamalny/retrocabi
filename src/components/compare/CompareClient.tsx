@@ -11,10 +11,9 @@ import { Footer } from '@/components/ui/Footer';
 import { shortConsoleName } from '@/components/ui/GameCoverTile';
 
 const KIND_COLOR: Record<TrophyKind, string> = {
-  platinum: 'text-[#E3E9F2]',
-  completed: 'text-[#5499F0]',
-  gold: 'text-[#DCB65D]',
-  silver: 'text-[#BAC3CF]',
+  sapphire: 'text-[#5499F0]',
+  platinum: 'text-[#E8F1FF]',
+  beaten: 'text-[#DCB65D]',
 };
 
 function StatRow({
@@ -124,7 +123,7 @@ export function CompareClient({
             Compare players
           </h1>
           <p className="mt-1.5 text-sm text-[#838A96]">
-            Side-by-side trophy counts, shared games, and unique Platinums.
+            Side-by-side trophy counts, shared games, and unique Sapphires.
           </p>
 
           <form onSubmit={onSubmit} className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto_1fr_auto]">
@@ -217,10 +216,9 @@ export function CompareClient({
               </div>
 
               <div className="divide-y divide-white/[0.05]">
-                <StatRow label="Platinum" aVal={comparison.a.trophyCounts.platinum} bVal={comparison.b.trophyCounts.platinum} accentClass="text-[#E3E9F2]" />
-                <StatRow label="Completed" aVal={comparison.a.trophyCounts.completed} bVal={comparison.b.trophyCounts.completed} accentClass="text-[#5499F0]" />
-                <StatRow label="Gold" aVal={comparison.a.trophyCounts.gold} bVal={comparison.b.trophyCounts.gold} accentClass="text-[#DCB65D]" />
-                <StatRow label="Silver" aVal={comparison.a.trophyCounts.silver} bVal={comparison.b.trophyCounts.silver} accentClass="text-[#BAC3CF]" />
+                <StatRow label="Sapphire" aVal={comparison.a.trophyCounts.sapphire} bVal={comparison.b.trophyCounts.sapphire} accentClass="text-[#5499F0]" />
+                <StatRow label="Platinum" aVal={comparison.a.trophyCounts.platinum} bVal={comparison.b.trophyCounts.platinum} accentClass="text-[#E8F1FF]" />
+                <StatRow label="Beaten" aVal={comparison.a.trophyCounts.beaten} bVal={comparison.b.trophyCounts.beaten} accentClass="text-[#DCB65D]" />
                 <StatRow label="HC pts" aVal={comparison.a.hardcorePoints} bVal={comparison.b.hardcorePoints} />
                 <StatRow label="RetroPts" aVal={comparison.a.retroPoints} bVal={comparison.b.retroPoints} />
                 {comparison.a.completionPctHardcore !== null && comparison.b.completionPctHardcore !== null && (
@@ -235,8 +233,8 @@ export function CompareClient({
 
               <div className="mt-5 flex flex-wrap justify-center gap-x-6 gap-y-2 border-t border-white/[0.06] pt-4 text-xs text-[#A4AAB4] tabular-nums">
                 <span><strong className="text-[#F2F3F5]">{comparison.sharedCount}</strong> shared</span>
-                <span><strong className="text-[#F2F3F5]">{comparison.bothMasteredCount}</strong> both Platinum</span>
-                <span><strong className="text-[#E3E9F2]">{comparison.a.username}</strong> leads {comparison.aLeadsCount}</span>
+                <span><strong className="text-[#5499F0]">{comparison.bothMasteredCount}</strong> both Sapphire</span>
+                <span><strong className="text-[#E8F1FF]">{comparison.a.username}</strong> leads {comparison.aLeadsCount}</span>
                 <span><strong className="text-[#5499F0]">{comparison.b.username}</strong> leads {comparison.bLeadsCount}</span>
               </div>
             </section>
@@ -258,10 +256,10 @@ export function CompareClient({
                         <p className="text-[11px] text-[#838A96]">{shortConsoleName(g.consoleName)}</p>
                       </div>
                       <span className={`font-mono tabular-nums ${g.aKind ? KIND_COLOR[g.aKind] : 'text-[#838A96]'}`}>
-                        {g.aKind ? g.aKind.replace('completed', 'comp').replace('platinum', 'plat') : `${g.aHardcore}/${g.maxPossible}`}
+                        {g.aKind ? g.aKind.replace('sapphire', 'saph').replace('platinum', 'plat').replace('beaten', 'beat') : `${g.aHardcore}/${g.maxPossible}`}
                       </span>
                       <span className={`font-mono tabular-nums ${g.bKind ? KIND_COLOR[g.bKind] : 'text-[#838A96]'}`}>
-                        {g.bKind ? g.bKind.replace('completed', 'comp').replace('platinum', 'plat') : `${g.bHardcore}/${g.maxPossible}`}
+                        {g.bKind ? g.bKind.replace('sapphire', 'saph').replace('platinum', 'plat').replace('beaten', 'beat') : `${g.bHardcore}/${g.maxPossible}`}
                       </span>
                       <span className="hidden text-right font-mono text-[11px] text-[#838A96] sm:block">
                         {g.leader === 'tie' ? 'Tie' : g.leader === 'a' ? comparison.a.username.slice(0, 6) : comparison.b.username.slice(0, 6)}
@@ -272,11 +270,11 @@ export function CompareClient({
               )}
             </section>
 
-            {/* Unique Platinums */}
+            {/* Unique Sapphires */}
             <section className="grid gap-10 border-t border-white/[0.08] pt-8 md:grid-cols-2">
               <div>
                 <h2 className="text-sm font-semibold text-[#F2F3F5]">
-                  Platinums unique to {comparison.a.username}
+                  Sapphires unique to {comparison.a.username}
                 </h2>
                 {comparison.aUniqueMasteries.length === 0 ? (
                   <p className="mt-3 text-xs text-[#838A96]">None.</p>
@@ -284,7 +282,7 @@ export function CompareClient({
                   <ul className="mt-3 divide-y divide-white/[0.05]">
                     {comparison.aUniqueMasteries.map((t) => (
                       <li key={t.gameId} className="flex items-center gap-3 py-2.5 text-xs">
-                        <img src="/trophies/platinum.webp" alt="" className="h-8 w-8 object-contain" />
+                        <img src="/trophies/sapphire.webp" alt="" className="h-8 w-8 object-contain" />
                         <div className="min-w-0">
                           <Link
                             href={`/u/${encodeURIComponent(comparison.a.username)}/game/${t.gameId}`}
@@ -302,7 +300,7 @@ export function CompareClient({
 
               <div>
                 <h2 className="text-sm font-semibold text-[#F2F3F5]">
-                  Platinums unique to {comparison.b.username}
+                  Sapphires unique to {comparison.b.username}
                 </h2>
                 {comparison.bUniqueMasteries.length === 0 ? (
                   <p className="mt-3 text-xs text-[#838A96]">None.</p>
@@ -310,7 +308,7 @@ export function CompareClient({
                   <ul className="mt-3 divide-y divide-white/[0.05]">
                     {comparison.bUniqueMasteries.map((t) => (
                       <li key={t.gameId} className="flex items-center gap-3 py-2.5 text-xs">
-                        <img src="/trophies/platinum.webp" alt="" className="h-8 w-8 object-contain" />
+                        <img src="/trophies/sapphire.webp" alt="" className="h-8 w-8 object-contain" />
                         <div className="min-w-0">
                           <Link
                             href={`/u/${encodeURIComponent(comparison.b.username)}/game/${t.gameId}`}

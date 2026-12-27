@@ -40,30 +40,11 @@ describe('mode translation & labels', () => {
     expect(formatModeLabel('hardcore')).toBe('Hardcore');
   });
 
-  it('picks up to 3 distinct earned shelf categories ordered strictly ascending', () => {
-    // All 4 earned -> drops silver, displays gold -> completed -> platinum
-    expect(pickShelfDisplayKinds({ platinum: 10, completed: 2, gold: 4, silver: 2 })).toEqual([
-      'gold',
-      'completed',
-      'platinum',
-    ]);
-    // 3 earned -> exact ascending order
-    expect(pickShelfDisplayKinds({ platinum: 3, completed: 0, gold: 1, silver: 5 })).toEqual([
-      'silver',
-      'gold',
-      'platinum',
-    ]);
-    // 2 earned -> ascending pair
-    expect(pickShelfDisplayKinds({ platinum: 0, completed: 0, gold: 2, silver: 4 })).toEqual([
-      'silver',
-      'gold',
-    ]);
-    // 1 earned -> solo
-    expect(pickShelfDisplayKinds({ platinum: 1, completed: 0, gold: 0, silver: 0 })).toEqual([
-      'platinum',
-    ]);
-    // 0 earned -> empty (never fake trophies)
-    expect(pickShelfDisplayKinds({ platinum: 0, completed: 0, gold: 0, silver: 0 })).toEqual([]);
+  it('picks earned 3D mastery categories ordered strictly ascending (platinum -> sapphire)', () => {
+    expect(pickShelfDisplayKinds({ sapphire: 10, platinum: 2 })).toEqual(['platinum', 'sapphire']);
+    expect(pickShelfDisplayKinds({ sapphire: 3, platinum: 0 })).toEqual(['sapphire']);
+    expect(pickShelfDisplayKinds({ sapphire: 0, platinum: 4 })).toEqual(['platinum']);
+    expect(pickShelfDisplayKinds({ sapphire: 0, platinum: 0 })).toEqual([]);
   });
 });
 
@@ -240,11 +221,13 @@ describe('shelf building, dedup, hidden & event filtering, set-updated', () => {
     });
 
     expect(result.trophies).toHaveLength(1);
-    expect(result.trophies[0]?.trophyKind).toBe('platinum');
+    expect(result.trophies[0]?.trophyKind).toBe('sapphire');
     expect(result.trophies[0]?.setUpdated).toBe(true);
     expect(result.trophies[0]?.masteryIndex).toBe(1);
     expect(result.trophies[0]?.imageIcon).toBe('https://media.retroachievements.org/Images/001.png');
-    expect(result.counts).toEqual({ platinum: 1, completed: 0, gold: 0, silver: 0, total: 1 });
+    expect(result.counts).toEqual({ sapphire: 1, platinum: 0, beaten: 0, total: 1 });
+    // All played visible games include awarded game 10 + started game 20, never hidden 777
+    expect(result.allGames.map((g) => g.gameId).sort((a, b) => a - b)).toEqual([10, 20]);
     // Hidden game 777 must NEVER appear in trophies OR unfinished
     expect(result.unfinished.map((u) => u.gameId)).toEqual([20]);
     expect(result.unfinished[0]?.imageIcon).toBe('https://media.retroachievements.org/Images/020.png');
@@ -259,10 +242,10 @@ describe('shelf building, dedup, hidden & event filtering, set-updated', () => {
       consoleId: 1,
       consoleName: 'NES',
       imageIcon: null,
-      trophyKind: 'gold' as const,
+      trophyKind: 'beaten' as const,
       apiAwardKind: 'beaten-hardcore' as const,
       mode: 'hardcore' as const,
-      trophyLabel: 'Gold',
+      trophyLabel: 'Beaten · Hardcore',
       mostRecentAwardedDate: null,
       masteryIndex: null,
       numAwarded: 10,
@@ -283,7 +266,7 @@ describe('shelf building, dedup, hidden & event filtering, set-updated', () => {
 
 describe('level, milestones, streaks, achievements & completion totals', () => {
   it('computes shelf level and milestones cleanly', () => {
-    const lvl = computeShelfLevel(12000, { platinum: 10, completed: 2, gold: 5, silver: 1, total: 18 });
+    const lvl = computeShelfLevel(12000, { sapphire: 10, platinum: 2, beaten: 6, total: 18 }, 5);
     expect(lvl.level).toBeGreaterThan(10);
     expect(lvl.formulaLabel).toContain('hardcorePoints');
 
@@ -297,10 +280,10 @@ describe('level, milestones, streaks, achievements & completion totals', () => {
       consoleId: 3,
       consoleName: 'SNES',
       imageIcon: null,
-      trophyKind: 'platinum' as const,
+      trophyKind: 'sapphire' as const,
       apiAwardKind: 'mastered' as const,
       mode: 'hardcore' as const,
-      trophyLabel: 'Platinum',
+      trophyLabel: 'Sapphire · Hardcore',
       awardedAt: `2025-01-${String(idx + 1).padStart(2, '0')}T00:00:00.000Z`,
       mostRecentAwardedDate: null,
       displayOrder: idx,
@@ -312,8 +295,8 @@ describe('level, milestones, streaks, achievements & completion totals', () => {
       hasHardcoreProgress: true,
     }));
     const ms = computeMilestones(trophies);
-    expect(ms.some((m) => m.label === 'First Platinum')).toBe(true);
-    expect(ms.some((m) => m.label === 'Platinum #10')).toBe(true);
+    expect(ms.some((m) => m.label === 'First Sapphire')).toBe(true);
+    expect(ms.some((m) => m.label === 'Sapphire #10')).toBe(true);
   });
 
   it('normalizes achievements safely and computes streaks', () => {
@@ -404,10 +387,9 @@ describe('progress snapshots & player compare', () => {
         hardcorePoints: 1000,
         casualPoints: 0,
         retroPoints: 2000,
-        platinum: 2,
-        completed: 0,
-        gold: 1,
-        silver: 0,
+        sapphire: 2,
+        platinum: 1,
+        beaten: 1,
         earnedHc: 50,
         earnedAll: 50,
         capturedAt: '2026-12-26T00:00:00Z',
@@ -421,10 +403,9 @@ describe('progress snapshots & player compare', () => {
         hardcorePoints: 1340,
         casualPoints: 20,
         retroPoints: 3000,
-        platinum: 4,
-        completed: 1,
-        gold: 2,
-        silver: 0,
+        sapphire: 4,
+        platinum: 1,
+        beaten: 2,
         earnedHc: 78,
         earnedAll: 80,
         capturedAt: '2026-12-26T00:00:00Z',
@@ -434,17 +415,17 @@ describe('progress snapshots & player compare', () => {
         hardcorePoints: 1000,
         casualPoints: 20,
         retroPoints: 2100,
-        platinum: 2,
-        completed: 1,
-        gold: 1,
-        silver: 0,
+        sapphire: 2,
+        platinum: 1,
+        beaten: 1,
         earnedHc: 50,
         earnedAll: 52,
         capturedAt: '2026-11-26T00:00:00Z',
       },
     ]);
     expect(pair.delta?.daysSpan).toBe(30);
-    expect(pair.delta?.platinum).toBe(2);
+    expect(pair.delta?.sapphire).toBe(2);
+    expect(pair.delta?.beaten).toBe(1);
     expect(pair.delta?.hardcorePoints).toBe(340);
     expect(pair.delta?.totalTrophies).toBe(3);
   });

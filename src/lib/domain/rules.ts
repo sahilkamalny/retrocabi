@@ -31,23 +31,20 @@ export const AWARD_RANK: Record<ApiHighestAwardKind, number> = {
   'beaten-softcore': 1,
 };
 
-/** Game-level shelf categories ordered strictly ascending (left-to-right). */
-export const SHELF_DISPLAY_ORDER: readonly TrophyKind[] = [
-  'silver',
-  'gold',
-  'completed',
+/** Mastery 3D shelf trophies ordered strictly ascending (left-to-right). */
+export const SHELF_DISPLAY_ORDER: readonly ('platinum' | 'sapphire')[] = [
   'platinum',
+  'sapphire',
 ];
 
 /**
- * Selects up to `max` (default 3) distinct earned game-trophy categories — choosing
- * the highest earned tiers first — then orders the result strictly ascending
- * left-to-right (`silver -> gold -> completed -> platinum`).
+ * Selects up to `max` (default 2) distinct earned 3D mastery trophy categories
+ * ordered strictly ascending left-to-right (`platinum -> sapphire`).
  */
 export function pickShelfDisplayKinds(
-  counts: Pick<TrophyCounts, TrophyKind>,
-  max = 3,
-): TrophyKind[] {
+  counts: Pick<TrophyCounts, 'platinum' | 'sapphire'>,
+  max = 2,
+): Array<'platinum' | 'sapphire'> {
   if (max <= 0) return [];
   const earnedDescending = [...SHELF_DISPLAY_ORDER]
     .reverse()
@@ -61,45 +58,46 @@ export const TROPHY_META: Record<
   {
     label: string;
     shortLabel: string;
-    mode: PlayMode;
+    mode: PlayMode | null;
     shapeName: string;
-    apiKind: ApiHighestAwardKind;
     finish: string;
   }
 > = {
-  platinum: {
-    label: 'Platinum · Mastered',
-    shortLabel: 'Mastered',
+  sapphire: {
+    label: 'Sapphire · Hardcore',
+    shortLabel: 'Hardcore',
     mode: 'hardcore',
-    shapeName: 'Halo chalice',
-    apiKind: 'mastered',
-    finish: 'Mirror chrome',
-  },
-  completed: {
-    label: 'Completed · Casual',
-    shortLabel: 'Completed',
-    mode: 'casual',
     shapeName: 'Cobalt halo chalice',
-    apiKind: 'completed',
-    finish: 'Anodized sapphire blue',
+    finish: 'Royal cobalt sapphire',
   },
-  gold: {
-    label: 'Gold · Beaten Hardcore',
-    shortLabel: 'Beaten HC',
-    mode: 'hardcore',
-    shapeName: 'Fluted goblet',
-    apiKind: 'beaten-hardcore',
-    finish: 'Brushed gold',
-  },
-  silver: {
-    label: 'Silver · Beaten Casual',
-    shortLabel: 'Beaten Casual',
+  platinum: {
+    label: 'Platinum · Casual',
+    shortLabel: 'Casual',
     mode: 'casual',
-    shapeName: 'Crowned urn',
-    apiKind: 'beaten-softcore',
-    finish: 'Satin silver',
+    shapeName: 'Crystal halo chalice',
+    finish: 'Prismatic crystal platinum',
+  },
+  beaten: {
+    label: 'Beaten',
+    shortLabel: 'Beaten',
+    mode: null,
+    shapeName: 'Gold star',
+    finish: 'Brushed gold star',
   },
 };
+
+export function awardLabelForApiKind(kind: ApiHighestAwardKind): string {
+  switch (kind) {
+    case 'mastered':
+      return 'Sapphire · Hardcore';
+    case 'completed':
+      return 'Platinum · Casual';
+    case 'beaten-hardcore':
+      return 'Beaten · Hardcore';
+    case 'beaten-softcore':
+      return 'Beaten · Casual';
+  }
+}
 
 /** Single place translating RA API `softcore` terminology to `casual`. */
 export function translateMode(raw: string | number | boolean | null | undefined): PlayMode {
@@ -116,13 +114,12 @@ export function formatModeLabel(mode: PlayMode): string {
 export function awardKindToTrophyKind(kind: ApiHighestAwardKind): TrophyKind {
   switch (kind) {
     case 'mastered':
-      return 'platinum';
+      return 'sapphire';
     case 'completed':
-      return 'completed';
+      return 'platinum';
     case 'beaten-hardcore':
-      return 'gold';
     case 'beaten-softcore':
-      return 'silver';
+      return 'beaten';
   }
 }
 
@@ -323,8 +320,9 @@ function resolveRawAwardKind(award: RawVisibleAward): ApiHighestAwardKind | null
 }
 
 /**
- * Deduplicates `VisibleUserAwards` to one highest trophy per game, excluding events/site awards,
- * never resurrecting hidden awards from completion progress.
+ * Deduplicates `VisibleUserAwards` to one highest status per game (`sapphire` > `platinum` > `beaten`),
+ * builds `allGames` including every visible played game (even 0-trophy started games), and NEVER
+ * resurrects hidden awards from completion progress.
  */
 export function buildShelfFromAwardsAndProgress(input: {
   visibleAwards: RawVisibleAward[];
@@ -333,8 +331,10 @@ export function buildShelfFromAwardsAndProgress(input: {
   hasHiddenAwards?: boolean;
 }): {
   trophies: ShelfTrophy[];
+  allGames: ShelfTrophy[];
   unfinished: UnfinishedGame[];
   counts: TrophyCounts;
+  beatenHardcoreCount: number;
 } {
   const nonGameIds = input.nonGameConsoleIds ?? NON_GAME_CONSOLE_IDS;
   const progressByGame = new Map<number, RawCompletionEntry>();
@@ -371,6 +371,8 @@ export function buildShelfFromAwardsAndProgress(input: {
   }
 
   const trophies: ShelfTrophy[] = [];
+  let beatenHardcoreCount = 0;
+
   for (const [gameId, entry] of bestAwardByGame.entries()) {
     const progress = progressByGame.get(gameId);
     const parsed = parseGameTitle(entry.award.Title);
@@ -379,11 +381,16 @@ export function buildShelfFromAwardsAndProgress(input: {
     const numAwarded = progress?.NumAwarded ?? 0;
     const numAwardedHardcore = progress?.NumAwardedHardcore ?? 0;
 
+    if (entry.kind === 'beaten-hardcore') beatenHardcoreCount += 1;
+
     // Set updated: a mastery/completion award outlasted newly added achievements
     const setUpdated =
       maxPossible > 0 &&
       ((entry.kind === 'mastered' && numAwardedHardcore < maxPossible) ||
         (entry.kind === 'completed' && numAwarded < maxPossible));
+
+    const mode: PlayMode =
+      entry.kind === 'mastered' || entry.kind === 'beaten-hardcore' ? 'hardcore' : 'casual';
 
     trophies.push({
       gameId,
@@ -397,8 +404,8 @@ export function buildShelfFromAwardsAndProgress(input: {
       imageIcon: toRaMediaUrl(entry.award.ImageIcon),
       trophyKind,
       apiAwardKind: entry.kind,
-      mode: TROPHY_META[trophyKind].mode,
-      trophyLabel: TROPHY_META[trophyKind].label,
+      mode,
+      trophyLabel: awardLabelForApiKind(entry.kind),
       awardedAt: entry.awardedAt,
       mostRecentAwardedDate: parseRaDate(progress?.MostRecentAwardedDate) ?? entry.awardedAt,
       displayOrder: Number.isFinite(entry.award.DisplayOrder) ? entry.award.DisplayOrder : 0,
@@ -407,52 +414,104 @@ export function buildShelfFromAwardsAndProgress(input: {
       numAwardedHardcore,
       maxPossible,
       setUpdated,
-      hasHardcoreProgress: numAwardedHardcore > 0 || entry.kind === 'mastered' || entry.kind === 'beaten-hardcore',
+      hasHardcoreProgress: numAwardedHardcore > 0 || mode === 'hardcore',
     });
   }
 
-  // Assign chronological #N mastery index across masteries/completions (oldest = #1)
+  // Assign chronological #N mastery index across Sapphire/Platinum masteries (oldest = #1)
   const masteryOrdered = trophies
-    .filter((t) => t.trophyKind === 'platinum' || t.trophyKind === 'completed')
+    .filter((t) => t.trophyKind === 'sapphire' || t.trophyKind === 'platinum')
     .sort((a, b) => (a.awardedAt ?? '9999').localeCompare(b.awardedAt ?? '9999') || a.gameId - b.gameId);
   masteryOrdered.forEach((t, idx) => {
     t.masteryIndex = idx + 1;
   });
 
-  // Sort default by most recently awarded desc, then title asc
+  // Sort trophies by most recently awarded desc, then title asc
   trophies.sort(
     (a, b) =>
       (b.awardedAt ?? '').localeCompare(a.awardedAt ?? '') ||
       a.title.localeCompare(b.title),
   );
 
-  // Unfinished games: NEVER resurrect a hidden award back from completion progress!
-  // If HighestAwardKind is non-null on completionProgress, that game ALREADY has an award
-  // (so if it's absent from bestAwardByGame, the user hid it on RA!).
+  // Build non-awarded played games (NEVER resurrect hidden awards!)
+  const unAwardedGames: ShelfTrophy[] = [];
   const unfinished: UnfinishedGame[] = [];
+
   for (const entry of progressByGame.values()) {
     if (bestAwardByGame.has(entry.GameID)) continue;
     if (entry.HighestAwardKind !== null) continue; // hidden award — never resurrect!
-    if (entry.MaxPossible <= 0) continue;
     const parsed = parseGameTitle(entry.Title);
     const completionPct = computePercent(entry.NumAwarded, entry.MaxPossible) ?? 0;
     const hardcorePct = computePercent(entry.NumAwardedHardcore, entry.MaxPossible) ?? 0;
-    unfinished.push({
+    const mostRecent = parseRaDate(entry.MostRecentAwardedDate);
+
+    unAwardedGames.push({
       gameId: entry.GameID,
       title: parsed.displayTitle,
       originalTitle: parsed.originalTitle,
       chips: parsed.chips,
+      subsetName: parsed.subsetName,
+      subsetParentHint: parsed.subsetParentHint,
       consoleId: entry.ConsoleID,
       consoleName: entry.ConsoleName,
       imageIcon: toRaMediaUrl(entry.ImageIcon),
+      trophyKind: null,
+      apiAwardKind: null,
+      mode: entry.NumAwardedHardcore > 0 ? 'hardcore' : entry.NumAwarded > 0 ? 'casual' : null,
+      trophyLabel: entry.NumAwarded > 0 ? 'In progress' : 'Played',
+      awardedAt: null,
+      mostRecentAwardedDate: mostRecent,
+      displayOrder: 999999,
+      masteryIndex: null,
       numAwarded: entry.NumAwarded,
       numAwardedHardcore: entry.NumAwardedHardcore,
       maxPossible: entry.MaxPossible,
-      completionPct,
-      hardcorePct,
-      remaining: Math.max(0, entry.MaxPossible - entry.NumAwardedHardcore),
-      mostRecentAwardedDate: parseRaDate(entry.MostRecentAwardedDate),
+      setUpdated: false,
+      hasHardcoreProgress: entry.NumAwardedHardcore > 0,
     });
+
+    if (entry.MaxPossible > 0) {
+      unfinished.push({
+        gameId: entry.GameID,
+        title: parsed.displayTitle,
+        originalTitle: parsed.originalTitle,
+        chips: parsed.chips,
+        consoleId: entry.ConsoleID,
+        consoleName: entry.ConsoleName,
+        imageIcon: toRaMediaUrl(entry.ImageIcon),
+        numAwarded: entry.NumAwarded,
+        numAwardedHardcore: entry.NumAwardedHardcore,
+        maxPossible: entry.MaxPossible,
+        completionPct,
+        hardcorePct,
+        remaining: Math.max(0, entry.MaxPossible - entry.NumAwardedHardcore),
+        mostRecentAwardedDate: mostRecent,
+      });
+    }
+  }
+
+  // Also include beaten games (not yet Sapphire/Platinum mastered) in Unfinished
+  for (const t of trophies) {
+    if (t.trophyKind === 'beaten' && t.maxPossible > 0) {
+      const completionPct = computePercent(t.numAwarded, t.maxPossible) ?? 0;
+      const hardcorePct = computePercent(t.numAwardedHardcore, t.maxPossible) ?? 0;
+      unfinished.push({
+        gameId: t.gameId,
+        title: t.title,
+        originalTitle: t.originalTitle,
+        chips: t.chips,
+        consoleId: t.consoleId,
+        consoleName: t.consoleName,
+        imageIcon: t.imageIcon,
+        numAwarded: t.numAwarded,
+        numAwardedHardcore: t.numAwardedHardcore,
+        maxPossible: t.maxPossible,
+        completionPct,
+        hardcorePct,
+        remaining: Math.max(0, t.maxPossible - t.numAwardedHardcore),
+        mostRecentAwardedDate: t.mostRecentAwardedDate,
+      });
+    }
   }
 
   // Sort unfinished closest to done first
@@ -463,18 +522,19 @@ export function buildShelfFromAwardsAndProgress(input: {
       (b.mostRecentAwardedDate ?? '').localeCompare(a.mostRecentAwardedDate ?? ''),
   );
 
+  const allGames: ShelfTrophy[] = [...trophies, ...unAwardedGames];
+
   const counts: TrophyCounts = {
+    sapphire: 0,
     platinum: 0,
-    completed: 0,
-    gold: 0,
-    silver: 0,
+    beaten: 0,
     total: trophies.length,
   };
   for (const t of trophies) {
-    counts[t.trophyKind] += 1;
+    if (t.trophyKind) counts[t.trophyKind] += 1;
   }
 
-  return { trophies, unfinished, counts };
+  return { trophies, allGames, unfinished, counts, beatenHardcoreCount };
 }
 
 /** Deterministic comparator for RA DisplayOrder sort (handles ties, zeros, negatives). */
@@ -487,9 +547,14 @@ export function sortByDisplayOrder(a: ShelfTrophy, b: ShelfTrophy): number {
   return a.title.localeCompare(b.title);
 }
 
-export function computeShelfLevel(hardcorePoints: number, counts: TrophyCounts): ShelfLevel {
+export function computeShelfLevel(
+  hardcorePoints: number,
+  counts: TrophyCounts,
+  beatenHardcoreCount?: number,
+): ShelfLevel {
   const safePts = Math.max(0, Number.isFinite(hardcorePoints) ? hardcorePoints : 0);
-  const xp = safePts / 120 + counts.platinum * 35 + counts.gold * 12;
+  const hcBeaten = beatenHardcoreCount ?? counts.beaten;
+  const xp = safePts / 120 + counts.sapphire * 35 + hcBeaten * 12;
   const rawLevel = Math.sqrt(xp);
   const level = Math.floor(rawLevel) + 1;
   const floorXp = (level - 1) ** 2;
@@ -512,15 +577,15 @@ export function computeMilestones(trophies: ShelfTrophy[]): MilestoneEntry[] {
   );
   const out: MilestoneEntry[] = [];
 
-  const masteries = chronological.filter((t) => t.trophyKind === 'platinum');
+  const masteries = chronological.filter((t) => t.trophyKind === 'sapphire');
   for (const n of MILESTONE_TARGETS) {
     const t = masteries[n - 1];
-    if (!t) break;
+    if (!t || !t.trophyKind) break;
     out.push({
       id: `mastery-${n}`,
       kind: 'mastery',
       milestoneNumber: n,
-      label: n === 1 ? 'First Platinum' : `Platinum #${n}`,
+      label: n === 1 ? 'First Sapphire' : `Sapphire #${n}`,
       gameId: t.gameId,
       gameTitle: t.title,
       consoleName: t.consoleName,
@@ -530,10 +595,12 @@ export function computeMilestones(trophies: ShelfTrophy[]): MilestoneEntry[] {
     });
   }
 
-  const beaten = chronological.filter((t) => t.trophyKind === 'gold' || t.trophyKind === 'platinum');
+  const beaten = chronological.filter(
+    (t) => t.trophyKind === 'sapphire' || (t.trophyKind === 'beaten' && t.mode === 'hardcore'),
+  );
   for (const n of [1, 10, 25, 50, 100]) {
     const t = beaten[n - 1];
-    if (!t) break;
+    if (!t || !t.trophyKind) break;
     if (n === 1 && out.some((m) => m.gameId === t.gameId && m.milestoneNumber === 1)) continue;
     out.push({
       id: `beaten-${n}`,
@@ -693,10 +760,9 @@ export function buildSnapshotFromShelf(
     hardcorePoints: shelf.profile.hardcorePoints,
     casualPoints: shelf.profile.casualPoints,
     retroPoints: shelf.profile.retroPoints,
+    sapphire: shelf.profile.trophyCounts.sapphire,
     platinum: shelf.profile.trophyCounts.platinum,
-    completed: shelf.profile.trophyCounts.completed,
-    gold: shelf.profile.trophyCounts.gold,
-    silver: shelf.profile.trophyCounts.silver,
+    beaten: shelf.profile.trophyCounts.beaten,
     earnedHc: shelf.profile.earnedAchievementsHardcore,
     earnedAll: shelf.profile.earnedAchievementsAll,
     capturedAt: now.toISOString(),
@@ -719,7 +785,6 @@ export function computeProgressDelta(
   const latestMs = Date.parse(`${latest.snapshotDate}T00:00:00Z`);
   const cutoffMs = latestMs - targetDays * 86_400_000;
 
-  // Prefer the newest snapshot that is at least `targetDays` old; otherwise fall back to oldest available.
   let baseline = sorted[sorted.length - 1]!;
   for (const snap of sorted) {
     const snapMs = Date.parse(`${snap.snapshotDate}T00:00:00Z`);
@@ -736,8 +801,8 @@ export function computeProgressDelta(
     1,
     Math.round((latestMs - Date.parse(`${baseline.snapshotDate}T00:00:00Z`)) / 86_400_000),
   );
-  const baseTotal = baseline.platinum + baseline.completed + baseline.gold + baseline.silver;
-  const latestTotal = latest.platinum + latest.completed + latest.gold + latest.silver;
+  const baseTotal = baseline.sapphire + baseline.platinum + baseline.beaten;
+  const latestTotal = latest.sapphire + latest.platinum + latest.beaten;
 
   return {
     latest,
@@ -749,10 +814,9 @@ export function computeProgressDelta(
       hardcorePoints: latest.hardcorePoints - baseline.hardcorePoints,
       casualPoints: latest.casualPoints - baseline.casualPoints,
       retroPoints: latest.retroPoints - baseline.retroPoints,
+      sapphire: latest.sapphire - baseline.sapphire,
       platinum: latest.platinum - baseline.platinum,
-      completed: latest.completed - baseline.completed,
-      gold: latest.gold - baseline.gold,
-      silver: latest.silver - baseline.silver,
+      beaten: latest.beaten - baseline.beaten,
       totalTrophies: latestTotal - baseTotal,
       earnedHc: latest.earnedHc - baseline.earnedHc,
     },
@@ -760,10 +824,9 @@ export function computeProgressDelta(
 }
 
 const TROPHY_RANK: Record<TrophyKind, number> = {
-  platinum: 4,
-  completed: 3,
-  gold: 2,
-  silver: 1,
+  sapphire: 3,
+  platinum: 2,
+  beaten: 1,
 };
 
 /** Pure comparison between two public RetroAchievements shelves. */
@@ -797,8 +860,8 @@ export function buildComparePayload(
     const hasB = Boolean(bt || bu);
     if (!hasA || !hasB) continue;
 
-    const aRank = at ? TROPHY_RANK[at.trophyKind] : 0;
-    const bRank = bt ? TROPHY_RANK[bt.trophyKind] : 0;
+    const aRank = at?.trophyKind ? TROPHY_RANK[at.trophyKind] : 0;
+    const bRank = bt?.trophyKind ? TROPHY_RANK[bt.trophyKind] : 0;
     const aHc = at?.numAwardedHardcore ?? au?.numAwardedHardcore ?? 0;
     const bHc = bt?.numAwardedHardcore ?? bu?.numAwardedHardcore ?? 0;
     const maxPossible = Math.max(at?.maxPossible ?? 0, bt?.maxPossible ?? 0, au?.maxPossible ?? 0, bu?.maxPossible ?? 0);
@@ -811,7 +874,7 @@ export function buildComparePayload(
       leader = 'b';
       bLeadsCount += 1;
     }
-    if (at?.trophyKind === 'platinum' && bt?.trophyKind === 'platinum') {
+    if (at?.trophyKind === 'sapphire' && bt?.trophyKind === 'sapphire') {
       bothMasteredCount += 1;
     }
 
@@ -835,10 +898,10 @@ export function buildComparePayload(
   });
 
   const aUniqueMasteries = aShelf.trophies.filter(
-    (t) => t.trophyKind === 'platinum' && bTrophies.get(t.gameId)?.trophyKind !== 'platinum',
+    (t) => t.trophyKind === 'sapphire' && bTrophies.get(t.gameId)?.trophyKind !== 'sapphire',
   );
   const bUniqueMasteries = bShelf.trophies.filter(
-    (t) => t.trophyKind === 'platinum' && aTrophies.get(t.gameId)?.trophyKind !== 'platinum',
+    (t) => t.trophyKind === 'sapphire' && aTrophies.get(t.gameId)?.trophyKind !== 'sapphire',
   );
 
   return {

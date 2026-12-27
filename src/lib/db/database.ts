@@ -35,7 +35,7 @@ export interface SessionRecord {
 }
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
-  defaultSort: 'recent',
+  defaultSort: 'rarest',
   defaultView: 'grid',
   defaultGroup: 'none',
   defaultMode: 'all',
@@ -184,6 +184,17 @@ class SqliteDatabase implements DurableDatabase {
         );
         CREATE INDEX IF NOT EXISTS idx_watchlist_owner ON friends_watchlist(owner_ulid, created_at ASC);
         INSERT INTO schema_migrations (version, applied_at) VALUES (2, '${new Date().toISOString()}');
+      `);
+    }
+    const v3 = this.db
+      .prepare('SELECT version FROM schema_migrations WHERE version = 3')
+      .get();
+    if (!v3) {
+      this.db.exec(`
+        ALTER TABLE progress_snapshots ADD COLUMN sapphire INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE progress_snapshots ADD COLUMN beaten INTEGER NOT NULL DEFAULT 0;
+        UPDATE progress_snapshots SET sapphire = platinum, platinum = completed, beaten = gold + silver WHERE sapphire = 0 AND beaten = 0;
+        INSERT INTO schema_migrations (version, applied_at) VALUES (3, '${new Date().toISOString()}');
       `);
     }
   }
@@ -346,16 +357,15 @@ class SqliteDatabase implements DurableDatabase {
       .prepare(`
         INSERT INTO progress_snapshots (
           ulid, snapshot_date, hardcore_points, casual_points, retro_points,
-          platinum, completed, gold, silver, earned_hc, earned_all, captured_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          platinum, completed, gold, silver, sapphire, beaten, earned_hc, earned_all, captured_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(ulid, snapshot_date) DO UPDATE SET
           hardcore_points = excluded.hardcore_points,
           casual_points = excluded.casual_points,
           retro_points = excluded.retro_points,
           platinum = excluded.platinum,
-          completed = excluded.completed,
-          gold = excluded.gold,
-          silver = excluded.silver,
+          sapphire = excluded.sapphire,
+          beaten = excluded.beaten,
           earned_hc = excluded.earned_hc,
           earned_all = excluded.earned_all,
           captured_at = excluded.captured_at
@@ -367,9 +377,11 @@ class SqliteDatabase implements DurableDatabase {
         snapshot.casualPoints,
         snapshot.retroPoints,
         snapshot.platinum,
-        snapshot.completed,
-        snapshot.gold,
-        snapshot.silver,
+        0,
+        0,
+        0,
+        snapshot.sapphire,
+        snapshot.beaten,
         snapshot.earnedHc,
         snapshot.earnedAll,
         snapshot.capturedAt,
@@ -385,10 +397,9 @@ class SqliteDatabase implements DurableDatabase {
       hardcorePoints: Number(r.hardcore_points),
       casualPoints: Number(r.casual_points),
       retroPoints: Number(r.retro_points),
-      platinum: Number(r.platinum),
-      completed: Number(r.completed),
-      gold: Number(r.gold),
-      silver: Number(r.silver),
+      sapphire: Number(r.sapphire ?? 0),
+      platinum: Number(r.platinum ?? 0),
+      beaten: Number(r.beaten ?? 0),
       earnedHc: Number(r.earned_hc),
       earnedAll: Number(r.earned_all),
       capturedAt: String(r.captured_at),
@@ -533,6 +544,15 @@ class PostgresDatabase implements DurableDatabase {
         );
         CREATE INDEX IF NOT EXISTS idx_watchlist_owner ON friends_watchlist(owner_ulid, created_at ASC);
         INSERT INTO schema_migrations (version, applied_at) VALUES (2, NOW()) ON CONFLICT DO NOTHING;
+      `);
+    }
+    const v3 = await pool.query('SELECT version FROM schema_migrations WHERE version = 3');
+    if (v3.rows.length === 0) {
+      await pool.query(`
+        ALTER TABLE progress_snapshots ADD COLUMN IF NOT EXISTS sapphire INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE progress_snapshots ADD COLUMN IF NOT EXISTS beaten INTEGER NOT NULL DEFAULT 0;
+        UPDATE progress_snapshots SET sapphire = platinum, platinum = completed, beaten = gold + silver WHERE sapphire = 0 AND beaten = 0;
+        INSERT INTO schema_migrations (version, applied_at) VALUES (3, NOW()) ON CONFLICT DO NOTHING;
       `);
     }
     this.migrated = true;
@@ -682,16 +702,15 @@ class PostgresDatabase implements DurableDatabase {
     await pool.query(
       `INSERT INTO progress_snapshots (
         ulid, snapshot_date, hardcore_points, casual_points, retro_points,
-        platinum, completed, gold, silver, earned_hc, earned_all, captured_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        platinum, completed, gold, silver, sapphire, beaten, earned_hc, earned_all, captured_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
       ON CONFLICT (ulid, snapshot_date) DO UPDATE SET
         hardcore_points = EXCLUDED.hardcore_points,
         casual_points = EXCLUDED.casual_points,
         retro_points = EXCLUDED.retro_points,
         platinum = EXCLUDED.platinum,
-        completed = EXCLUDED.completed,
-        gold = EXCLUDED.gold,
-        silver = EXCLUDED.silver,
+        sapphire = EXCLUDED.sapphire,
+        beaten = EXCLUDED.beaten,
         earned_hc = EXCLUDED.earned_hc,
         earned_all = EXCLUDED.earned_all,
         captured_at = EXCLUDED.captured_at`,
@@ -702,9 +721,11 @@ class PostgresDatabase implements DurableDatabase {
         snapshot.casualPoints,
         snapshot.retroPoints,
         snapshot.platinum,
-        snapshot.completed,
-        snapshot.gold,
-        snapshot.silver,
+        0,
+        0,
+        0,
+        snapshot.sapphire,
+        snapshot.beaten,
         snapshot.earnedHc,
         snapshot.earnedAll,
         snapshot.capturedAt,
@@ -723,10 +744,9 @@ class PostgresDatabase implements DurableDatabase {
       hardcorePoints: Number(r.hardcore_points),
       casualPoints: Number(r.casual_points),
       retroPoints: Number(r.retro_points),
-      platinum: Number(r.platinum),
-      completed: Number(r.completed),
-      gold: Number(r.gold),
-      silver: Number(r.silver),
+      sapphire: Number(r.sapphire ?? 0),
+      platinum: Number(r.platinum ?? 0),
+      beaten: Number(r.beaten ?? 0),
       earnedHc: Number(r.earned_hc),
       earnedAll: Number(r.earned_all),
       capturedAt: new Date(r.captured_at).toISOString(),

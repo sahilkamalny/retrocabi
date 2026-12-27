@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export type TrophyVisualKind = 'platinum' | 'completed' | 'gold' | 'silver' | 'bronze';
+export type TrophyVisualKind = 'sapphire' | 'platinum' | 'gold' | 'silver' | 'bronze';
 
 export interface TrophyMaterialSet {
   primary: THREE.MeshPhysicalMaterial;
@@ -10,8 +10,10 @@ export interface TrophyMaterialSet {
 
 /**
  * Exact architectural dimensions (meters/units, floor plane y = 0.000):
- * - Standard tier (bronze, silver, gold): IDENTICAL height (1.750) & round plinth (r=0.560, h=0.260)
- * - Grand tier (completed, platinum):     IDENTICAL silhouette, height (2.280) & round plinth (r=0.660, h=0.310)
+ * - Achievement tiers (bronze, silver, gold — Game Detail only):
+ *     IDENTICAL height (1.750) & round plinth (r=0.560, h=0.260)
+ * - Mastery tiers (platinum = 100% Casual, sapphire = 100% Hardcore):
+ *     IDENTICAL grand orbital silhouette, height (2.280) & round plinth (r=0.660, h=0.310)
  */
 export const TROPHY_SPECS = {
   standard: {
@@ -27,7 +29,7 @@ export const TROPHY_SPECS = {
 } as const;
 
 export function getTrophySpec(kind: TrophyVisualKind) {
-  return kind === 'platinum' || kind === 'completed'
+  return kind === 'sapphire' || kind === 'platinum'
     ? TROPHY_SPECS.grand
     : TROPHY_SPECS.standard;
 }
@@ -41,28 +43,8 @@ export function createTrophyMaterials(kind: TrophyVisualKind): TrophyMaterialSet
   });
 
   switch (kind) {
-    case 'platinum':
-      return {
-        primary: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#E3E9F2'),
-          metalness: 0.96,
-          roughness: 0.16,
-          clearcoat: 0.85,
-          clearcoatRoughness: 0.12,
-          reflectivity: 1,
-          iridescence: 0.18,
-          iridescenceIOR: 1.35,
-        }),
-        accent: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#CBD7E8'),
-          metalness: 0.94,
-          roughness: 0.14,
-          clearcoat: 0.9,
-        }),
-        plinth,
-      };
-    case 'completed':
-      // Same grand silhouette as platinum — balanced royal-cobalt blue
+    case 'sapphire':
+      // Grand orbital silhouette — balanced royal-cobalt blue (100% Hardcore)
       return {
         primary: new THREE.MeshPhysicalMaterial({
           color: new THREE.Color('#2C72CD'),
@@ -76,6 +58,39 @@ export function createTrophyMaterials(kind: TrophyVisualKind): TrophyMaterialSet
           metalness: 0.8,
           roughness: 0.2,
           clearcoat: 0.58,
+        }),
+        plinth,
+      };
+    case 'platinum':
+      // Identical grand orbital silhouette — high-contrast crystalline ice-platinum (100% Casual)
+      // High envMapIntensity + low roughness + iridescence gives jewel-like reflections distinct from brushed Silver
+      return {
+        primary: new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#DCE8F7'),
+          metalness: 0.92,
+          roughness: 0.08,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.03,
+          reflectivity: 1.0,
+          envMapIntensity: 1.55,
+          iridescence: 1.0,
+          iridescenceIOR: 1.8,
+          iridescenceThicknessMinimum: 260,
+          iridescenceThicknessMaximum: 580,
+          emissive: new THREE.Color('#6B9AD6'),
+          emissiveIntensity: 0.02,
+        }),
+        accent: new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#EFF6FF'),
+          metalness: 0.94,
+          roughness: 0.04,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.02,
+          envMapIntensity: 1.75,
+          iridescence: 1.0,
+          iridescenceIOR: 1.9,
+          iridescenceThicknessMinimum: 280,
+          iridescenceThicknessMaximum: 600,
         }),
         plinth,
       };
@@ -98,16 +113,16 @@ export function createTrophyMaterials(kind: TrophyVisualKind): TrophyMaterialSet
     case 'silver':
       return {
         primary: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#BAC3CF'),
+          color: new THREE.Color('#AEB6C2'),
           metalness: 0.92,
-          roughness: 0.24,
-          clearcoat: 0.34,
-          clearcoatRoughness: 0.24,
+          roughness: 0.3,
+          clearcoat: 0.24,
+          clearcoatRoughness: 0.3,
         }),
         accent: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#D7DEE8'),
-          metalness: 0.94,
-          roughness: 0.19,
+          color: new THREE.Color('#C8CFD9'),
+          metalness: 0.93,
+          roughness: 0.25,
         }),
         plinth,
       };
@@ -208,7 +223,6 @@ function buildRoundPlinth(
  * and its total height matches the exact specification (`1.750` standard, `2.280` grand).
  */
 function normalizeHeightAndFloor(group: THREE.Group, targetHeight: number): void {
-  // Keep plinth radius exact: scale only if small spline overshoot happens on Y
   group.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(group);
   const currentHeight = box.max.y - box.min.y;
@@ -225,7 +239,7 @@ function normalizeHeightAndFloor(group: THREE.Group, targetHeight: number): void
 /**
  * Builds an original, sculpted trophy group resting flush at y = 0.000:
  * - Bronze, Silver, Gold: identical round plinth (r=0.56) & exact height (1.750)
- * - Completed, Platinum: identical grand silhouette, round plinth (r=0.66) & exact height (2.280)
+ * - Platinum (100% Casual) & Sapphire (100% Hardcore): identical grand orbital silhouette, plinth (r=0.66) & height (2.280)
  */
 export function buildTrophyGroup(kind: TrophyVisualKind): {
   group: THREE.Group;
@@ -244,8 +258,8 @@ export function buildTrophyGroup(kind: TrophyVisualKind): {
   group.add(buildRoundPlinth(spec.plinthRadius, spec.plinthHeight, mats, track));
   const pTop = spec.plinthHeight;
 
-  if (kind === 'platinum' || kind === 'completed') {
-    // Grand silhouette shared verbatim by Platinum and Completed
+  if (kind === 'sapphire' || kind === 'platinum') {
+    // Grand silhouette shared verbatim by Platinum (crystal ice) and Sapphire (royal cobalt)
     const body = new THREE.Mesh(
       track(
         buildSmoothLathe([

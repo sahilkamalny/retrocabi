@@ -101,14 +101,14 @@ export function GameDetailClient({
 
   useEffect(() => {
     const saved = getGuestPreferences();
-    if (detail.trophyKind === 'platinum') {
+    if (detail.trophyKind === 'sapphire') {
       const toastKey = `retrocabi:toast:${detail.gameId}`;
       try {
         if (!window.sessionStorage.getItem(toastKey)) {
           window.sessionStorage.setItem(toastKey, '1');
           const showTimer = window.setTimeout(() => {
             setShowToast(true);
-            if (saved.chimeEnabled) playTrophyChime('platinum');
+            if (saved.chimeEnabled) playTrophyChime('sapphire');
           }, 0);
           const hideTimer = window.setTimeout(() => setShowToast(false), 4500);
           return () => {
@@ -162,6 +162,29 @@ export function GameDetailClient({
   );
   const medianMaster = formatDurationCompact(detail.progression?.medianTimeToMasterSec);
   const missableCount = detail.achievements.filter((a) => a.type === 'missable').length;
+  const highestEarnedTier: NormalizedAchievement['tier'] | null = useMemo(() => {
+    let best: NormalizedAchievement['tier'] | null = null;
+    for (const a of detail.achievements) {
+      if (!a.earned) continue;
+      if (a.tier === 'gold') return 'gold';
+      if (a.tier === 'silver') best = 'silver';
+      else if (best === null) best = 'bronze';
+    }
+    return best;
+  }, [detail.achievements]);
+  const detailMode =
+    detail.highestAwardKind === 'mastered' || detail.highestAwardKind === 'beaten-hardcore'
+      ? 'hardcore'
+      : detail.highestAwardKind === 'completed' || detail.highestAwardKind === 'beaten-softcore'
+        ? 'casual'
+        : null;
+  const heroKind = detail.trophyKind ?? highestEarnedTier;
+  const heroLabel =
+    detail.trophyKind
+      ? (detail.trophyLabel ?? detail.trophyKind)
+      : highestEarnedTier
+        ? `Highest earned · ${highestEarnedTier[0]!.toUpperCase()}${highestEarnedTier.slice(1)}`
+        : '';
 
   const onShare = async () => {
     const url = window.location.href;
@@ -196,9 +219,9 @@ export function GameDetailClient({
           className="fixed inset-x-4 bottom-5 z-50 flex items-center justify-between gap-3 rounded-lg border border-white/14 bg-[#17191D] px-4 py-3 pb-safe shadow-[0_16px_40px_rgba(0,0,0,0.72)] sm:inset-x-auto sm:right-5 sm:bottom-5 sm:min-w-[280px]"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <img src="/trophies/platinum.webp" alt="" className="h-10 w-10 shrink-0 object-contain" />
+            <img src="/trophies/sapphire.webp" alt="" className="h-10 w-10 shrink-0 object-contain" />
             <div className="min-w-0">
-              <p className="text-[11px] font-medium text-[#E3E9F2]">Mastered · Platinum</p>
+              <p className="text-[11px] font-medium text-[#5499F0]">Sapphire · Hardcore</p>
               <p className="truncate text-sm font-medium text-[#F2F3F5]">{detail.title}</p>
             </div>
           </div>
@@ -259,7 +282,7 @@ export function GameDetailClient({
               {detail.trophyKind && (
                 <>
                   <span className="text-white/20" aria-hidden="true">·</span>
-                  <TrophyKindChip kind={detail.trophyKind} compact />
+                  <TrophyKindChip kind={detail.trophyKind} mode={detailMode} compact />
                 </>
               )}
               {detail.setUpdated && (
@@ -364,11 +387,11 @@ export function GameDetailClient({
           </div>
 
           <div className="flex flex-col items-center">
-            {detail.trophyKind ? (
+            {heroKind ? (
               <LazyTrophyStage
-                kind={detail.trophyKind}
+                kind={heroKind}
                 title={detail.title}
-                label={detail.trophyLabel ?? detail.trophyKind}
+                label={heroLabel}
                 awardedAt={detail.highestAwardDate}
                 compact
               />
@@ -529,7 +552,12 @@ export function GameDetailClient({
                         <span className="text-[11px] text-[#838A96]">Story</span>
                       )}
                       {ach.type === 'win_condition' && (
-                        <span className="text-[11px] text-[#DCB65D]">Win</span>
+                        <span
+                          title="Win condition — completes the game's main ending on RetroAchievements"
+                          className="rounded px-1.5 py-0.5 text-[10px] font-medium text-[#7FD1A6] ring-1 ring-[#7FD1A6]/30"
+                        >
+                          Win condition
+                        </span>
                       )}
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-[#A4AAB4] [overflow-wrap:anywhere]">

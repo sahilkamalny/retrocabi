@@ -8,7 +8,7 @@ const KEYS = {
 } as const;
 
 export const GUEST_DEFAULT_PREFS: UserPreferences = {
-  defaultSort: 'recent',
+  defaultSort: 'rarest',
   defaultView: 'grid',
   defaultGroup: 'none',
   defaultMode: 'all',

@@ -8,17 +8,19 @@ const trophyCache = new Map<string, string>();
  * (Satori / next/og rejects WebP inputs; explicit static expressions keep Turbopack
  * output file tracing scoped strictly to public/trophies/).
  */
-export function loadTrophyPngDataUri(kind: 'platinum' | 'completed' | 'gold' | 'silver' | 'bronze'): string {
+export function loadTrophyPngDataUri(
+  kind: 'sapphire' | 'platinum' | 'gold' | 'silver' | 'bronze',
+): string {
   const cached = trophyCache.get(kind);
   if (cached) return cached;
 
   let buf: Buffer;
   switch (kind) {
+    case 'sapphire':
+      buf = readFileSync(join(process.cwd(), 'public', 'trophies', 'sapphire.png'));
+      break;
     case 'platinum':
       buf = readFileSync(join(process.cwd(), 'public', 'trophies', 'platinum.png'));
-      break;
-    case 'completed':
-      buf = readFileSync(join(process.cwd(), 'public', 'trophies', 'completed.png'));
       break;
     case 'gold':
       buf = readFileSync(join(process.cwd(), 'public', 'trophies', 'gold.png'));
