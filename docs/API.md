@@ -26,7 +26,7 @@ Verified live against `https://retroachievements.org/API/` on **2026-12-26** usi
 - Counts: `TotalAwardsCount`, `HiddenAwardsCount`, `MasteryAwardsCount`, `CompletionAwardsCount`, `BeatenHardcoreAwardsCount`, `BeatenSoftcoreAwardsCount`, `EventAwardsCount`, `SiteAwardsCount`.
 - Array `VisibleUserAwards[]`: `AwardedAt`, `Title`, `ConsoleID`, `ConsoleName`, `Flags`, `ImageIcon`, **`display_award_tier`** *(undocumented snake_case field!)*, `AwardType`, `AwardData`, `AwardDataExtra`, `DisplayOrder`.
 - `AwardDataExtra === 1` means hardcore. Deduplicate per `AwardData` (game ID) when both beaten and mastery/completion appear.
-- Build trophy counts **only** from `VisibleUserAwards` (never infer hidden titles from `HiddenAwardsCount` or `TotalAwardsCount - VisibleUserAwards.length`).
+- Build trophy counts **only** from games present in `VisibleUserAwards` (never infer or resurrect completely hidden games from `HiddenAwardsCount` or `CompletionProgress`). *Live quirk verified on `#1` player (`HiddenAwardsCount: 1333`):* players may hide duplicate `Mastery/Completion` badges on their showcase wall while leaving `Game Beaten` visible; for games already publicly visible in `VisibleUserAwards`, `buildShelfFromAwardsAndProgress()` upgrades to a strictly higher public `CompletionProgress.HighestAwardKind` so Shelf and Game Detail remain consistent.
 
 ### `API_GetUserCompletionProgress.php?u=<username|ULID>&c=500&o=0`
 - `c` max `500` verified live; returns `{ Count, Total, Results[] }`.

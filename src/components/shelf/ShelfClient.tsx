@@ -247,6 +247,7 @@ export function ShelfClient({
   }, [trophies]);
 
   const [page, setPage] = useState(1);
+  const [progressPage, setProgressPage] = useState(1);
   const [rankInfo, setRankInfo] = useState<{ rank: number | null; totalRanked: number | null }>({
     rank: profile.rank,
     totalRanked: profile.totalRanked,
@@ -488,26 +489,46 @@ export function ShelfClient({
     return progressGames.filter((g) => g.completionPct >= 75 || g.remaining <= 5);
   }, [easyOnlyProgress, progressGames]);
 
-  const filteredTrophies = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    const ninetyDaysAgo = nowMs > 0 ? nowMs - 90 * 86_400_000 : 0;
+  const progressTotalPages = Math.max(1, Math.ceil(filteredProgress.length / GAMES_PER_PAGE));
+  const safeProgressPage = Math.min(progressPage, progressTotalPages);
+  const pagedProgress = useMemo(
+    () =>
+      filteredProgress.slice(
+        (safeProgressPage - 1) * GAMES_PER_PAGE,
+        safeProgressPage * GAMES_PER_PAGE,
+      ),
+    [filteredProgress, safeProgressPage],
+  );
 
-    const list = trophies.filter((t) => {
+  const matchesShelfFilters = useCallback(
+    (t: ShelfTrophy, active: FilterState) => {
       if (effectiveTab === 'mastered' && t.trophyKind === null) return false;
       if (effectiveTab === 'incomplete' && t.trophyKind !== null) return false;
       if (kindFilter !== 'all' && t.trophyKind !== kindFilter) return false;
-      if (filters.mode !== 'all' && t.mode !== filters.mode) return false;
-      if (filters.consoleId !== 'all' && String(t.consoleId) !== filters.consoleId) return false;
-      if (filters.recentOnly && ninetyDaysAgo > 0) {
+      if (active.mode !== 'all' && t.mode !== active.mode) return false;
+      if (active.consoleId !== 'all' && String(t.consoleId) !== active.consoleId) return false;
+      const ninetyDaysAgo = nowMs > 0 ? nowMs - 90 * 86_400_000 : 0;
+      if (active.recentOnly && ninetyDaysAgo > 0) {
         const ms = Date.parse(t.mostRecentAwardedDate ?? t.awardedAt ?? '');
         if (!Number.isFinite(ms) || ms < ninetyDaysAgo) return false;
       }
+      const q = searchTerm.trim().toLowerCase();
       if (q) {
         const hay = `${t.title} ${t.originalTitle} ${t.consoleName} ${t.chips.map((c) => c.label).join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
-    });
+    },
+    [effectiveTab, kindFilter, nowMs, searchTerm],
+  );
+
+  const draftFilteredCount = useMemo(
+    () => trophies.filter((t) => matchesShelfFilters(t, draftFilters)).length,
+    [draftFilters, matchesShelfFilters, trophies],
+  );
+
+  const filteredTrophies = useMemo(() => {
+    const list = trophies.filter((t) => matchesShelfFilters(t, filters));
 
     const sorted = [...list];
     switch (filters.sort) {
@@ -528,7 +549,7 @@ export function ShelfClient({
         sorted.sort(sortByDisplayOrder);
     }
     return sorted;
-  }, [effectiveTab, filters.consoleId, filters.mode, filters.recentOnly, filters.sort, kindFilter, nowMs, searchTerm, trophies]);
+  }, [filters, matchesShelfFilters, trophies]);
 
   // Smart pagination:
   // - When group === 'none': flat 24 games/page
@@ -753,7 +774,7 @@ export function ShelfClient({
 
   const activeEnrichIds =
     effectiveTab === 'progress'
-      ? filteredProgress.slice(0, 24).map((g) => g.gameId).join(',')
+      ? pagedProgress.map((g) => g.gameId).join(',')
       : effectiveTab === 'chasing'
         ? ownedChasingIds.join(',')
         : visibleRowIds;
@@ -1823,7 +1844,10 @@ export function ShelfClient({
                 <button
                   type="button"
                   aria-pressed={easyOnlyProgress}
-                  onClick={() => setEasyOnlyProgress((v) => !v)}
+                  onClick={() => {
+                    setEasyOnlyProgress((v) => !v);
+                    setProgressPage(1);
+                  }}
                   className={`cursor-pointer rounded-md border px-2.5 py-1 transition ${
                     easyOnlyProgress
                       ? 'border-[#DCB65D]/60 bg-[#DCB65D]/10 text-[#DCB65D]'
@@ -1839,7 +1863,7 @@ export function ShelfClient({
                     {easyOnlyProgress ? 'No games near completion yet.' : 'No played games with achievements yet.'}
                   </p>
                 ) : (
-                  filteredProgress.slice(0, 120).map((g) => {
+                  pagedProgress.map((g) => {
                     const chasing = ownedChasingIds.includes(g.gameId);
                     const displayKind = getDisplayTrophyKind(g);
                     return (
@@ -1893,6 +1917,38 @@ export function ShelfClient({
                   })
                 )}
               </div>
+              {progressTotalPages > 1 && (
+                <nav aria-label="Progress pagination" className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-5 text-xs tabular-nums">
+                  <button
+                    type="button"
+                    disabled={safeProgressPage <= 1}
+                    onClick={() => {
+                      setProgressPage((p) => Math.max(1, p - 1));
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-white/[0.1] px-3 text-[#F2F3F5] disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    Prev
+                  </button>
+                  <span className="text-[#838A96]">
+                    Page <strong className="text-[#F2F3F5]">{safeProgressPage}</strong> of {progressTotalPages}
+                    {` · ${filteredProgress.length} ${filteredProgress.length === 1 ? 'game' : 'games'}`}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safeProgressPage >= progressTotalPages}
+                    onClick={() => {
+                      setProgressPage((p) => Math.min(progressTotalPages, p + 1));
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-white/[0.1] px-3 text-[#F2F3F5] disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    Next
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </nav>
+              )}
             </div>
           )}
 
@@ -2377,9 +2433,9 @@ export function ShelfClient({
               <button
                 type="button"
                 onClick={applyDraftFilters}
-                className="min-h-10 flex-1 cursor-pointer rounded-lg bg-[#F2F3F5] text-xs font-semibold text-[#111214]"
+                className="min-h-10 flex-1 cursor-pointer rounded-lg bg-[#F2F3F5] text-xs font-semibold text-[#111214] tabular-nums"
               >
-                Done
+                Done ({draftFilteredCount})
               </button>
             </div>
           </div>

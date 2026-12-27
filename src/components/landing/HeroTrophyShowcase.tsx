@@ -84,7 +84,7 @@ export function HeroTrophyShowcase() {
         className="relative"
         onMouseLeave={() => setHover(null)}
       >
-        {/* Pure multi-stop radial volumetric spotlights: zero CSS blur/mask passes, instant 150ms GPU opacity fade */}
+        {/* Previous royal feathered descending volumetric spotlight beams (GPU-cached opacity) */}
         <div
           className="pointer-events-none absolute inset-x-0 -top-12 bottom-0 z-0 grid grid-cols-5 px-4 sm:px-8"
           aria-hidden="true"
@@ -92,21 +92,38 @@ export function HeroTrophyShowcase() {
           {SHOWCASE_LINEUP.map((piece, idx) => {
             const active = hoveredIndex === idx;
             return (
-              <div key={`beam-${piece.kind}`} className="relative h-full w-full">
-                {/* Wide silky atmospheric wash descending onto trophy */}
+              <div key={`beam-${piece.kind}`} className="relative h-full w-full overflow-visible">
+                {/* Wide atmospheric outer cone */}
                 <div
-                  className="absolute inset-x-[-60%] -top-8 bottom-0 transition-opacity duration-150 ease-out will-change-[opacity]"
+                  className="absolute inset-x-[-40%] -top-6 bottom-0 transition-opacity duration-200 ease-out will-change-[opacity]"
                   style={{
                     opacity: active ? 1 : 0,
-                    background: `radial-gradient(ellipse 46% 62% at 50% 54%, rgba(${piece.spotRgb}, 0.28) 0%, rgba(${piece.spotRgb}, 0.14) 28%, rgba(${piece.spotRgb}, 0.05) 56%, transparent 76%)`,
+                    filter: 'blur(22px)',
+                    background: `radial-gradient(ellipse 46% 68% at 50% 42%, rgba(${piece.spotRgb}, 0.28) 0%, rgba(${piece.spotRgb}, 0.14) 42%, rgba(${piece.spotRgb}, 0.04) 72%, transparent 100%)`,
+                    maskImage: 'linear-gradient(180deg, transparent 0%, black 26%, black 82%, transparent 100%)',
+                    WebkitMaskImage: 'linear-gradient(180deg, transparent 0%, black 26%, black 82%, transparent 100%)',
                   }}
                 />
-                {/* Tighter luminous upper cone & body halo */}
+                {/* Focused descending inner light beam (blur wraps clipPath so diagonal edges feather cleanly) */}
                 <div
-                  className="absolute inset-x-[-28%] top-2 bottom-4 transition-opacity duration-150 ease-out will-change-[opacity]"
+                  className="pointer-events-none absolute inset-x-[-28%] -top-2 bottom-2 transition-opacity duration-200 ease-out will-change-[opacity]"
+                  style={{ opacity: active ? 0.92 : 0, filter: 'blur(16px)' }}
+                >
+                  <div
+                    className="h-full w-full"
+                    style={{
+                      clipPath: 'polygon(36% 0%, 64% 0%, 94% 100%, 6% 100%)',
+                      background: `linear-gradient(180deg, transparent 0%, rgba(${piece.spotRgb}, 0.36) 20%, rgba(${piece.spotRgb}, 0.2) 56%, rgba(${piece.spotRgb}, 0.06) 88%, transparent 100%)`,
+                    }}
+                  />
+                </div>
+                {/* Core glow halo directly behind the trophy body */}
+                <div
+                  className="absolute inset-x-[-10%] bottom-4 top-[34%] transition-opacity duration-200 ease-out will-change-[opacity]"
                   style={{
                     opacity: active ? 1 : 0,
-                    background: `radial-gradient(ellipse 42% 52% at 50% 48%, rgba(${piece.spotRgb}, 0.26) 0%, rgba(${piece.spotRgb}, 0.11) 36%, rgba(${piece.spotRgb}, 0.03) 64%, transparent 80%)`,
+                    filter: 'blur(10px)',
+                    background: `radial-gradient(ellipse 48% 46% at 50% 58%, rgba(${piece.spotRgb}, 0.32) 0%, rgba(${piece.spotRgb}, 0.08) 58%, transparent 82%)`,
                   }}
                 />
               </div>
@@ -126,10 +143,11 @@ export function HeroTrophyShowcase() {
               return (
                 <div key={`pool-${piece.kind}`} className="relative flex justify-center">
                   <div
-                    className="h-[22px] w-[88%] rounded-full transition-opacity duration-150 ease-out will-change-[opacity] sm:h-[26px]"
+                    className="h-[16px] w-[78%] rounded-full transition-opacity duration-200 ease-out will-change-[opacity] sm:h-[20px]"
                     style={{
                       opacity: active ? 1 : 0,
-                      background: `radial-gradient(ellipse 50% 50% at 50% 50%, rgba(${piece.spotRgb}, 0.62) 0%, rgba(${piece.spotRgb}, 0.24) 36%, rgba(${piece.spotRgb}, 0.06) 66%, transparent 84%)`,
+                      filter: 'blur(4px)',
+                      background: `radial-gradient(ellipse at center, rgba(${piece.spotRgb}, 0.72) 0%, rgba(${piece.spotRgb}, 0.24) 50%, transparent 78%)`,
                     }}
                   />
                 </div>

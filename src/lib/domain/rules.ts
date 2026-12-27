@@ -383,22 +383,33 @@ export function buildShelfFromAwardsAndProgress(input: {
 
   for (const [gameId, entry] of bestAwardByGame.entries()) {
     const progress = progressByGame.get(gameId);
+    // If a game is ALREADY publicly visible in VisibleUserAwards (e.g. a player hid duplicate
+    // Mastery badges from their RA showcase wall while keeping Beaten visible), upgrade to the
+    // strictly higher public award from API_GetUserCompletionProgress so Shelf matches Game Detail.
+    // Truly hidden games (absent from VisibleUserAwards) are still NEVER resurrected!
+    let effectiveKind: ApiHighestAwardKind = entry.kind;
+    let effectiveAwardedAt: string | null = entry.awardedAt;
+    if (progress?.HighestAwardKind && AWARD_RANK[progress.HighestAwardKind] > AWARD_RANK[effectiveKind]) {
+      effectiveKind = progress.HighestAwardKind;
+      effectiveAwardedAt = parseRaDate(progress.HighestAwardDate) ?? effectiveAwardedAt;
+    }
+
     const parsed = parseGameTitle(entry.award.Title);
-    const trophyKind = awardKindToTrophyKind(entry.kind);
+    const trophyKind = awardKindToTrophyKind(effectiveKind);
     const maxPossible = progress?.MaxPossible ?? 0;
     const numAwarded = progress?.NumAwarded ?? 0;
     const numAwardedHardcore = progress?.NumAwardedHardcore ?? 0;
 
-    if (entry.kind === 'beaten-hardcore') beatenHardcoreCount += 1;
+    if (effectiveKind === 'beaten-hardcore') beatenHardcoreCount += 1;
 
     // Set updated: a mastery/completion award outlasted newly added achievements
     const setUpdated =
       maxPossible > 0 &&
-      ((entry.kind === 'mastered' && numAwardedHardcore < maxPossible) ||
-        (entry.kind === 'completed' && numAwarded < maxPossible));
+      ((effectiveKind === 'mastered' && numAwardedHardcore < maxPossible) ||
+        (effectiveKind === 'completed' && numAwarded < maxPossible));
 
     const mode: PlayMode =
-      entry.kind === 'mastered' || entry.kind === 'beaten-hardcore' ? 'hardcore' : 'casual';
+      effectiveKind === 'mastered' || effectiveKind === 'beaten-hardcore' ? 'hardcore' : 'casual';
 
     trophies.push({
       gameId,
@@ -411,11 +422,11 @@ export function buildShelfFromAwardsAndProgress(input: {
       consoleName: entry.award.ConsoleName,
       imageIcon: toRaMediaUrl(entry.award.ImageIcon),
       trophyKind,
-      apiAwardKind: entry.kind,
+      apiAwardKind: effectiveKind,
       mode,
-      trophyLabel: awardLabelForApiKind(entry.kind),
-      awardedAt: entry.awardedAt,
-      mostRecentAwardedDate: parseRaDate(progress?.MostRecentAwardedDate) ?? entry.awardedAt,
+      trophyLabel: awardLabelForApiKind(effectiveKind),
+      awardedAt: effectiveAwardedAt,
+      mostRecentAwardedDate: parseRaDate(progress?.MostRecentAwardedDate) ?? effectiveAwardedAt,
       displayOrder: Number.isFinite(entry.award.DisplayOrder) ? entry.award.DisplayOrder : 0,
       masteryIndex: null,
       numAwarded,

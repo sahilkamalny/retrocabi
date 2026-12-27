@@ -233,6 +233,46 @@ describe('shelf building, dedup, hidden & event filtering, set-updated', () => {
     expect(result.unfinished[0]?.imageIcon).toBe('https://media.retroachievements.org/Images/020.png');
   });
 
+  it('upgrades an already-visible beaten game when public completion progress is strictly higher (RA badge-wall quirk)', () => {
+    const result = buildShelfFromAwardsAndProgress({
+      visibleAwards: [
+        {
+          AwardedAt: '2026-12-24T05:17:54+00:00',
+          AwardType: 'Game Beaten',
+          AwardData: 19226,
+          AwardDataExtra: 1,
+          DisplayOrder: 4772,
+          Title: 'Alone in the Dark',
+          ConsoleID: 21,
+          ConsoleName: 'PlayStation 2',
+          ImageIcon: '/Images/075298.png',
+        },
+      ],
+      completionProgress: [
+        {
+          GameID: 19226,
+          Title: 'Alone in the Dark',
+          ImageIcon: '/Images/075298.png',
+          ConsoleID: 21,
+          ConsoleName: 'PlayStation 2',
+          MaxPossible: 32,
+          NumAwarded: 32,
+          NumAwardedHardcore: 32,
+          MostRecentAwardedDate: '2026-12-24T05:32:59+00:00',
+          HighestAwardKind: 'mastered',
+          HighestAwardDate: '2026-12-24T05:32:59+00:00',
+        },
+      ],
+    });
+
+    expect(result.trophies).toHaveLength(1);
+    expect(result.trophies[0]?.trophyKind).toBe('sapphire');
+    expect(result.trophies[0]?.apiAwardKind).toBe('mastered');
+    expect(result.trophies[0]?.trophyLabel).toBe('Sapphire · Hardcore');
+    expect(result.counts).toEqual({ sapphire: 1, platinum: 0, beatenHardcore: 0, beatenCasual: 0, total: 1 });
+    expect(result.unfinished).toHaveLength(0);
+  });
+
   it('sorts DisplayOrder deterministically with ties, zeros, and negatives', () => {
     const base = {
       originalTitle: 'X',
