@@ -243,6 +243,13 @@ body {
   outline-offset: 2px;
 }
 
+select,
+select:focus,
+select:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
 /* Explicit reduced motion safeguard for React 19.3 <ViewTransition> */
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),

@@ -33,7 +33,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Secret-leak scan
-        run: node .agents/skills/verify/scripts/scan-secrets.mjs
+        run: node .agents/skills/verify/scripts/scan-secrets.mjs --allow-missing-key
       - name: Dependency audit
         run: npm audit --audit-level=high
 

@@ -2,19 +2,50 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
+const allowMissingKey = process.argv.includes('--allow-missing-key');
 const key = process.env.RA_API_KEY;
-if (!key || key.length < 8) {
+const hasKey = Boolean(key && key.length >= 8);
+
+if (!hasKey && !allowMissingKey) {
   console.log('SCAN_SKIPPED: RA_API_KEY not set in runtime environment');
   process.exit(2);
 }
 
+const SECRET_PATTERNS = [
+  /-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----/,
+  /\bgh[pousr]_[A-Za-z0-9]{36}\b/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /[?&]y=[A-Za-z0-9]{24,}\b/,
+];
+
 let hits = 0;
+
+function checkContent(text) {
+  if (hasKey && text.includes(key)) {
+    hits += 1;
+    return;
+  }
+  for (const re of SECRET_PATTERNS) {
+    if (re.test(text)) {
+      hits += 1;
+      return;
+    }
+  }
+}
 
 function scanFile(path) {
   try {
     const buf = readFileSync(path);
-    if (buf.includes(key)) {
+    if (hasKey && buf.includes(key)) {
       hits += 1;
+      return;
+    }
+    const text = buf.toString('utf8');
+    for (const re of SECRET_PATTERNS) {
+      if (re.test(text)) {
+        hits += 1;
+        return;
+      }
     }
   } catch {
     // ignore unreadable files
@@ -49,20 +80,21 @@ try {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
   });
-  if (gitLog.includes(key)) {
-    hits += 1;
-  }
+  checkContent(gitLog);
 } catch {
   // empty repo or no commits yet
 }
 
-// 4. Tracked working-tree files
+// 4. Tracked working-tree files & accidental .env commits
 try {
   const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' })
     .split('\n')
     .filter(Boolean);
   for (const f of tracked) {
-    if (f.startsWith('.env') && f !== '.env.example') continue;
+    if (f.startsWith('.env') && f !== '.env.example') {
+      hits += 1;
+      continue;
+    }
     scanFile(f);
   }
 } catch {
@@ -73,4 +105,4 @@ if (hits > 0) {
   console.log('SECRET_SCAN: FAIL');
   process.exit(1);
 }
-console.log('SECRET_SCAN: PASS');
+console.log(hasKey ? 'SECRET_SCAN: PASS' : 'SECRET_SCAN: PASS (patterns; RA_API_KEY unset)');

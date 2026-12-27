@@ -10,6 +10,7 @@ import {
   ArrowRight,
   BarChart3,
   Check,
+  ChevronDown,
   ExternalLink,
   Grid2x2,
   List,
@@ -53,7 +54,6 @@ import { Footer } from '@/components/ui/Footer';
 import { LocalTime } from '@/components/ui/LocalTime';
 import { ShelfLedge } from '@/components/ui/ShelfLedge';
 import { GameCoverTile, shortConsoleName } from '@/components/ui/GameCoverTile';
-import { GoldStarIcon, SilverStarIcon } from '@/components/ui/TrophyBadgeIcon';
 import { useAnnounce } from '@/components/ui/LiveAnnouncer';
 import { LazyTrophyStage } from '@/components/trophy3d/LazyTrophyStage';
 import { FocusSheet } from './FocusSheet';
@@ -99,7 +99,7 @@ const DEFAULT_FILTERS: FilterState = {
  * - Base arc (all earned = casual + hardcore): crisp white (#E5E7EB)
  * - Overlaid arc (hardcore earned): RA warm amber-orange (#F5A623)
  * - Center text:
- *   - If both casual-only and hardcore unlocks exist -> "5% | 12%" (white | orange)
+ *   - If both hardcore and casual-only unlocks exist -> "5% | 2%" (orange HC | white Casual)
  *   - If pure hardcore -> "12%" (orange)
  *   - If pure casual -> "12%" (white)
  *   - If 0% -> "0%" (muted)
@@ -158,9 +158,9 @@ function DualProgressRing({
       </svg>
       {hasMixed ? (
         <span className="absolute flex items-center justify-center font-mono text-[8.5px] font-semibold leading-none tracking-tight tabular-nums">
-          <span className="text-[#F2F3F5]">{Math.round(casualOnlyPct)}%</span>
-          <span className="mx-0.5 text-[#838A96]">|</span>
           <span className="text-[#F5A623]">{Math.round(hcPct)}%</span>
+          <span className="mx-0.5 text-[#838A96]">|</span>
+          <span className="text-[#F2F3F5]">{Math.round(casualOnlyPct)}%</span>
         </span>
       ) : hcPct > 0 ? (
         <span className="absolute font-mono text-[10px] font-semibold text-[#F5A623] tabular-nums">
@@ -186,7 +186,7 @@ function getDisplayTrophyKind(t: ShelfTrophy): TrophyVisualKind | null {
 function getDisplayTrophyLabel(t: ShelfTrophy): string {
   if (t.trophyKind) return t.trophyLabel;
   if (t.highestEarnedTier) {
-    return `${t.highestEarnedTier[0]!.toUpperCase()}${t.highestEarnedTier.slice(1)} tier · In progress`;
+    return `${t.highestEarnedTier[0]!.toUpperCase()}${t.highestEarnedTier.slice(1)} · In progress`;
   }
   return t.trophyLabel;
 }
@@ -196,9 +196,9 @@ function getCompactAccoladeText(t: ShelfTrophy): { label: string; color: string 
   if (t.trophyKind === 'platinum') return { label: 'Platinum', color: 'text-[#E8F1FF]' };
   if (t.trophyKind === 'beaten-hardcore') return { label: 'Hardcore', color: 'text-[#DCB65D]' };
   if (t.trophyKind === 'beaten-casual') return { label: 'Casual', color: 'text-[#BAC3CF]' };
-  if (t.highestEarnedTier === 'gold') return { label: 'Gold tier', color: 'text-[#DCB65D]' };
-  if (t.highestEarnedTier === 'silver') return { label: 'Silver tier', color: 'text-[#BAC3CF]' };
-  if (t.highestEarnedTier === 'bronze') return { label: 'Bronze tier', color: 'text-[#BE8357]' };
+  if (t.highestEarnedTier === 'gold') return { label: 'Gold', color: 'text-[#DCB65D]' };
+  if (t.highestEarnedTier === 'silver') return { label: 'Silver', color: 'text-[#BAC3CF]' };
+  if (t.highestEarnedTier === 'bronze') return { label: 'Bronze', color: 'text-[#BE8357]' };
   return { label: 'Played', color: 'text-[#838A96]' };
 }
 
@@ -1012,16 +1012,15 @@ export function ShelfClient({
 
   const showShelfToolbar = effectiveTab === 'all' || effectiveTab === 'mastered' || effectiveTab === 'incomplete';
 
-  // Exact requested profile counter order: Casual (silver star), Hardcore (gold star), Platinum, Sapphire
+  // Exact requested profile counter order: Casual, Hardcore, Platinum, Sapphire (with actual 3D icon models)
   const summaryCounters: Array<{
     kind: Exclude<TrophyFilterKind, 'all'>;
     count: number;
     label: string;
     color: string;
-    star?: 'silver' | 'gold';
   }> = [
-    { kind: 'beaten-casual', count: profile.trophyCounts.beatenCasual, label: 'Casual', color: 'text-[#BAC3CF]', star: 'silver' },
-    { kind: 'beaten-hardcore', count: profile.trophyCounts.beatenHardcore, label: 'Hardcore', color: 'text-[#DCB65D]', star: 'gold' },
+    { kind: 'beaten-casual', count: profile.trophyCounts.beatenCasual, label: 'Casual', color: 'text-[#BAC3CF]' },
+    { kind: 'beaten-hardcore', count: profile.trophyCounts.beatenHardcore, label: 'Hardcore', color: 'text-[#DCB65D]' },
     { kind: 'platinum', count: profile.trophyCounts.platinum, label: 'Platinum', color: 'text-[#E8F1FF]' },
     { kind: 'sapphire', count: profile.trophyCounts.sapphire, label: 'Sapphire', color: 'text-[#5499F0]' },
   ];
@@ -1273,8 +1272,13 @@ export function ShelfClient({
                     }`}
                   >
                     <p className={`inline-flex items-center gap-1.5 text-xl font-semibold tracking-[-0.02em] ${c.color}`}>
-                      {c.star === 'silver' && <SilverStarIcon className="h-4 w-4" />}
-                      {c.star === 'gold' && <GoldStarIcon className="h-4 w-4" />}
+                      <img
+                        src={`/trophies/icons/${c.kind}.webp`}
+                        alt=""
+                        width={22}
+                        height={22}
+                        className="h-5.5 w-5.5 shrink-0 object-contain"
+                      />
                       {c.count}
                     </p>
                     <p className="text-[11px] text-[#838A96]">{c.label}</p>
@@ -1320,7 +1324,7 @@ export function ShelfClient({
                           alt=""
                           width={28}
                           height={28}
-                          className="h-7 w-7 shrink-0 object-contain transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-1 lg:h-8 lg:w-8"
+                          className="h-7 w-7 shrink-0 object-contain lg:h-8 lg:w-8"
                         />
                       ) : (
                         <GameCoverTile
@@ -1591,7 +1595,7 @@ export function ShelfClient({
                                           alt=""
                                           width={22}
                                           height={22}
-                                          className="h-5.5 w-5.5 shrink-0 object-contain transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-0.5"
+                                          className="h-5.5 w-5.5 shrink-0 object-contain"
                                         />
                                       ) : (
                                         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-white/25" aria-hidden="true" />
@@ -1770,7 +1774,7 @@ export function ShelfClient({
                   </button>
                   <span className="text-[#838A96]">
                     Page <strong className="text-[#F2F3F5]">{safePage}</strong> of {totalPages}
-                    {filters.group !== 'none' ? ' · grouped intact' : ` · ${filteredTrophies.length} games`}
+                    {` · ${filteredTrophies.length} ${filteredTrophies.length === 1 ? 'game' : 'games'}`}
                   </span>
                   <button
                     type="button"
@@ -1840,7 +1844,7 @@ export function ShelfClient({
                             alt=""
                             width={24}
                             height={24}
-                            className="hidden h-6 w-6 shrink-0 object-contain transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-0.5 sm:block"
+                            className="hidden h-6 w-6 shrink-0 object-contain sm:block"
                           />
                         ) : (
                           <div className="hidden h-6 w-6 shrink-0 sm:block" aria-hidden="true" />
@@ -1906,7 +1910,7 @@ export function ShelfClient({
                           alt=""
                           width={24}
                           height={24}
-                          className="hidden h-6 w-6 shrink-0 object-contain transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-0.5 sm:block"
+                          className="hidden h-6 w-6 shrink-0 object-contain sm:block"
                         />
                       ) : null}
                       <div className="min-w-0 flex-1">
@@ -2256,73 +2260,85 @@ export function ShelfClient({
             <div className="mt-5 space-y-4 text-sm">
               <div>
                 <label htmlFor="sort-select" className="mb-1.5 block text-xs text-[#838A96]">Sort</label>
-                <select
-                  id="sort-select"
-                  value={draftFilters.sort}
-                  onChange={(e) => {
-                    setDraftFilters((d) => ({ ...d, sort: e.target.value as UserPreferences['defaultSort'] }));
-                    e.currentTarget.blur();
-                  }}
-                  className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] text-[#F2F3F5] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#9FB6DA] sm:text-xs"
-                >
-                  <option value="display-order">RA display order</option>
-                  <option value="recent">Recent</option>
-                  <option value="title">Title</option>
-                  <option value="console">Console</option>
-                </select>
+                <div className="relative">
+                  <select
+                    id="sort-select"
+                    value={draftFilters.sort}
+                    onChange={(e) => {
+                      setDraftFilters((d) => ({ ...d, sort: e.target.value as UserPreferences['defaultSort'] }));
+                      e.currentTarget.blur();
+                    }}
+                    className="h-10 w-full appearance-none rounded-lg border border-white/[0.1] bg-[#111214] pl-3 pr-9 text-[16px] text-[#F2F3F5] outline-none focus:outline-none focus-visible:outline-none sm:text-xs"
+                  >
+                    <option value="display-order">RA display order</option>
+                    <option value="recent">Recent</option>
+                    <option value="title">Title</option>
+                    <option value="console">Console</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A4AAB4]" aria-hidden="true" />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="mode-select" className="mb-1.5 block text-xs text-[#838A96]">Mode</label>
-                  <select
-                    id="mode-select"
-                    value={draftFilters.mode}
-                    onChange={(e) => {
-                      setDraftFilters((d) => ({ ...d, mode: e.target.value as UserPreferences['defaultMode'] }));
-                      e.currentTarget.blur();
-                    }}
-                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] text-[#F2F3F5] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#9FB6DA] sm:text-xs"
-                  >
-                    <option value="all">All</option>
-                    <option value="hardcore">Hardcore</option>
-                    <option value="casual">Casual</option>
-                  </select>
+                  <div className="relative">
+                    <select
+                      id="mode-select"
+                      value={draftFilters.mode}
+                      onChange={(e) => {
+                        setDraftFilters((d) => ({ ...d, mode: e.target.value as UserPreferences['defaultMode'] }));
+                        e.currentTarget.blur();
+                      }}
+                      className="h-10 w-full appearance-none rounded-lg border border-white/[0.1] bg-[#111214] pl-3 pr-9 text-[16px] text-[#F2F3F5] outline-none focus:outline-none focus-visible:outline-none sm:text-xs"
+                    >
+                      <option value="all">All</option>
+                      <option value="hardcore">Hardcore</option>
+                      <option value="casual">Casual</option>
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A4AAB4]" aria-hidden="true" />
+                  </div>
                 </div>
                 <div>
                   <label htmlFor="group-select" className="mb-1.5 block text-xs text-[#838A96]">Group</label>
-                  <select
-                    id="group-select"
-                    value={draftFilters.group}
-                    onChange={(e) => {
-                      setDraftFilters((d) => ({ ...d, group: e.target.value as UserPreferences['defaultGroup'] }));
-                      e.currentTarget.blur();
-                    }}
-                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] text-[#F2F3F5] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#9FB6DA] sm:text-xs"
-                  >
-                    <option value="console">Console</option>
-                    <option value="year">Year</option>
-                    <option value="none">None</option>
-                  </select>
+                  <div className="relative">
+                    <select
+                      id="group-select"
+                      value={draftFilters.group}
+                      onChange={(e) => {
+                        setDraftFilters((d) => ({ ...d, group: e.target.value as UserPreferences['defaultGroup'] }));
+                        e.currentTarget.blur();
+                      }}
+                      className="h-10 w-full appearance-none rounded-lg border border-white/[0.1] bg-[#111214] pl-3 pr-9 text-[16px] text-[#F2F3F5] outline-none focus:outline-none focus-visible:outline-none sm:text-xs"
+                    >
+                      <option value="console">Console</option>
+                      <option value="year">Year</option>
+                      <option value="none">None</option>
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A4AAB4]" aria-hidden="true" />
+                  </div>
                 </div>
               </div>
               <div>
                 <label htmlFor="console-select" className="mb-1.5 block text-xs text-[#838A96]">Console</label>
-                <select
-                  id="console-select"
-                  value={draftFilters.consoleId}
-                  onChange={(e) => {
-                    setDraftFilters((d) => ({ ...d, consoleId: e.target.value }));
-                    e.currentTarget.blur();
-                  }}
-                  className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] text-[#F2F3F5] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#9FB6DA] sm:text-xs"
-                >
-                  <option value="all">All</option>
-                  {initialData.consoles.map((c) => (
-                    <option key={c.id} value={String(c.id)}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    id="console-select"
+                    value={draftFilters.consoleId}
+                    onChange={(e) => {
+                      setDraftFilters((d) => ({ ...d, consoleId: e.target.value }));
+                      e.currentTarget.blur();
+                    }}
+                    className="h-10 w-full appearance-none rounded-lg border border-white/[0.1] bg-[#111214] pl-3 pr-9 text-[16px] text-[#F2F3F5] outline-none focus:outline-none focus-visible:outline-none sm:text-xs"
+                  >
+                    <option value="all">All</option>
+                    {initialData.consoles.map((c) => (
+                      <option key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A4AAB4]" aria-hidden="true" />
+                </div>
               </div>
               <div className="space-y-2 border-t border-white/[0.08] pt-3">
                 <label className="flex min-h-9 cursor-pointer items-center justify-between text-xs text-[#A4AAB4]">

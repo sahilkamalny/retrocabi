@@ -69,7 +69,7 @@ export function FocusSheet({
   const displayLabel = trophy.trophyKind
     ? trophy.trophyLabel
     : trophy.highestEarnedTier
-      ? `${trophy.highestEarnedTier[0]!.toUpperCase()}${trophy.highestEarnedTier.slice(1)} tier · In progress`
+      ? `${trophy.highestEarnedTier[0]!.toUpperCase()}${trophy.highestEarnedTier.slice(1)} · In progress`
       : trophy.trophyLabel;
 
   return (

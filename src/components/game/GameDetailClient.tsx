@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
   Clock,
   ExternalLink,
   Lock,
@@ -534,20 +535,26 @@ export function GameDetailClient({
               <label htmlFor="ach-sort" className="text-xs text-[#838A96]">
                 Sort
               </label>
-              <select
-                id="ach-sort"
-                value={achSort}
-                onChange={(e) => {
-                  setAchSort(e.target.value as UserPreferences['achDefaultSort']);
-                  e.currentTarget.blur();
-                }}
-                className="h-9 rounded-md border border-white/12 bg-[#17191D] px-2.5 text-[16px] text-[#F2F3F5] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#9FB6DA] sm:text-xs"
-              >
-                <option value="default">Default order</option>
-                <option value="locked-first">Locked first</option>
-                <option value="rarest">Rarest first</option>
-                <option value="points">Highest points</option>
-              </select>
+              <div className="relative">
+                <select
+                  id="ach-sort"
+                  value={achSort}
+                  onChange={(e) => {
+                    setAchSort(e.target.value as UserPreferences['achDefaultSort']);
+                    e.currentTarget.blur();
+                  }}
+                  className="h-9 appearance-none rounded-md border border-white/12 bg-[#17191D] pl-3 pr-8 text-[16px] text-[#F2F3F5] outline-none focus:outline-none focus-visible:outline-none sm:text-xs"
+                >
+                  <option value="default">Default order</option>
+                  <option value="locked-first">Locked first</option>
+                  <option value="rarest">Rarest first</option>
+                  <option value="points">Highest points</option>
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A4AAB4]"
+                  aria-hidden="true"
+                />
+              </div>
             </div>
           </div>
 
