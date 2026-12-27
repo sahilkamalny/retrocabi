@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { TrophyVisualKind } from '@/lib/trophy3d/geometry';
+import { isWebGLHardwareAvailable, TROPHY_SPOTLIGHT } from '@/lib/trophy3d/spotlights';
 import { ShelfLedge } from '@/components/ui/ShelfLedge';
 
 const HeroTrophyCanvas = dynamic(
@@ -15,21 +16,7 @@ const emptySubscribe = () => () => {};
 function canRunHeroWebGL(): boolean {
   if (typeof window === 'undefined') return false;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  if (conn?.saveData) return false;
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    if (!gl) return false;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    if (ext) {
-      const renderer = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '');
-      if (/swiftshader|llvmpipe|software/i.test(renderer)) return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  return isWebGLHardwareAvailable();
 }
 
 export interface ShowcasePiece {
@@ -44,46 +31,11 @@ export interface ShowcasePiece {
 }
 
 export const SHOWCASE_LINEUP: ShowcasePiece[] = [
-  {
-    kind: 'bronze',
-    label: 'Bronze',
-    sub: '0–5 pts',
-    color: 'text-[#BE8357]',
-    spotHex: '#BE8357',
-    spotRgb: '190, 131, 87',
-  },
-  {
-    kind: 'silver',
-    label: 'Silver',
-    sub: '6–24 pts',
-    color: 'text-[#BAC3CF]',
-    spotHex: '#C8CFD9',
-    spotRgb: '200, 207, 217',
-  },
-  {
-    kind: 'gold',
-    label: 'Gold',
-    sub: '25+ pts',
-    color: 'text-[#DCB65D]',
-    spotHex: '#DCB65D',
-    spotRgb: '220, 182, 93',
-  },
-  {
-    kind: 'platinum',
-    label: 'Platinum',
-    sub: '100% Casual',
-    color: 'text-[#E8F1FF]',
-    spotHex: '#DCE8F7',
-    spotRgb: '220, 232, 247',
-  },
-  {
-    kind: 'sapphire',
-    label: 'Sapphire',
-    sub: '100% Hardcore',
-    color: 'text-[#5499F0]',
-    spotHex: '#2B7AE2',
-    spotRgb: '43, 122, 226',
-  },
+  { kind: 'bronze', label: 'Bronze', sub: '0–5 pts', color: 'text-[#BE8357]', spotHex: TROPHY_SPOTLIGHT.bronze.hex, spotRgb: TROPHY_SPOTLIGHT.bronze.rgb },
+  { kind: 'silver', label: 'Silver', sub: '6–24 pts', color: 'text-[#BAC3CF]', spotHex: TROPHY_SPOTLIGHT.silver.hex, spotRgb: TROPHY_SPOTLIGHT.silver.rgb },
+  { kind: 'gold', label: 'Gold', sub: '25+ pts', color: 'text-[#DCB65D]', spotHex: TROPHY_SPOTLIGHT.gold.hex, spotRgb: TROPHY_SPOTLIGHT.gold.rgb },
+  { kind: 'platinum', label: 'Platinum', sub: '100% Casual', color: 'text-[#E8F1FF]', spotHex: TROPHY_SPOTLIGHT.platinum.hex, spotRgb: TROPHY_SPOTLIGHT.platinum.rgb },
+  { kind: 'sapphire', label: 'Sapphire', sub: '100% Hardcore', color: 'text-[#5499F0]', spotHex: TROPHY_SPOTLIGHT.sapphire.hex, spotRgb: TROPHY_SPOTLIGHT.sapphire.rgb },
 ];
 
 export function HeroTrophyShowcase() {
@@ -255,17 +207,17 @@ export function HeroTrophyShowcase() {
             </div>
           )}
 
-          {/* Clean invisible hover/focus hit targets aligned 1:1 with the 5 trophy columns */}
+          {/* Clean non-clickable hover/focus zones aligned 1:1 with the 5 trophy columns */}
           <div className="absolute inset-x-4 inset-y-0 z-20 grid grid-cols-5 sm:inset-x-8">
             {SHOWCASE_LINEUP.map((piece, idx) => (
-              <button
+              <div
                 key={`hit-${piece.kind}`}
-                type="button"
+                tabIndex={0}
                 aria-label={`${piece.label} (${piece.sub})`}
                 onMouseEnter={() => setHoveredIndex(idx)}
                 onFocus={() => setHoveredIndex(idx)}
                 onBlur={() => setHoveredIndex((prev) => (prev === idx ? null : prev))}
-                className="h-full w-full cursor-pointer bg-transparent focus-visible:outline-none"
+                className="h-full w-full cursor-default bg-transparent focus-visible:outline-none"
               />
             ))}
           </div>
@@ -279,7 +231,7 @@ export function HeroTrophyShowcase() {
             return (
               <div
                 key={`lbl-${piece.kind}`}
-                className="min-w-0 cursor-pointer select-none"
+                className="min-w-0 cursor-default select-none"
                 onMouseEnter={() => setHoveredIndex(idx)}
               >
                 <span

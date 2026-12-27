@@ -1711,7 +1711,7 @@ export function ShelfClient({
                                             <div
                                               className={`trophy-contact-shadow ${
                                                 displayKind === 'beaten-hardcore' || displayKind === 'beaten-casual'
-                                                  ? 'h-[8px] w-[48%]'
+                                                  ? 'h-[8px] w-[38%]'
                                                   : 'h-[9px] w-[60%] sm:h-[10px]'
                                               }`}
                                               aria-hidden="true"

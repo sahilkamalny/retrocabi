@@ -147,21 +147,21 @@ async function render3DTrophies(): Promise<void> {
       await sharp(pngBuf).webp({ quality: 92, alphaQuality: 96 }).toFile(join(TROPHY_OUT, `${kind}.webp`));
 
       // Optically centered, tightly-trimmed 128x128 icon for inline placement next to text.
-      // A 5-point star pointing up has 1 top spike (+R) and 2 bottom legs (-0.809R), so its
-      // true hub center (where all 10 facets meet) sits ~5.3% above the bbox midpoint.
-      // Shift star icons up slightly so the glowing apex hub sits dead-on the 50% midline!
+      // A 5-point star has ~2x the visual ink density of a narrow chalice, so scale stars to
+      // 86x86 inside 128x128 (vs 112x112 for chalices) for cohesive designer-grade balance.
+      // Also shift up 4px so the star's true 10-facet apex hub sits dead-on the 50% midline!
       const isStar = kind === 'beaten-casual' || kind === 'beaten-hardcore';
       const trimmed = await sharp(pngBuf).trim().toBuffer();
       const iconBuf = await sharp(trimmed)
-        .resize(isStar ? 108 : 112, isStar ? 108 : 112, {
+        .resize(isStar ? 86 : 112, isStar ? 86 : 112, {
           fit: 'contain',
           background: { r: 0, g: 0, b: 0, alpha: 0 },
         })
         .extend({
-          top: isStar ? 3 : 8,
-          bottom: isStar ? 17 : 8,
-          left: isStar ? 10 : 8,
-          right: isStar ? 10 : 8,
+          top: isStar ? 17 : 8,
+          bottom: isStar ? 25 : 8,
+          left: isStar ? 21 : 8,
+          right: isStar ? 21 : 8,
           background: { r: 0, g: 0, b: 0, alpha: 0 },
         })
         .png()

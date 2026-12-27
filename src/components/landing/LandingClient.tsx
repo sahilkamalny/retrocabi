@@ -110,7 +110,10 @@ export function LandingClient({
           )}
 
           <h1 className="text-[clamp(2.1rem,4.6vw,3.6rem)] font-semibold leading-[1.06] tracking-[-0.035em] text-[#F2F3F5]">
-            RetroAchievements, displayed.
+            RetroAchievements,{' '}
+            <span className="bg-gradient-to-r from-[#DCE8F7] via-[#9FB6DA] to-[#5499F0] bg-clip-text text-transparent">
+              displayed.
+            </span>
           </h1>
           <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[#A4AAB4] sm:text-[17px]">
             Enter a username to view trophies, progress, and full game lists.

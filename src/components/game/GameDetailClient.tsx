@@ -164,6 +164,9 @@ export function GameDetailClient({
     });
     const sorted = [...list];
     switch (achSort) {
+      case 'earned-first':
+        sorted.sort((a, b) => Number(b.earned) - Number(a.earned) || a.displayOrder - b.displayOrder);
+        break;
       case 'locked-first':
         sorted.sort((a, b) => Number(a.earned) - Number(b.earned) || a.displayOrder - b.displayOrder);
         break;
@@ -546,6 +549,7 @@ export function GameDetailClient({
                   className="h-9 appearance-none rounded-md border border-white/12 bg-[#17191D] pl-3 pr-8 text-[16px] text-[#F2F3F5] outline-none focus:outline-none focus-visible:outline-none sm:text-xs"
                 >
                   <option value="default">Default order</option>
+                  <option value="earned-first">Earned first</option>
                   <option value="locked-first">Locked first</option>
                   <option value="rarest">Rarest first</option>
                   <option value="points">Highest points</option>

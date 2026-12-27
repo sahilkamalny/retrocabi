@@ -31,8 +31,8 @@ export const TROPHY_SPECS = {
     plinthHeight: 0.26,
   },
   star: {
-    height: 1.38,
-    floatOffsetY: 0.22,
+    height: 1.04,
+    floatOffsetY: 0.36,
   },
   grand: {
     height: 2.28,
@@ -356,8 +356,17 @@ export function buildTrophyGroup(kind: TrophyVisualKind): {
     const starMesh = new THREE.Mesh(starGeo, mats.primary);
     group.add(starMesh);
 
-    normalizeHeightAndFloor(group, TROPHY_SPECS.star.height);
-    // Elevate gracefully above y=0 so the base-less star hovers crisply above the shelf ledge
+    // Uniformly scale X/Y/Z so the 5-point star stays strictly regular (never squashed!)
+    group.updateMatrixWorld(true);
+    const rawBox = new THREE.Box3().setFromObject(group);
+    const rawHeight = rawBox.max.y - rawBox.min.y;
+    if (rawHeight > 0.001) {
+      group.scale.setScalar(TROPHY_SPECS.star.height / rawHeight);
+      group.updateMatrixWorld(true);
+    }
+    const scaledBox = new THREE.Box3().setFromObject(group);
+    group.position.y -= scaledBox.min.y;
+    // Elevate gracefully above y=0 so the base-less star hovers centered beside chalices
     group.position.y += TROPHY_SPECS.star.floatOffsetY;
     group.updateMatrixWorld(true);
 

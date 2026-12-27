@@ -364,5 +364,5 @@ export interface UserPreferences extends AccountPreferences {
   defaultView: 'grid' | 'list';
   defaultGroup: 'console' | 'year' | 'none';
   defaultMode: 'all' | 'hardcore' | 'casual';
-  achDefaultSort: 'default' | 'locked-first' | 'rarest' | 'points';
+  achDefaultSort: 'default' | 'earned-first' | 'locked-first' | 'rarest' | 'points';
 }

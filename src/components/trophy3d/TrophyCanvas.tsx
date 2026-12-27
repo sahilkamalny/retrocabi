@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { buildTrophyGroup, type TrophyVisualKind } from '@/lib/trophy3d/geometry';
+import { isWebGLHardwareAvailable, TROPHY_SPOTLIGHT } from '@/lib/trophy3d/spotlights';
 
 const emptySubscribe = () => () => {};
 
@@ -36,21 +37,27 @@ function MatchingStudioEnvironment() {
 
 function TrophyModel({
   kind,
-  tiltRef,
+  hoveredRef,
   draggingRef,
   reducedMotion,
   onFirstFrame,
 }: {
   kind: TrophyVisualKind;
-  tiltRef: React.MutableRefObject<{ x: number; y: number }>;
+  hoveredRef: React.MutableRefObject<boolean>;
   draggingRef: React.MutableRefObject<boolean>;
   reducedMotion: boolean;
   onFirstFrame?: () => void;
 }) {
   const { invalidate } = useThree();
-  const modelRef = useRef<THREE.Group | null>(null);
+  const outerRef = useRef<THREE.Group | null>(null);
+  const spinRef = useRef<THREE.Group | null>(null);
+  const lightRef = useRef<THREE.PointLight | null>(null);
+  const velYRef = useRef(0);
+  const posYRef = useRef(0);
   const firstFrameRef = useRef(false);
+
   const { group, dispose } = useMemo(() => buildTrophyGroup(kind), [kind]);
+  const spotColor = useMemo(() => new THREE.Color(TROPHY_SPOTLIGHT[kind].hex), [kind]);
 
   useEffect(() => {
     firstFrameRef.current = false;
@@ -60,52 +67,70 @@ function TrophyModel({
     };
   }, [dispose, invalidate]);
 
-  // Ref-driven subtle hover tilt when NOT dragging OrbitControls (zero React re-renders)
-  useFrame((_, delta) => {
+  // Continuous clockwise spin + spring hover bounce + exact-color overhead spotlight
+  // (pauses spin seamlessly while dragging OrbitControls or under prefers-reduced-motion)
+  useFrame((_, rawDelta) => {
     if (!firstFrameRef.current) {
       firstFrameRef.current = true;
       onFirstFrame?.();
     }
-    const obj = modelRef.current;
-    if (!obj || reducedMotion) return;
-    const step = Math.min(1, delta * 8);
-    const targetX = draggingRef.current ? 0 : tiltRef.current.y * 0.08;
-    const targetY = draggingRef.current ? 0 : tiltRef.current.x * 0.16;
-    const dx = targetX - obj.rotation.x;
-    const dy = targetY - obj.rotation.y;
-    if (Math.abs(dx) > 0.0008 || Math.abs(dy) > 0.0008) {
-      obj.rotation.x += dx * step;
-      obj.rotation.y += dy * step;
-      invalidate();
+    const delta = Math.min(rawDelta, 0.05);
+    let needsNextFrame = false;
+
+    const isHovered = hoveredRef.current;
+
+    if (!reducedMotion && !draggingRef.current && spinRef.current) {
+      const speed = isHovered ? 0.85 : 0.42;
+      spinRef.current.rotation.y -= delta * speed;
+      needsNextFrame = true;
     }
+
+    if (outerRef.current) {
+      const targetY = !reducedMotion && isHovered && !draggingRef.current ? 0.14 : 0;
+      const stiffness = 210;
+      const damping = 16;
+      const accel = (targetY - posYRef.current) * stiffness - velYRef.current * damping;
+      velYRef.current += accel * delta;
+      posYRef.current += velYRef.current * delta;
+      outerRef.current.position.y = -1.08 + posYRef.current;
+      if (Math.abs(targetY - posYRef.current) > 0.001 || Math.abs(velYRef.current) > 0.002) {
+        needsNextFrame = true;
+      }
+    }
+
+    if (lightRef.current) {
+      const targetIntensity = isHovered ? 16 : 0;
+      const next =
+        lightRef.current.intensity +
+        (targetIntensity - lightRef.current.intensity) * Math.min(1, delta * 9);
+      lightRef.current.intensity = Math.abs(targetIntensity - next) < 0.02 ? targetIntensity : next;
+      if (Math.abs(targetIntensity - lightRef.current.intensity) > 0.02) {
+        needsNextFrame = true;
+      }
+    }
+
+    if (needsNextFrame) invalidate();
   });
 
   // Outer group applies the camera-target offset (-1.08) so inner group.position.y
-  // (e.g. +0.22 floatOffsetY for base-less stars) is NEVER overwritten!
+  // (e.g. +0.36 floatOffsetY for proportional base-less stars) is NEVER overwritten!
   return (
-    <group ref={modelRef} position={[0, -1.08, 0]}>
-      <primitive object={group} />
+    <group>
+      <pointLight
+        ref={lightRef}
+        color={spotColor}
+        position={[0, 2.2, 1.5]}
+        distance={8}
+        decay={1.7}
+        intensity={0}
+      />
+      <group ref={outerRef} position={[0, -1.08, 0]}>
+        <group ref={spinRef}>
+          <primitive object={group} />
+        </group>
+      </group>
     </group>
   );
-}
-
-function isSoftwareOrLowData(): boolean {
-  if (typeof window === 'undefined') return true;
-  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  if (conn?.saveData) return true;
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    if (!gl) return true;
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    if (ext) {
-      const renderer = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '');
-      if (/swiftshader|llvmpipe|software/i.test(renderer)) return true;
-    }
-    return false;
-  } catch {
-    return true;
-  }
 }
 
 export interface TrophyCanvasProps {
@@ -114,13 +139,10 @@ export interface TrophyCanvasProps {
   className?: string;
   onStatusChange?: (status: 'live' | 'fallback') => void;
   onFirstFrame?: () => void;
+  onHoverChange?: (hovered: boolean) => void;
 }
 
-function InvalidateBridge({
-  register,
-}: {
-  register: (fn: () => void) => void;
-}) {
+function InvalidateBridge({ register }: { register: (fn: () => void) => void }) {
   const { invalidate } = useThree();
   useEffect(() => {
     register(invalidate);
@@ -128,9 +150,16 @@ function InvalidateBridge({
   return null;
 }
 
-export function TrophyCanvas({ kind, label, className, onStatusChange, onFirstFrame }: TrophyCanvasProps) {
+export function TrophyCanvas({
+  kind,
+  label,
+  className,
+  onStatusChange,
+  onFirstFrame,
+  onHoverChange,
+}: TrophyCanvasProps) {
   const [contextLost, setContextLost] = useState(false);
-  const tiltRef = useRef({ x: 0, y: 0 });
+  const hoveredRef = useRef(false);
   const draggingRef = useRef(false);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const invalidateRef = useRef<() => void>(() => {});
@@ -141,30 +170,16 @@ export function TrophyCanvas({ kind, label, className, onStatusChange, onFirstFr
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     () => false,
   );
+  // Memoized probe releases its temporary context immediately so re-renders never exhaust WebGL limits
   const webglReady = useSyncExternalStore(
     emptySubscribe,
-    () => !isSoftwareOrLowData(),
+    () => isWebGLHardwareAvailable(),
     () => false,
   );
 
   useEffect(() => {
     onStatusChange?.(contextLost || !webglReady ? 'fallback' : 'live');
   }, [contextLost, webglReady, onStatusChange]);
-
-  // Device orientation tilt updates ref directly (zero React re-renders!)
-  useEffect(() => {
-    if (reducedMotion || !webglReady) return;
-    const onOrientation = (e: DeviceOrientationEvent) => {
-      if (draggingRef.current) return;
-      const gamma = Math.max(-25, Math.min(25, e.gamma ?? 0)) / 25;
-      const beta = Math.max(-25, Math.min(25, (e.beta ?? 45) - 45)) / 25;
-      tiltRef.current.x = gamma;
-      tiltRef.current.y = beta;
-      invalidateRef.current();
-    };
-    window.addEventListener('deviceorientation', onOrientation, { passive: true });
-    return () => window.removeEventListener('deviceorientation', onOrientation);
-  }, [reducedMotion, webglReady]);
 
   if (contextLost || !webglReady) {
     return (
@@ -182,16 +197,14 @@ export function TrophyCanvas({ kind, label, className, onStatusChange, onFirstFr
     <div
       ref={containerRef}
       className={`relative h-full w-full cursor-grab touch-none active:cursor-grabbing ${className ?? ''}`}
-      onPointerMove={(e) => {
-        if (reducedMotion || draggingRef.current || !containerRef.current) return;
-        const rect = containerRef.current.getBoundingClientRect();
-        tiltRef.current.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-        tiltRef.current.y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
+      onPointerEnter={() => {
+        hoveredRef.current = true;
+        onHoverChange?.(true);
         invalidateRef.current();
       }}
       onPointerLeave={() => {
-        tiltRef.current.x = 0;
-        tiltRef.current.y = 0;
+        hoveredRef.current = false;
+        onHoverChange?.(false);
         invalidateRef.current();
       }}
       onDoubleClick={() => {
@@ -235,7 +248,7 @@ export function TrophyCanvas({ kind, label, className, onStatusChange, onFirstFr
 
         <TrophyModel
           kind={kind}
-          tiltRef={tiltRef}
+          hoveredRef={hoveredRef}
           draggingRef={draggingRef}
           reducedMotion={reducedMotion}
           onFirstFrame={onFirstFrame}
@@ -251,8 +264,6 @@ export function TrophyCanvas({ kind, label, className, onStatusChange, onFirstFr
           maxPolarAngle={Math.PI * 0.62}
           onStart={() => {
             draggingRef.current = true;
-            tiltRef.current.x = 0;
-            tiltRef.current.y = 0;
             invalidateRef.current();
           }}
           onEnd={() => {
