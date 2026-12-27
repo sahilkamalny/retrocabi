@@ -284,7 +284,7 @@ export function CompareClient({
                   <ul className="mt-3 divide-y divide-white/[0.05]">
                     {comparison.aUniqueMasteries.map((t) => (
                       <li key={t.gameId} className="flex items-center gap-3 py-2.5 text-xs">
-                        <img src="/trophies/icons/sapphire.webp" alt="" className="h-6 w-6 shrink-0 object-contain" />
+                        <img src="/trophies/icons/sapphire.webp?v=9" alt="" className="h-6 w-6 shrink-0 object-contain" />
                         <div className="min-w-0">
                           <Link
                             href={`/u/${encodeURIComponent(comparison.a.username)}/game/${t.gameId}`}
@@ -310,7 +310,7 @@ export function CompareClient({
                   <ul className="mt-3 divide-y divide-white/[0.05]">
                     {comparison.bUniqueMasteries.map((t) => (
                       <li key={t.gameId} className="flex items-center gap-3 py-2.5 text-xs">
-                        <img src="/trophies/icons/sapphire.webp" alt="" className="h-6 w-6 shrink-0 object-contain" />
+                        <img src="/trophies/icons/sapphire.webp?v=9" alt="" className="h-6 w-6 shrink-0 object-contain" />
                         <div className="min-w-0">
                           <Link
                             href={`/u/${encodeURIComponent(comparison.b.username)}/game/${t.gameId}`}

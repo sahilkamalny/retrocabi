@@ -288,7 +288,7 @@ export function StatsClient({
                   className="group flex items-center gap-3.5 border-b border-white/[0.06] pb-3.5 transition hover:border-white/25"
                 >
                   <img
-                    src={`/trophies/icons/${m.trophyKind}.webp`}
+                    src={`/trophies/icons/${m.trophyKind}.webp?v=9`}
                     alt=""
                     className="h-9 w-9 shrink-0 object-contain"
                   />

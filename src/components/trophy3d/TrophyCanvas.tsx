@@ -116,7 +116,7 @@ function TrophyModel({
   });
 
   // Outer group applies the camera-target offset (-1.08) so inner group.position.y
-  // (e.g. +0.36 floatOffsetY for proportional base-less stars) is NEVER overwritten!
+  // (e.g. +0.50 floatOffsetY for proportional base-less stars) is NEVER overwritten!
   return (
     <group>
       <pointLight
@@ -188,7 +188,7 @@ export function TrophyCanvas({
     return (
       <div className={`relative flex h-full w-full flex-col items-center justify-end ${className ?? ''}`}>
         <img
-          src={`/trophies/${kind}.webp`}
+          src={`/trophies/${kind}.webp?v=9`}
           alt={label}
           className="h-full w-auto object-contain object-bottom"
         />

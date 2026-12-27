@@ -20,7 +20,7 @@ export interface TrophyMaterialSet {
  * - Standard plinth tier (bronze, silver, gold):
  *     IDENTICAL height (1.750) & round plinth (r=0.560, h=0.260)
  * - Floating star tier (beaten-casual silver star, beaten-hardcore gold star):
- *     NO base/plinth — sculpted 10-facet floating 3D 5-point star (height 1.380, centered above y=0.20)
+ *     NO base/plinth — sculpted 10-facet floating 3D 5-point star (height 1.040, floatOffsetY 0.500)
  * - Grand mastery tier (platinum = 100% Casual, sapphire = 100% Hardcore):
  *     IDENTICAL grand orbital silhouette, height (2.280) & round plinth (r=0.660, h=0.310)
  */
@@ -32,7 +32,7 @@ export const TROPHY_SPECS = {
   },
   star: {
     height: 1.04,
-    floatOffsetY: 0.36,
+    floatOffsetY: 0.5,
   },
   grand: {
     height: 2.28,

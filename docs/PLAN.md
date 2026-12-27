@@ -32,8 +32,8 @@ Models are **code-authored 3D geometry first**, then photographed offscreen into
 | `bronze` | `standard` | `1.750` | `0.56` | `0.26` | Fluted goblet cup, brushed bronze (`#BE8357`) — achievements 0–5 pts |
 | `silver` | `standard` | `1.750` | `0.56` | `0.26` | Fluted goblet cup, satin silver (`#BAC3CF`) — achievements 6–24 pts |
 | `gold` | `standard` | `1.750` | `0.56` | `0.26` | Twin-handled chalice cup, warm gold (`#DCB65D`) — achievements 25+ pts |
-| `beaten-casual` | `star` | `1.040` | *none* | *none* | Base-less floating 10-facet satin-silver 5-point Star (`#BFC9D6`/`#E3EAF2`, uniform scale `w: 1.09`, `y = 0.36`) — beaten Casual |
-| `beaten-hardcore` | `star` | `1.040` | *none* | *none* | Identical base-less floating 10-facet brushed-gold 5-point Star (`#DEB85F`/`#F2DA96`, uniform scale `w: 1.09`, `y = 0.36`) — beaten Hardcore |
+| `beaten-casual` | `star` | `1.040` | *none* | *none* | Base-less floating 10-facet satin-silver 5-point Star (`#BFC9D6`/`#E3EAF2`, uniform scale `w: 1.09`, `y = 0.50`) — beaten Casual |
+| `beaten-hardcore` | `star` | `1.040` | *none* | *none* | Identical base-less floating 10-facet brushed-gold 5-point Star (`#DEB85F`/`#F2DA96`, uniform scale `w: 1.09`, `y = 0.50`) — beaten Hardcore |
 | `platinum` | `grand` | `2.280` | `0.66` | `0.31` | Spire chalice + orbital collar, opalescent crystal-ice (`#DCE8F7`/`#EFF6FF`, `iridescence: 1.0`, `clearcoat: 1.0`) — 100% Casual mastery |
 | `sapphire` | `grand` | `2.280` | `0.66` | `0.31` | Identical grand silhouette, jewel-grade royal-cobalt (`#2B7AE2`/`#5AA4F8`, `iridescence: 0.65–0.72`, `clearcoat: 1.0`) — 100% Hardcore mastery |
 

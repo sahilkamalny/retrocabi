@@ -94,7 +94,7 @@ export function HeroTrophyShowcase() {
             return (
               <div key={`beam-${piece.kind}`} className="relative h-full w-full overflow-visible">
                 <img
-                  src={`/trophies/spotlights/${piece.kind}.webp`}
+                  src={`/trophies/spotlights/${piece.kind}.webp?v=9`}
                   alt=""
                   width={260}
                   height={200}
@@ -119,7 +119,7 @@ export function HeroTrophyShowcase() {
               return (
                 <div key={`pool-${piece.kind}`} className="relative flex justify-center">
                   <img
-                    src={`/trophies/spotlights/pool-${piece.kind}.webp`}
+                    src={`/trophies/spotlights/pool-${piece.kind}.webp?v=9`}
                     alt=""
                     width={200}
                     height={34}
@@ -157,7 +157,7 @@ export function HeroTrophyShowcase() {
             {SHOWCASE_LINEUP.map((piece, idx) => (
               <div key={piece.kind} className="relative flex h-full items-end justify-center">
                 <img
-                  src={`/trophies/${piece.kind}.webp`}
+                  src={`/trophies/${piece.kind}.webp?v=9`}
                   alt={`${piece.label} trophy`}
                   width={220}
                   height={220}

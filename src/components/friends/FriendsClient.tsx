@@ -243,7 +243,7 @@ export function FriendsClient({ signInEnabled }: { signInEnabled: boolean }) {
                             className="flex items-center gap-2.5 rounded-lg border border-white/[0.06] bg-[#17191D] p-2.5 transition hover:border-white/[0.16]"
                           >
                             {t.trophyKind ? (
-                              <img src={`/trophies/icons/${t.trophyKind}.webp`} alt="" className="h-7 w-7 shrink-0 object-contain" />
+                              <img src={`/trophies/icons/${t.trophyKind}.webp?v=9`} alt="" className="h-7 w-7 shrink-0 object-contain" />
                             ) : null}
                             <div className="min-w-0">
                               <p className="truncate text-xs font-medium text-[#F2F3F5]">{t.title}</p>

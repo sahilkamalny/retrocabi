@@ -1,16 +1,16 @@
-const CACHE_NAME = 'retrocabi-static-v8';
+const CACHE_NAME = 'retrocabi-static-v9';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/trophies/bronze.webp',
-  '/trophies/silver.webp',
-  '/trophies/gold.webp',
-  '/trophies/beaten-casual.webp',
-  '/trophies/beaten-hardcore.webp',
-  '/trophies/platinum.webp',
-  '/trophies/sapphire.webp',
+  '/trophies/bronze.webp?v=9',
+  '/trophies/silver.webp?v=9',
+  '/trophies/gold.webp?v=9',
+  '/trophies/beaten-casual.webp?v=9',
+  '/trophies/beaten-hardcore.webp?v=9',
+  '/trophies/platinum.webp?v=9',
+  '/trophies/sapphire.webp?v=9',
 ];
 
 self.addEventListener('install', (event) => {

@@ -68,7 +68,7 @@ export function LazyTrophyStage({
         {showLiveCanvas && (
           <div className="pointer-events-none absolute inset-x-0 -top-12 bottom-0 z-0" aria-hidden="true">
             <img
-              src={`/trophies/spotlights/${kind}.webp`}
+              src={`/trophies/spotlights/${kind}.webp?v=9`}
               alt=""
               width={260}
               height={200}
@@ -77,7 +77,7 @@ export function LazyTrophyStage({
               style={{ opacity: hovered3D ? 1 : 0 }}
             />
             <img
-              src={`/trophies/spotlights/pool-${kind}.webp`}
+              src={`/trophies/spotlights/pool-${kind}.webp?v=9`}
               alt=""
               width={200}
               height={34}
@@ -110,7 +110,7 @@ export function LazyTrophyStage({
           aria-label={`Inspect ${title} trophy in 3D`}
         >
           <img
-            src={`/trophies/${kind}.webp`}
+            src={`/trophies/${kind}.webp?v=9`}
             alt={`${label} trophy for ${title}`}
             width={256}
             height={256}

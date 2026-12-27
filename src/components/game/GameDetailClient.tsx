@@ -244,7 +244,7 @@ export function GameDetailClient({
           className="fixed inset-x-4 bottom-5 z-50 flex items-center justify-between gap-3 rounded-lg border border-white/14 bg-[#17191D] px-4 py-3 pb-safe shadow-[0_16px_40px_rgba(0,0,0,0.72)] sm:inset-x-auto sm:right-5 sm:bottom-5 sm:min-w-[280px]"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <img src="/trophies/icons/sapphire.webp" alt="" className="h-9 w-9 shrink-0 object-contain" />
+            <img src="/trophies/icons/sapphire.webp?v=9" alt="" className="h-9 w-9 shrink-0 object-contain" />
             <div className="min-w-0">
               <p className="text-[11px] font-medium text-[#5499F0]">Sapphire · Hardcore</p>
               <p className="truncate text-sm font-medium text-[#F2F3F5]">{detail.title}</p>
@@ -584,7 +584,7 @@ export function GameDetailClient({
                       <div className="flex h-14 w-14 items-center justify-center rounded-sm bg-[#17191D]">
                         {ach.earned ? (
                           <img
-                            src={`/trophies/icons/${ach.tier}.webp`}
+                            src={`/trophies/icons/${ach.tier}.webp?v=9`}
                             alt={`${ach.tier} trophy earned`}
                             width={48}
                             height={48}
@@ -607,7 +607,7 @@ export function GameDetailClient({
                       <span className={`inline-flex items-center gap-1 text-[11px] font-medium capitalize leading-none ${TIER_DOT[ach.tier]}`}>
                         {ach.earned && showingRealBadge && (
                           <img
-                            src={`/trophies/icons/${ach.tier}.webp`}
+                            src={`/trophies/icons/${ach.tier}.webp?v=9`}
                             alt=""
                             width={14}
                             height={14}

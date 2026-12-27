@@ -1307,7 +1307,7 @@ export function ShelfClient({
                   >
                     <p className={`inline-flex items-center gap-1.5 text-xl font-semibold tracking-[-0.02em] ${c.color}`}>
                       <img
-                        src={`/trophies/icons/${c.kind}.webp`}
+                        src={`/trophies/icons/${c.kind}.webp?v=9`}
                         alt=""
                         width={22}
                         height={22}
@@ -1354,7 +1354,7 @@ export function ShelfClient({
                     >
                       {displayKind ? (
                         <img
-                          src={`/trophies/icons/${displayKind}.webp`}
+                          src={`/trophies/icons/${displayKind}.webp?v=9`}
                           alt=""
                           width={28}
                           height={28}
@@ -1516,7 +1516,7 @@ export function ShelfClient({
             <>
               {filteredTrophies.length === 0 ? (
                 <div className="py-20 text-center">
-                  <img src="/trophies/sapphire.webp" alt="" className="mx-auto h-24 w-24 object-contain opacity-45" />
+                  <img src="/trophies/sapphire.webp?v=9" alt="" className="mx-auto h-24 w-24 object-contain opacity-45" />
                   <p className="mt-4 text-base font-medium text-[#F2F3F5]">
                     {effectiveTab === 'mastered'
                       ? 'No mastery accolades yet'
@@ -1625,7 +1625,7 @@ export function ShelfClient({
                                     <div className="flex shrink-0 items-center gap-2">
                                       {displayKind ? (
                                         <img
-                                          src={`/trophies/icons/${displayKind}.webp`}
+                                          src={`/trophies/icons/${displayKind}.webp?v=9`}
                                           alt=""
                                           width={22}
                                           height={22}
@@ -1738,7 +1738,7 @@ export function ShelfClient({
                                               aria-hidden="true"
                                             />
                                             <img
-                                              src={`/trophies/${displayKind}.webp`}
+                                              src={`/trophies/${displayKind}.webp?v=9`}
                                               alt=""
                                               width={110}
                                               height={110}
@@ -1877,7 +1877,7 @@ export function ShelfClient({
                         </div>
                         {displayKind ? (
                           <img
-                            src={`/trophies/icons/${displayKind}.webp`}
+                            src={`/trophies/icons/${displayKind}.webp?v=9`}
                             alt=""
                             width={24}
                             height={24}
@@ -1975,7 +1975,7 @@ export function ShelfClient({
                       </div>
                       {displayKind ? (
                         <img
-                          src={`/trophies/icons/${displayKind}.webp`}
+                          src={`/trophies/icons/${displayKind}.webp?v=9`}
                           alt=""
                           width={24}
                           height={24}

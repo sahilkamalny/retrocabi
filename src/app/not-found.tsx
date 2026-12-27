@@ -5,7 +5,7 @@ export default function NotFound() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-[#111214] px-6 py-16 text-center">
       <img
-        src="/trophies/sapphire.webp"
+        src="/trophies/sapphire.webp?v=9"
         alt=""
         className="mb-6 h-32 w-32 object-contain opacity-45"
       />
