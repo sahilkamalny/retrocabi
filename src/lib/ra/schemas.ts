@@ -33,12 +33,12 @@ export const VisibleAwardSchema = z
   .object({
     AwardedAt: z.string(),
     AwardType: z.string(),
-    AwardData: z.number(),
-    AwardDataExtra: z.number().optional().default(0),
-    DisplayOrder: z.number().optional().default(0),
-    Title: z.string(),
-    ConsoleID: z.number(),
-    ConsoleName: z.string(),
+    AwardData: z.number().nullable().optional().transform((v) => v ?? 0),
+    AwardDataExtra: z.number().nullable().optional().transform((v) => v ?? 0),
+    DisplayOrder: z.number().nullable().optional().transform((v) => v ?? 0),
+    Title: z.string().nullable().optional().transform((v) => v ?? ''),
+    ConsoleID: z.number().nullable().optional().transform((v) => v ?? 0),
+    ConsoleName: z.string().nullable().optional().transform((v) => v ?? ''),
     ImageIcon: z.string().nullable().optional(),
     display_award_tier: z.unknown().optional(),
   })

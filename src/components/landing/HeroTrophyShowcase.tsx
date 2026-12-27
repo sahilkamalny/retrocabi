@@ -84,7 +84,7 @@ export function HeroTrophyShowcase() {
         className="relative"
         onMouseLeave={() => setHover(null)}
       >
-        {/* Previous royal feathered descending volumetric spotlight beams (GPU-cached opacity) */}
+        {/* Pre-baked volumetric spotlight beams (pixel-for-pixel identical; 0 live CSS blur/mask/clip-path cost!) */}
         <div
           className="pointer-events-none absolute inset-x-0 -top-12 bottom-0 z-0 grid grid-cols-5 px-4 sm:px-8"
           aria-hidden="true"
@@ -93,38 +93,14 @@ export function HeroTrophyShowcase() {
             const active = hoveredIndex === idx;
             return (
               <div key={`beam-${piece.kind}`} className="relative h-full w-full overflow-visible">
-                {/* Wide atmospheric outer cone */}
-                <div
-                  className="absolute inset-x-[-40%] -top-6 bottom-0 transition-opacity duration-200 ease-out will-change-[opacity]"
-                  style={{
-                    opacity: active ? 1 : 0,
-                    filter: 'blur(22px)',
-                    background: `radial-gradient(ellipse 46% 68% at 50% 42%, rgba(${piece.spotRgb}, 0.28) 0%, rgba(${piece.spotRgb}, 0.14) 42%, rgba(${piece.spotRgb}, 0.04) 72%, transparent 100%)`,
-                    maskImage: 'linear-gradient(180deg, transparent 0%, black 26%, black 82%, transparent 100%)',
-                    WebkitMaskImage: 'linear-gradient(180deg, transparent 0%, black 26%, black 82%, transparent 100%)',
-                  }}
-                />
-                {/* Focused descending inner light beam (blur wraps clipPath so diagonal edges feather cleanly) */}
-                <div
-                  className="pointer-events-none absolute inset-x-[-28%] -top-2 bottom-2 transition-opacity duration-200 ease-out will-change-[opacity]"
-                  style={{ opacity: active ? 0.92 : 0, filter: 'blur(16px)' }}
-                >
-                  <div
-                    className="h-full w-full"
-                    style={{
-                      clipPath: 'polygon(36% 0%, 64% 0%, 94% 100%, 6% 100%)',
-                      background: `linear-gradient(180deg, transparent 0%, rgba(${piece.spotRgb}, 0.36) 20%, rgba(${piece.spotRgb}, 0.2) 56%, rgba(${piece.spotRgb}, 0.06) 88%, transparent 100%)`,
-                    }}
-                  />
-                </div>
-                {/* Core glow halo directly behind the trophy body */}
-                <div
-                  className="absolute inset-x-[-10%] bottom-4 top-[34%] transition-opacity duration-200 ease-out will-change-[opacity]"
-                  style={{
-                    opacity: active ? 1 : 0,
-                    filter: 'blur(10px)',
-                    background: `radial-gradient(ellipse 48% 46% at 50% 58%, rgba(${piece.spotRgb}, 0.32) 0%, rgba(${piece.spotRgb}, 0.08) 58%, transparent 82%)`,
-                  }}
+                <img
+                  src={`/trophies/spotlights/${piece.kind}.webp`}
+                  alt=""
+                  width={260}
+                  height={200}
+                  decoding="async"
+                  className="pointer-events-none absolute inset-x-[-48%] -top-6 bottom-0 h-[calc(100%+24px)] w-[196%] max-w-none select-none object-fill transition-opacity duration-200 ease-out will-change-[opacity]"
+                  style={{ opacity: active ? 1 : 0 }}
                 />
               </div>
             );
@@ -142,13 +118,14 @@ export function HeroTrophyShowcase() {
               const active = hoveredIndex === idx;
               return (
                 <div key={`pool-${piece.kind}`} className="relative flex justify-center">
-                  <div
-                    className="h-[16px] w-[78%] rounded-full transition-opacity duration-200 ease-out will-change-[opacity] sm:h-[20px]"
-                    style={{
-                      opacity: active ? 1 : 0,
-                      filter: 'blur(4px)',
-                      background: `radial-gradient(ellipse at center, rgba(${piece.spotRgb}, 0.72) 0%, rgba(${piece.spotRgb}, 0.24) 50%, transparent 78%)`,
-                    }}
+                  <img
+                    src={`/trophies/spotlights/pool-${piece.kind}.webp`}
+                    alt=""
+                    width={200}
+                    height={34}
+                    decoding="async"
+                    className="pointer-events-none h-[24px] w-[96%] max-w-none select-none object-fill transition-opacity duration-200 ease-out will-change-[opacity] sm:h-[30px]"
+                    style={{ opacity: active ? 1 : 0 }}
                   />
                 </div>
               );

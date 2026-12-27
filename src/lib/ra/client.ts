@@ -423,12 +423,12 @@ export async function getProfileShelf(handle: string): Promise<ProfileShelfPaylo
   const visibleAwards = awardsRes.data.VisibleUserAwards.map((a) => ({
     AwardedAt: a.AwardedAt,
     AwardType: a.AwardType,
-    AwardData: a.AwardData,
-    AwardDataExtra: a.AwardDataExtra,
-    DisplayOrder: a.DisplayOrder,
-    Title: a.Title,
-    ConsoleID: a.ConsoleID,
-    ConsoleName: a.ConsoleName,
+    AwardData: a.AwardData ?? 0,
+    AwardDataExtra: a.AwardDataExtra ?? 0,
+    DisplayOrder: a.DisplayOrder ?? 0,
+    Title: a.Title ?? '',
+    ConsoleID: a.ConsoleID ?? 0,
+    ConsoleName: a.ConsoleName ?? '',
     ImageIcon: a.ImageIcon ?? null,
   }));
 

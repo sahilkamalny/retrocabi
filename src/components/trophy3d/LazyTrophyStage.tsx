@@ -4,7 +4,6 @@ import dynamic from 'next/dynamic';
 import { useCallback, useState } from 'react';
 import { Rotate3d, X } from 'lucide-react';
 import type { TrophyVisualKind } from '@/lib/trophy3d/geometry';
-import { TROPHY_SPOTLIGHT } from '@/lib/trophy3d/spotlights';
 import { LocalTime } from '@/components/ui/LocalTime';
 import { ShelfLedge } from '@/components/ui/ShelfLedge';
 
@@ -61,43 +60,30 @@ export function LazyTrophyStage({
 
   const showLiveCanvas = live && canvasStatus === 'live' && canvasReady;
   const isFloatingStar = kind === 'beaten-hardcore' || kind === 'beaten-casual';
-  const spot = TROPHY_SPOTLIGHT[kind];
 
   return (
     <div className="relative flex w-full flex-col items-center">
       <div className={`relative z-10 -mb-[10px] w-full ${compact ? 'h-48' : 'h-60 sm:h-64'}`}>
-        {/* Previous royal feathered descending volumetric spotlight beam & glow pool */}
+        {/* Pre-baked volumetric spotlight beam & deck pool (pixel-for-pixel identical; 0 live blur cost!) */}
         {showLiveCanvas && (
           <div className="pointer-events-none absolute inset-x-0 -top-12 bottom-0 z-0" aria-hidden="true">
-            <div
-              className="absolute inset-x-[8%] -top-4 bottom-0 transition-opacity duration-200 ease-out will-change-[opacity]"
-              style={{
-                opacity: hovered3D ? 1 : 0,
-                filter: 'blur(22px)',
-                background: `radial-gradient(ellipse 52% 68% at 50% 48%, rgba(${spot.rgb}, 0.28) 0%, rgba(${spot.rgb}, 0.12) 45%, transparent 78%)`,
-                maskImage: 'linear-gradient(180deg, transparent 0%, black 24%, black 84%, transparent 100%)',
-                WebkitMaskImage: 'linear-gradient(180deg, transparent 0%, black 24%, black 84%, transparent 100%)',
-              }}
+            <img
+              src={`/trophies/spotlights/${kind}.webp`}
+              alt=""
+              width={260}
+              height={200}
+              decoding="async"
+              className="pointer-events-none absolute inset-x-[-18%] -top-4 bottom-0 h-[calc(100%+16px)] w-[136%] max-w-none select-none object-fill transition-opacity duration-200 ease-out will-change-[opacity]"
+              style={{ opacity: hovered3D ? 1 : 0 }}
             />
-            <div
-              className="absolute inset-x-[16%] -top-2 bottom-2 transition-opacity duration-200 ease-out will-change-[opacity]"
-              style={{ opacity: hovered3D ? 0.92 : 0, filter: 'blur(16px)' }}
-            >
-              <div
-                className="h-full w-full"
-                style={{
-                  clipPath: 'polygon(36% 0%, 64% 0%, 94% 100%, 6% 100%)',
-                  background: `linear-gradient(180deg, transparent 0%, rgba(${spot.rgb}, 0.36) 20%, rgba(${spot.rgb}, 0.2) 56%, rgba(${spot.rgb}, 0.06) 88%, transparent 100%)`,
-                }}
-              />
-            </div>
-            <div
-              className="absolute left-1/2 bottom-[2px] h-[16px] w-[58%] -translate-x-1/2 rounded-full transition-opacity duration-200 ease-out will-change-[opacity]"
-              style={{
-                opacity: hovered3D ? 1 : 0,
-                filter: 'blur(4px)',
-                background: `radial-gradient(ellipse at center, rgba(${spot.rgb}, 0.68) 0%, rgba(${spot.rgb}, 0.22) 52%, transparent 78%)`,
-              }}
+            <img
+              src={`/trophies/spotlights/pool-${kind}.webp`}
+              alt=""
+              width={200}
+              height={34}
+              decoding="async"
+              className="pointer-events-none absolute left-1/2 bottom-[0px] h-[24px] w-[72%] max-w-none -translate-x-1/2 select-none object-fill transition-opacity duration-200 ease-out will-change-[opacity]"
+              style={{ opacity: hovered3D ? 1 : 0 }}
             />
           </div>
         )}

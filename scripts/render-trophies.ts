@@ -5,9 +5,11 @@ import { chromium } from '@playwright/test';
 
 const TROPHY_OUT = join(process.cwd(), 'public/trophies');
 const TROPHY_ICON_OUT = join(process.cwd(), 'public/trophies/icons');
+const TROPHY_SPOTLIGHT_OUT = join(process.cwd(), 'public/trophies/spotlights');
 const ICON_OUT = join(process.cwd(), 'public/icons');
 mkdirSync(TROPHY_OUT, { recursive: true });
 mkdirSync(TROPHY_ICON_OUT, { recursive: true });
+mkdirSync(TROPHY_SPOTLIGHT_OUT, { recursive: true });
 mkdirSync(ICON_OUT, { recursive: true });
 
 async function generateAppIcons(): Promise<void> {
@@ -192,5 +194,55 @@ async function render3DTrophies(): Promise<void> {
   }
 }
 
+async function renderSpotlightTextures(): Promise<void> {
+  const { TROPHY_SPOTLIGHT } = await import('../src/lib/trophy3d/spotlights');
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const beamPage = await browser.newPage({ viewport: { width: 440, height: 340 }, deviceScaleFactor: 1 });
+    const poolPage = await browser.newPage({ viewport: { width: 280, height: 48 }, deviceScaleFactor: 1 });
+
+    for (const [kind, token] of Object.entries(TROPHY_SPOTLIGHT)) {
+      const rgb = token.rgb;
+      // Pixel-for-pixel pre-baked volumetric spotlight cone (replaces 3 live CSS blur/mask passes!)
+      await beamPage.setContent(`
+        <html><body style="margin:0;background:transparent;width:440px;height:340px;position:relative;overflow:hidden;">
+          <div style="position:absolute;left:22px;right:22px;top:16px;bottom:0;filter:blur(22px);
+            background:radial-gradient(ellipse 46% 68% at 50% 42%, rgba(${rgb}, 0.28) 0%, rgba(${rgb}, 0.14) 42%, rgba(${rgb}, 0.04) 72%, transparent 100%);
+            mask-image:linear-gradient(180deg, transparent 0%, black 26%, black 82%, transparent 100%);
+            -webkit-mask-image:linear-gradient(180deg, transparent 0%, black 26%, black 82%, transparent 100%);"></div>
+          <div style="position:absolute;left:48px;right:48px;top:24px;bottom:8px;filter:blur(16px);">
+            <div style="width:100%;height:100%;clip-path:polygon(36% 0%, 64% 0%, 94% 100%, 6% 100%);
+              background:linear-gradient(180deg, transparent 0%, rgba(${rgb}, 0.36) 20%, rgba(${rgb}, 0.2) 56%, rgba(${rgb}, 0.06) 88%, transparent 100%);"></div>
+          </div>
+          <div style="position:absolute;left:96px;right:96px;top:124px;bottom:16px;filter:blur(10px);
+            background:radial-gradient(ellipse 48% 46% at 50% 58%, rgba(${rgb}, 0.32) 0%, rgba(${rgb}, 0.08) 58%, transparent 82%);"></div>
+        </body></html>
+      `);
+      const beamBuf = await beamPage.screenshot({ omitBackground: true });
+      await sharp(beamBuf)
+        .resize(260, 200)
+        .webp({ quality: 88, alphaQuality: 92 })
+        .toFile(join(TROPHY_SPOTLIGHT_OUT, `${kind}.webp`));
+
+      // Pre-baked glowing shelf deck pool
+      await poolPage.setContent(`
+        <html><body style="margin:0;background:transparent;width:280px;height:48px;position:relative;overflow:hidden;">
+          <div style="position:absolute;left:24px;right:24px;top:14px;bottom:14px;border-radius:9999px;filter:blur(4px);
+            background:radial-gradient(ellipse at center, rgba(${rgb}, 0.72) 0%, rgba(${rgb}, 0.24) 50%, transparent 78%);"></div>
+        </body></html>
+      `);
+      const poolBuf = await poolPage.screenshot({ omitBackground: true });
+      await sharp(poolBuf)
+        .resize(200, 34)
+        .webp({ quality: 88, alphaQuality: 92 })
+        .toFile(join(TROPHY_SPOTLIGHT_OUT, `pool-${kind}.webp`));
+    }
+    console.log('Generated pre-baked volumetric spotlight WebPs in public/trophies/spotlights/');
+  } finally {
+    await browser.close();
+  }
+}
+
 await generateAppIcons();
 await render3DTrophies();
+await renderSpotlightTextures();

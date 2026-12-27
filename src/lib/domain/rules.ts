@@ -311,7 +311,8 @@ export function isGameAward(
   award: RawVisibleAward,
   nonGameConsoleIds: Set<number> = NON_GAME_CONSOLE_IDS,
 ): boolean {
-  if (nonGameConsoleIds.has(award.ConsoleID)) return false;
+  if (!award.AwardData || award.AwardData <= 0) return false;
+  if (!award.ConsoleID || award.ConsoleID <= 0 || nonGameConsoleIds.has(award.ConsoleID)) return false;
   if (award.ConsoleName.toLowerCase() === 'events' || award.ConsoleName.toLowerCase() === 'hubs') {
     return false;
   }
