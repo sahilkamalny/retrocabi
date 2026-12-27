@@ -183,7 +183,7 @@ export function LandingClient({
         <section aria-label="Trophy tiers" className="mt-10 sm:mt-12">
           <div className="relative z-10 -mb-[14px] grid grid-cols-5 items-end gap-1 px-4 sm:-mb-[16px] sm:gap-4 sm:px-8">
             {LINEUP.map((piece) => (
-              <div key={piece.kind} className="relative flex flex-col items-center">
+              <div key={piece.kind} className="group relative flex flex-col items-center">
                 <div className="trophy-contact-shadow h-[9px] w-[58%] sm:h-[12px]" aria-hidden="true" />
                 <img
                   src={`/trophies/${piece.kind}.webp`}
@@ -192,7 +192,7 @@ export function LandingClient({
                   height={220}
                   fetchPriority={piece.kind === 'sapphire' ? 'high' : undefined}
                   decoding={piece.kind === 'sapphire' ? 'sync' : 'async'}
-                  className="relative z-10 aspect-square w-full max-w-[180px] object-contain object-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.4)]"
+                  className="relative z-10 aspect-square w-full max-w-[180px] object-contain object-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.4)] transition-transform duration-250 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-1.5"
                 />
               </div>
             ))}

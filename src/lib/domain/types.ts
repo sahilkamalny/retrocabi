@@ -355,7 +355,6 @@ export interface ComparePayload {
 /** Account-persisted owner preferences (filter/sort/group state is intentionally NOT persisted to DB). */
 export interface AccountPreferences {
   chimeEnabled: boolean;
-  showMasteryNumbers: boolean;
   chasingGameIds: number[];
   showcase: OwnerShowcase;
 }

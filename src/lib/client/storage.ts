@@ -12,7 +12,6 @@ export const GUEST_DEFAULT_PREFS: UserPreferences = {
   defaultMode: 'all',
   achDefaultSort: 'default',
   chimeEnabled: false,
-  showMasteryNumbers: true,
   chasingGameIds: [],
   showcase: {
     pinnedGameIds: [],
@@ -39,7 +38,6 @@ function safeSet(key: string, val: string): void {
 export interface LocalAppearancePrefs {
   theme: ShelfTheme;
   chimeEnabled: boolean;
-  showMasteryNumbers: boolean;
   defaultView: 'grid' | 'list';
 }
 
@@ -49,7 +47,6 @@ export function getLocalAppearancePrefs(): LocalAppearancePrefs {
     return {
       theme: 'vault',
       chimeEnabled: false,
-      showMasteryNumbers: true,
       defaultView: 'grid',
     };
   }
@@ -62,14 +59,12 @@ export function getLocalAppearancePrefs(): LocalAppearancePrefs {
     return {
       theme,
       chimeEnabled: Boolean(parsed.chimeEnabled),
-      showMasteryNumbers: parsed.showMasteryNumbers !== false,
       defaultView: parsed.defaultView === 'list' ? 'list' : 'grid',
     };
   } catch {
     return {
       theme: 'vault',
       chimeEnabled: false,
-      showMasteryNumbers: true,
       defaultView: 'grid',
     };
   }
@@ -82,7 +77,6 @@ export function saveLocalAppearancePrefs(next: LocalAppearancePrefs): void {
 export function toAccountPreferences(prefs: UserPreferences): AccountPreferences {
   return {
     chimeEnabled: prefs.chimeEnabled,
-    showMasteryNumbers: prefs.showMasteryNumbers,
     chasingGameIds: Array.from(new Set(prefs.chasingGameIds)),
     showcase: {
       pinnedGameIds: Array.from(new Set(prefs.showcase.pinnedGameIds)),

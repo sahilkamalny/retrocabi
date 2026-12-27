@@ -36,7 +36,6 @@ export interface SessionRecord {
 
 export const DEFAULT_USER_PREFERENCES: AccountPreferences = {
   chimeEnabled: false,
-  showMasteryNumbers: true,
   chasingGameIds: [],
   showcase: {
     pinnedGameIds: [],
@@ -60,7 +59,6 @@ function sanitizeAccountPreferences(raw: unknown): AccountPreferences {
     : [];
   return {
     chimeEnabled: Boolean(obj.chimeEnabled),
-    showMasteryNumbers: obj.showMasteryNumbers !== false,
     chasingGameIds,
     showcase: { pinnedGameIds, theme },
   };

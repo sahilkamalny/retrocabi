@@ -80,7 +80,13 @@ function TrophyModel({
     }
   });
 
-  return <primitive ref={modelRef} object={group} position={[0, -1.08, 0]} />;
+  // Outer group applies the camera-target offset (-1.08) so inner group.position.y
+  // (e.g. +0.22 floatOffsetY for base-less stars) is NEVER overwritten!
+  return (
+    <group ref={modelRef} position={[0, -1.08, 0]}>
+      <primitive object={group} />
+    </group>
+  );
 }
 
 function isSoftwareOrLowData(): boolean {

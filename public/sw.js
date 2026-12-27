@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retrocabi-static-v4';
+const CACHE_NAME = 'retrocabi-static-v5';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',

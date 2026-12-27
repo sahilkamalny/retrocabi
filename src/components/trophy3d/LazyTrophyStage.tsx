@@ -19,8 +19,6 @@ interface LazyTrophyStageProps {
   title: string;
   label: string;
   awardedAt?: string | null;
-  masteryIndex?: number | null;
-  showMasteryNumber?: boolean;
   priority?: boolean;
   compact?: boolean;
 }
@@ -28,8 +26,9 @@ interface LazyTrophyStageProps {
 /**
  * Mounted display shelf: renders static pre-rendered 3D WebP immediately and
  * loads the exact same live 3D Three.js geometry on demand when clicking 3D.
+ * - Restores subtle tactile hover bounce when viewing static 2D, easing cleanly back to 0 when activating 3D.
  * - Keeps static <img> visible underneath until WebGL renders frame 1 (zero blank flash).
- * - Identical container height & zero hover translate-y shift keep plinth locked at exact pixel baseline.
+ * - Fixed reserved min-h-[44px] caption keeps shelf Y-position 100% locked across 2D <-> 3D.
  * - Grounded contact shadow ellipse persists in BOTH 2D and live 3D at 0 GPU cost.
  */
 export function LazyTrophyStage({
@@ -37,8 +36,6 @@ export function LazyTrophyStage({
   title,
   label,
   awardedAt,
-  masteryIndex,
-  showMasteryNumber = true,
   priority = false,
   compact = false,
 }: LazyTrophyStageProps) {
@@ -60,14 +57,18 @@ export function LazyTrophyStage({
   }, []);
 
   const showLiveCanvas = live && canvasStatus === 'live' && canvasReady;
+  const isFloatingStar = kind === 'beaten-hardcore' || kind === 'beaten-casual';
 
   return (
     <div className="relative flex w-full flex-col items-center">
       <div className={`relative z-10 -mb-[10px] w-full ${compact ? 'h-48' : 'h-60 sm:h-64'}`}>
         {/* Grounded contact shadow persists across BOTH static 2D and live 3D with zero WebGL shadow-map cost */}
-        <div className="trophy-contact-shadow z-0 h-[12px] w-[52%]" aria-hidden="true" />
+        <div
+          className={`trophy-contact-shadow z-0 ${isFloatingStar ? 'h-[10px] w-[40%]' : 'h-[12px] w-[52%]'}`}
+          aria-hidden="true"
+        />
 
-        {/* Static 2D render stays visible at exact same scale until live WebGL completes frame 1 */}
+        {/* Static 2D render stays visible underneath until live WebGL renders frame 1 */}
         <button
           type="button"
           onPointerEnter={preload}
@@ -75,7 +76,7 @@ export function LazyTrophyStage({
           onClick={() => {
             if (!live) setLive(true);
           }}
-          className={`absolute inset-0 z-10 flex h-full w-full cursor-pointer items-end justify-center transition-opacity duration-200 focus-visible:outline-[#9FB6DA] ${
+          className={`group absolute inset-0 z-10 flex h-full w-full cursor-pointer items-end justify-center transition-opacity duration-200 focus-visible:outline-[#9FB6DA] ${
             showLiveCanvas ? 'pointer-events-none opacity-0' : 'opacity-100'
           }`}
           aria-label={`Inspect ${title} trophy in 3D`}
@@ -87,7 +88,9 @@ export function LazyTrophyStage({
             height={256}
             fetchPriority={priority ? 'high' : undefined}
             decoding={priority ? 'sync' : 'async'}
-            className="h-full w-auto object-contain object-bottom drop-shadow-[0_8px_14px_rgba(0,0,0,0.4)]"
+            className={`h-full w-auto object-contain object-bottom drop-shadow-[0_8px_14px_rgba(0,0,0,0.4)] transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+              live ? 'translate-y-0' : 'group-hover:-translate-y-1.5'
+            }`}
           />
         </button>
 
@@ -147,9 +150,6 @@ export function LazyTrophyStage({
             >
               {label}
             </span>
-            {showMasteryNumber && masteryIndex !== null && masteryIndex !== undefined && (
-              <span className="font-mono text-[#F2F3F5]">#{masteryIndex}</span>
-            )}
             {awardedAt && (
               <span>
                 <LocalTime iso={awardedAt} />

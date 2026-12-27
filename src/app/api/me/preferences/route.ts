@@ -18,7 +18,6 @@ export const dynamic = 'force-dynamic';
  */
 const AccountPreferencesSchema = z.object({
   chimeEnabled: z.boolean(),
-  showMasteryNumbers: z.boolean(),
   chasingGameIds: z.array(z.number().int().positive()).max(100),
   showcase: z.object({
     pinnedGameIds: z.array(z.number().int().positive()).max(APP_CONFIG.maxSharePins),
@@ -50,7 +49,6 @@ export async function PATCH(req: NextRequest) {
   }
   const cleaned = {
     chimeEnabled: parsed.data.chimeEnabled,
-    showMasteryNumbers: parsed.data.showMasteryNumbers,
     chasingGameIds: Array.from(new Set(parsed.data.chasingGameIds)),
     showcase: {
       pinnedGameIds: Array.from(new Set(parsed.data.showcase.pinnedGameIds)).slice(0, APP_CONFIG.maxSharePins),

@@ -77,7 +77,6 @@ export function GameDetailClient({
           if (me?.preferences) {
             setAccountPrefs({
               chimeEnabled: Boolean(me.preferences.chimeEnabled),
-              showMasteryNumbers: me.preferences.showMasteryNumbers !== false,
               chasingGameIds: Array.from(new Set(me.preferences.chasingGameIds ?? [])),
               showcase: {
                 pinnedGameIds: Array.from(new Set(me.preferences.showcase?.pinnedGameIds ?? [])),
@@ -242,7 +241,7 @@ export function GameDetailClient({
           className="fixed inset-x-4 bottom-5 z-50 flex items-center justify-between gap-3 rounded-lg border border-white/14 bg-[#17191D] px-4 py-3 pb-safe shadow-[0_16px_40px_rgba(0,0,0,0.72)] sm:inset-x-auto sm:right-5 sm:bottom-5 sm:min-w-[280px]"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <img src="/trophies/sapphire.webp" alt="" className="h-10 w-10 shrink-0 object-contain" />
+            <img src="/trophies/icons/sapphire.webp" alt="" className="h-9 w-9 shrink-0 object-contain" />
             <div className="min-w-0">
               <p className="text-[11px] font-medium text-[#5499F0]">Sapphire · Hardcore</p>
               <p className="truncate text-sm font-medium text-[#F2F3F5]">{detail.title}</p>
@@ -575,13 +574,13 @@ export function GameDetailClient({
                       <div className="flex h-14 w-14 items-center justify-center rounded-sm bg-[#17191D]">
                         {ach.earned ? (
                           <img
-                            src={`/trophies/${ach.tier}.webp`}
+                            src={`/trophies/icons/${ach.tier}.webp`}
                             alt={`${ach.tier} trophy earned`}
-                            width={52}
-                            height={52}
+                            width={48}
+                            height={48}
                             loading="lazy"
                             decoding="async"
-                            className="h-12 w-12 object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.45)]"
+                            className="h-11 w-11 object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.45)]"
                           />
                         ) : (
                           <Lock className="h-5 w-5 text-[#838A96]/70" aria-hidden="true" />
@@ -595,16 +594,16 @@ export function GameDetailClient({
                       <h2 className="text-sm font-medium text-[#F2F3F5] sm:text-[15px] [overflow-wrap:anywhere]">
                         {ach.title}
                       </h2>
-                      <span className={`inline-flex items-center gap-1 text-[11px] font-medium capitalize ${TIER_DOT[ach.tier]}`}>
+                      <span className={`inline-flex items-center gap-1 text-[11px] font-medium capitalize leading-none ${TIER_DOT[ach.tier]}`}>
                         {ach.earned && showingRealBadge && (
                           <img
-                            src={`/trophies/${ach.tier}.webp`}
+                            src={`/trophies/icons/${ach.tier}.webp`}
                             alt=""
-                            width={15}
-                            height={15}
+                            width={14}
+                            height={14}
                             loading="lazy"
                             decoding="async"
-                            className="h-[15px] w-[15px] object-contain"
+                            className="h-3.5 w-3.5 shrink-0 object-contain"
                           />
                         )}
                         {ach.tier}

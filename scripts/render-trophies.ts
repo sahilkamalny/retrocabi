@@ -4,8 +4,10 @@ import sharp from 'sharp';
 import { chromium } from '@playwright/test';
 
 const TROPHY_OUT = join(process.cwd(), 'public/trophies');
+const TROPHY_ICON_OUT = join(process.cwd(), 'public/trophies/icons');
 const ICON_OUT = join(process.cwd(), 'public/icons');
 mkdirSync(TROPHY_OUT, { recursive: true });
+mkdirSync(TROPHY_ICON_OUT, { recursive: true });
 mkdirSync(ICON_OUT, { recursive: true });
 
 async function generateAppIcons(): Promise<void> {
@@ -143,6 +145,22 @@ async function render3DTrophies(): Promise<void> {
       const pngBuf = Buffer.from(base64, 'base64');
       await sharp(pngBuf).png().toFile(join(TROPHY_OUT, `${kind}.png`));
       await sharp(pngBuf).webp({ quality: 92, alphaQuality: 96 }).toFile(join(TROPHY_OUT, `${kind}.webp`));
+
+      // Optically centered, tightly-trimmed 128x128 icon for inline placement next to text
+      const trimmed = await sharp(pngBuf).trim().toBuffer();
+      const iconBuf = await sharp(trimmed)
+        .resize(112, 112, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+        .extend({
+          top: 8,
+          bottom: 8,
+          left: 8,
+          right: 8,
+          background: { r: 0, g: 0, b: 0, alpha: 0 },
+        })
+        .png()
+        .toBuffer();
+      await sharp(iconBuf).png().toFile(join(TROPHY_ICON_OUT, `${kind}.png`));
+      await sharp(iconBuf).webp({ quality: 92, alphaQuality: 96 }).toFile(join(TROPHY_ICON_OUT, `${kind}.webp`));
       console.log(`Rendered ${kind}: height=${result.dims.height}, minY=${result.dims.minY}, width=${result.dims.widthX}`);
     }
 

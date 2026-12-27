@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
 import { APP_CONFIG, isValidHandle } from '@/lib/config';
-import { loadTrophyPngDataUri } from '@/lib/og/trophy-png';
+import { loadTrophyIconPngDataUri } from '@/lib/og/trophy-png';
 import { getBoxArtOnly, getProfileShelf } from '@/lib/ra/client';
 import { fetchRaImageAsPngDataUri } from '@/lib/security/safe-media';
 
@@ -85,10 +85,10 @@ export async function GET(
   }
 
   const icons = {
-    sapphire: loadTrophyPngDataUri('sapphire'),
-    platinum: loadTrophyPngDataUri('platinum'),
-    'beaten-hardcore': loadTrophyPngDataUri('beaten-hardcore'),
-    'beaten-casual': loadTrophyPngDataUri('beaten-casual'),
+    sapphire: loadTrophyIconPngDataUri('sapphire'),
+    platinum: loadTrophyIconPngDataUri('platinum'),
+    'beaten-hardcore': loadTrophyIconPngDataUri('beaten-hardcore'),
+    'beaten-casual': loadTrophyIconPngDataUri('beaten-casual'),
   };
 
   const items = data.trophies.slice(0, 20);

@@ -296,7 +296,6 @@ export function ShelfClient({
         ...prev,
         defaultView: localApp.defaultView,
         chimeEnabled: localApp.chimeEnabled,
-        showMasteryNumbers: localApp.showMasteryNumbers,
         showcase: {
           ...prev.showcase,
           theme: localApp.theme,
@@ -330,7 +329,6 @@ export function ShelfClient({
               setPrefs((prev) => ({
                 ...prev,
                 chimeEnabled: Boolean(me.preferences!.chimeEnabled),
-                showMasteryNumbers: me.preferences!.showMasteryNumbers !== false,
                 chasingGameIds: Array.from(new Set(me.preferences!.chasingGameIds ?? [])),
                 showcase: {
                   pinnedGameIds: Array.from(new Set(me.preferences!.showcase?.pinnedGameIds ?? [])),
@@ -396,7 +394,6 @@ export function ShelfClient({
         saveLocalAppearancePrefs({
           theme: next.showcase.theme,
           chimeEnabled: next.chimeEnabled,
-          showMasteryNumbers: next.showMasteryNumbers,
           defaultView: next.defaultView,
         });
         if (signedInUser && csrfToken && signedInUser.toUpperCase() === profile.ulid.toUpperCase()) {
@@ -714,18 +711,25 @@ export function ShelfClient({
 
   const virtualizer = useWindowVirtualizer({
     count: rows.length,
+    getItemKey: (idx) => {
+      const row = rows[idx];
+      return row ? `${prefs.defaultView}:${row.key}` : `${prefs.defaultView}:${idx}`;
+    },
     estimateSize: (idx) => {
       const row = rows[idx];
       if (!row) return 260;
       if (row.type === 'header') return 52;
-      return prefs.defaultView === 'list' ? 68 : 260;
+      return prefs.defaultView === 'list' ? 69 : 260;
     },
     overscan: 4,
     scrollMargin,
   });
 
-  // FIXED: Reliable enrichment queue for ALL visible games on the current page.
-  // Reads from trophiesRef so resolving one response NEVER aborts sibling in-flight fetches!
+  useEffect(() => {
+    virtualizer.measure();
+  }, [prefs.defaultView, rows, virtualizer]);
+
+  // Enrich visible shelf rows AND Progress/Chasing rows reliably (never abort siblings on state updates!)
   const visibleRowIds = virtualizer
     .getVirtualItems()
     .flatMap((v) => {
@@ -734,9 +738,16 @@ export function ShelfClient({
     })
     .join(',');
 
+  const activeEnrichIds =
+    effectiveTab === 'progress'
+      ? filteredProgress.slice(0, 24).map((g) => g.gameId).join(',')
+      : effectiveTab === 'chasing'
+        ? ownedChasingIds.join(',')
+        : visibleRowIds;
+
   useEffect(() => {
-    if (profile.isDemo || !visibleRowIds) return;
-    const ids = Array.from(new Set(visibleRowIds.split(',').map(Number).filter((id) => Number.isFinite(id) && id > 0)));
+    if (profile.isDemo || !activeEnrichIds) return;
+    const ids = Array.from(new Set(activeEnrichIds.split(',').map(Number).filter((id) => Number.isFinite(id) && id > 0)));
     const snapshotMap = new Map(trophiesRef.current.map((t) => [t.gameId, t]));
 
     const queue = ids.filter((id) => {
@@ -808,7 +819,7 @@ export function ShelfClient({
     return () => {
       cancelled = true;
     };
-  }, [profile.isDemo, profile.ulid, visibleRowIds]);
+  }, [activeEnrichIds, profile.isDemo, profile.ulid]);
 
   const moveSelection = useCallback(
     (delta: number) => {
@@ -1305,11 +1316,11 @@ export function ShelfClient({
                     >
                       {displayKind ? (
                         <img
-                          src={`/trophies/${displayKind}.webp`}
+                          src={`/trophies/icons/${displayKind}.webp`}
                           alt=""
-                          width={40}
-                          height={40}
-                          className="h-10 w-10 shrink-0 object-contain object-bottom transition group-hover:-translate-y-0.5 lg:h-11 lg:w-11"
+                          width={28}
+                          height={28}
+                          className="h-7 w-7 shrink-0 object-contain transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-1 lg:h-8 lg:w-8"
                         />
                       ) : (
                         <GameCoverTile
@@ -1552,7 +1563,7 @@ export function ShelfClient({
                                     }}
                                     onClick={(e) => handleTileActivate(t, e.currentTarget)}
                                     aria-label={`${t.title}, ${t.consoleName}, ${getDisplayTrophyLabel(t)}, item ${pos} of ${pagedTrophies.length}`}
-                                    className={`flex w-full min-h-[68px] cursor-pointer items-center gap-4 px-2 py-2.5 text-left transition ${
+                                    className={`group flex w-full min-h-[68px] cursor-pointer items-center gap-4 px-2 py-2.5 text-left transition ${
                                       isFocused ? 'bg-[#17191D]' : 'hover:bg-[#17191D]/60'
                                     }`}
                                   >
@@ -1574,22 +1585,21 @@ export function ShelfClient({
                                       </p>
                                     </div>
                                     <div className="flex shrink-0 items-center gap-2">
-                                      {displayKind && (
+                                      {displayKind ? (
                                         <img
-                                          src={`/trophies/${displayKind}.webp`}
+                                          src={`/trophies/icons/${displayKind}.webp`}
                                           alt=""
-                                          width={28}
-                                          height={28}
-                                          className="h-7 w-7 shrink-0 object-contain object-center"
+                                          width={22}
+                                          height={22}
+                                          className="h-5.5 w-5.5 shrink-0 object-contain transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-0.5"
                                         />
+                                      ) : (
+                                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-white/25" aria-hidden="true" />
                                       )}
-                                      <span className={`hidden text-[11px] font-medium whitespace-nowrap sm:inline ${accolade.color}`}>
+                                      <span className={`text-[11px] font-medium whitespace-nowrap ${accolade.color}`}>
                                         {accolade.label}
                                       </span>
                                     </div>
-                                    {prefs.showMasteryNumbers && t.masteryIndex && (
-                                      <span className="shrink-0 font-mono text-xs text-[#838A96]">#{t.masteryIndex}</span>
-                                    )}
                                   </button>
                                 );
                               })}
@@ -1695,7 +1705,7 @@ export function ShelfClient({
                                               width={110}
                                               height={110}
                                               loading={vRow.index < 2 ? 'eager' : 'lazy'}
-                                              className="relative z-10 h-full w-full object-contain object-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,0.42)] transition duration-200 group-hover:-translate-y-1"
+                                              className="relative z-10 h-full w-full object-contain object-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,0.42)] transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-1.5"
                                             />
                                           </div>
                                         )}
@@ -1725,9 +1735,6 @@ export function ShelfClient({
                                         <p className={`truncate text-sm font-medium ${isFocused ? 'text-[#F2F3F5]' : 'text-[#D7DBE0]'}`}>
                                           {t.title}
                                         </p>
-                                        {prefs.showMasteryNumbers && t.masteryIndex && (
-                                          <span className="shrink-0 font-mono text-[11px] text-[#838A96]">#{t.masteryIndex}</span>
-                                        )}
                                       </div>
                                       <p className="mt-0.5 text-xs text-[#838A96]">
                                         {shortConsoleName(t.consoleName)}
@@ -1819,7 +1826,7 @@ export function ShelfClient({
                     const chasing = ownedChasingIds.includes(g.gameId);
                     const displayKind = getDisplayTrophyKind(g);
                     return (
-                      <div key={g.gameId} className="flex items-center gap-4 py-3.5">
+                      <div key={g.gameId} className="group flex items-center gap-4 py-3.5">
                         <div className="flex w-[62px] shrink-0 items-center justify-center">
                           <DualProgressRing
                             numAwarded={g.numAwarded}
@@ -1829,14 +1836,14 @@ export function ShelfClient({
                         </div>
                         {displayKind ? (
                           <img
-                            src={`/trophies/${displayKind}.webp`}
+                            src={`/trophies/icons/${displayKind}.webp`}
                             alt=""
-                            width={30}
-                            height={30}
-                            className="hidden h-8 w-8 shrink-0 object-contain object-center sm:block"
+                            width={24}
+                            height={24}
+                            className="hidden h-6 w-6 shrink-0 object-contain transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-0.5 sm:block"
                           />
                         ) : (
-                          <div className="hidden h-8 w-8 shrink-0 sm:block" aria-hidden="true" />
+                          <div className="hidden h-6 w-6 shrink-0 sm:block" aria-hidden="true" />
                         )}
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-[#F2F3F5]">{g.title}</p>
@@ -1885,7 +1892,7 @@ export function ShelfClient({
                   const remaining = Math.max(0, g.maxPossible - g.numAwardedHardcore);
                   const displayKind = getDisplayTrophyKind(g);
                   return (
-                    <div key={`ch-${g.gameId}`} className="flex items-center gap-4 py-4">
+                    <div key={`ch-${g.gameId}`} className="group flex items-center gap-4 py-4">
                       <div className="flex w-[62px] shrink-0 items-center justify-center">
                         <DualProgressRing
                           numAwarded={g.numAwarded}
@@ -1895,11 +1902,11 @@ export function ShelfClient({
                       </div>
                       {displayKind ? (
                         <img
-                          src={`/trophies/${displayKind}.webp`}
+                          src={`/trophies/icons/${displayKind}.webp`}
                           alt=""
-                          width={32}
-                          height={32}
-                          className="hidden h-8 w-8 shrink-0 object-contain object-center sm:block"
+                          width={24}
+                          height={24}
+                          className="hidden h-6 w-6 shrink-0 object-contain transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-0.5 sm:block"
                         />
                       ) : null}
                       <div className="min-w-0 flex-1">
@@ -1968,7 +1975,6 @@ export function ShelfClient({
                 }`}
               >
                 {getDisplayTrophyLabel(hoveredTrophy)}
-                {prefs.showMasteryNumbers && hoveredTrophy.masteryIndex ? ` · #${hoveredTrophy.masteryIndex}` : ''}
               </p>
             </div>
           </div>
@@ -2038,8 +2044,6 @@ export function ShelfClient({
                 title={inspect3dTrophy.title}
                 label={getDisplayTrophyLabel(inspect3dTrophy)}
                 awardedAt={inspect3dTrophy.awardedAt}
-                masteryIndex={inspect3dTrophy.trophyKind ? inspect3dTrophy.masteryIndex : null}
-                showMasteryNumber={prefs.showMasteryNumbers}
                 priority
               />
             </div>
@@ -2195,18 +2199,6 @@ export function ShelfClient({
             </div>
 
             <div className="mt-5 space-y-2.5 border-t border-white/[0.08] pt-4">
-              <label className="flex min-h-9 cursor-pointer items-center justify-between gap-3 text-xs text-[#A4AAB4]">
-                <span>
-                  Show mastery numbers (#)
-                  <span className="block text-[10px] text-[#838A96]">Displays #1, #2… on 100% Platinum &amp; Sapphire masteries</span>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={prefs.showMasteryNumbers}
-                  onChange={(e) => updatePrefs((p) => ({ ...p, showMasteryNumbers: e.target.checked }))}
-                  className="h-4 w-4 shrink-0 accent-[#F2F3F5]"
-                />
-              </label>
               <label className="flex min-h-9 cursor-pointer items-center justify-between text-xs text-[#A4AAB4]">
                 <span>Trophy chime sound</span>
                 <input
@@ -2373,7 +2365,6 @@ export function ShelfClient({
         isChasing={sheetTrophy ? ownedChasingIds.includes(sheetTrophy.gameId) : false}
         onTogglePin={handleTogglePin}
         onToggleChase={handleToggleChase}
-        showMasteryNumber={prefs.showMasteryNumbers}
         onClose={closeSheet}
       />
 

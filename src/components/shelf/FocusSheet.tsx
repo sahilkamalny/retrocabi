@@ -16,7 +16,6 @@ interface FocusSheetProps {
   isChasing: boolean;
   onTogglePin: (gameId: number) => void;
   onToggleChase: (gameId: number) => void;
-  showMasteryNumber: boolean;
   onClose: () => void;
 }
 
@@ -28,7 +27,6 @@ export function FocusSheet({
   isChasing,
   onTogglePin,
   onToggleChase,
-  showMasteryNumber,
   onClose,
 }: FocusSheetProps) {
   useEffect(() => {
@@ -101,8 +99,6 @@ export function FocusSheet({
             title={trophy.title}
             label={displayLabel}
             awardedAt={trophy.awardedAt}
-            masteryIndex={trophy.trophyKind ? trophy.masteryIndex : null}
-            showMasteryNumber={showMasteryNumber}
             compact
           />
         ) : (
