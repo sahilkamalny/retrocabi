@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export type TrophyVisualKind = 'sapphire' | 'platinum' | 'gold' | 'silver' | 'bronze';
+export type TrophyVisualKind = 'sapphire' | 'platinum' | 'beaten' | 'gold' | 'silver' | 'bronze';
 
 export interface TrophyMaterialSet {
   primary: THREE.MeshPhysicalMaterial;
@@ -10,9 +10,9 @@ export interface TrophyMaterialSet {
 
 /**
  * Exact architectural dimensions (meters/units, floor plane y = 0.000):
- * - Achievement tiers (bronze, silver, gold — Game Detail only):
+ * - Standard plinth tier (bronze, silver, gold, beaten gold star):
  *     IDENTICAL height (1.750) & round plinth (r=0.560, h=0.260)
- * - Mastery tiers (platinum = 100% Casual, sapphire = 100% Hardcore):
+ * - Grand mastery tier (platinum = 100% Casual, sapphire = 100% Hardcore):
  *     IDENTICAL grand orbital silhouette, height (2.280) & round plinth (r=0.660, h=0.310)
  */
 export const TROPHY_SPECS = {
@@ -44,20 +44,57 @@ export function createTrophyMaterials(kind: TrophyVisualKind): TrophyMaterialSet
 
   switch (kind) {
     case 'sapphire':
-      // Grand orbital silhouette — balanced royal-cobalt blue (100% Hardcore)
+      // Grand orbital silhouette — high-luster crystalline royal-cobalt sapphire (100% Hardcore)
+      // Matches Platinum's specular polish & iridescence while keeping shimmer strictly cyan->cobalt
       return {
         primary: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#2C72CD'),
-          metalness: 0.75,
-          roughness: 0.26,
-          clearcoat: 0.52,
-          clearcoatRoughness: 0.21,
+          color: new THREE.Color('#2B7AE2'),
+          metalness: 0.9,
+          roughness: 0.09,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.03,
+          reflectivity: 1.0,
+          envMapIntensity: 1.55,
+          iridescence: 0.65,
+          iridescenceIOR: 1.68,
+          iridescenceThicknessMinimum: 320,
+          iridescenceThicknessMaximum: 440,
+          emissive: new THREE.Color('#1450A8'),
+          emissiveIntensity: 0.04,
         }),
         accent: new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color('#5295E7'),
-          metalness: 0.8,
-          roughness: 0.2,
-          clearcoat: 0.58,
+          color: new THREE.Color('#5AA4F8'),
+          metalness: 0.94,
+          roughness: 0.05,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.02,
+          envMapIntensity: 1.75,
+          iridescence: 0.72,
+          iridescenceIOR: 1.72,
+          iridescenceThicknessMinimum: 320,
+          iridescenceThicknessMaximum: 450,
+        }),
+        plinth,
+      };
+    case 'beaten':
+      // Sculptural faceted brushed-gold 5-point Star mounted on the shared round charcoal plinth
+      return {
+        primary: new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#DEB85F'),
+          metalness: 0.94,
+          roughness: 0.17,
+          clearcoat: 0.65,
+          clearcoatRoughness: 0.12,
+          reflectivity: 1.0,
+          envMapIntensity: 1.42,
+        }),
+        accent: new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color('#F0D58F'),
+          metalness: 0.96,
+          roughness: 0.12,
+          clearcoat: 0.7,
+          clearcoatRoughness: 0.09,
+          envMapIntensity: 1.5,
         }),
         plinth,
       };
@@ -304,6 +341,61 @@ export function buildTrophyGroup(kind: TrophyVisualKind): {
     finial.scale.set(0.76, 1.25, 0.76);
     finial.position.y = pTop + 1.755;
     group.add(finial);
+  } else if (kind === 'beaten') {
+    // Seamless turned gallery pedestal fusing directly into the base of the 3D faceted star
+    const neck = new THREE.Mesh(
+      track(
+        buildSmoothLathe([
+          [0, pTop],
+          [0.25, pTop],
+          [0.17, pTop + 0.1],
+          [0.095, pTop + 0.25],
+          [0.08, pTop + 0.48],
+          [0.105, pTop + 0.56],
+          [0.055, pTop + 0.66],
+          [0, pTop + 0.68],
+        ]),
+      ),
+      mats.accent,
+    );
+    group.add(neck);
+
+    const collar = new THREE.Mesh(track(new THREE.TorusGeometry(0.11, 0.022, 16, 56)), mats.accent);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = pTop + 0.46;
+    group.add(collar);
+
+    // Sculpted 3D diamond-faceted 5-point Star (non-indexed triangles = crisp jewel light breaks!)
+    const outerR = 0.575;
+    const innerR = 0.24;
+    const apexZ = 0.22;
+    const positions: number[] = [];
+    const ring: Array<[number, number]> = [];
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const angle = (i * Math.PI) / 5 + Math.PI / 2;
+      ring.push([Math.cos(angle) * r, Math.sin(angle) * r]);
+    }
+    const pushTri = (a: [number, number, number], b: [number, number, number], c: [number, number, number]) => {
+      positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+    };
+    const frontApex: [number, number, number] = [0, 0, apexZ];
+    const backApex: [number, number, number] = [0, 0, -apexZ];
+    for (let i = 0; i < 10; i++) {
+      const p1 = ring[i]!;
+      const p2 = ring[(i + 1) % 10]!;
+      // Front bevel facet (CCW facing +Z)
+      pushTri(frontApex, [p1[0], p1[1], 0], [p2[0], p2[1], 0]);
+      // Back bevel facet (CCW facing -Z)
+      pushTri(backApex, [p2[0], p2[1], 0], [p1[0], p1[1], 0]);
+    }
+    const starGeo = track(new THREE.BufferGeometry());
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    starGeo.computeVertexNormals();
+
+    const starMesh = new THREE.Mesh(starGeo, mats.primary);
+    starMesh.position.y = pTop + 0.9;
+    group.add(starMesh);
   } else if (kind === 'gold') {
     const cup = new THREE.Mesh(
       track(

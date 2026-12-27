@@ -11,6 +11,7 @@ import {
   MessageSquare,
   Pin,
   Share2,
+  Star,
 } from 'lucide-react';
 import type { GameDetailPayload, NormalizedAchievement, PinnedAchievementItem, UserPreferences } from '@/lib/domain/types';
 import { APP_CONFIG } from '@/lib/config';
@@ -57,27 +58,71 @@ export function GameDetailClient({
   const [showToast, setShowToast] = useState(false);
   const [copied, setCopied] = useState(false);
   const [pinnedAchs, setPinnedAchs] = useState<PinnedAchievementItem[]>([]);
+  const [signedInUlid, setSignedInUlid] = useState<string | null>(null);
+  const [signedInUsername, setSignedInUsername] = useState<string | null>(null);
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
+  const [ownedGameIds, setOwnedGameIds] = useState<Set<number> | null>(null);
+  const [chasingIds, setChasingIds] = useState<number[]>([]);
   const [editingNoteAchId, setEditingNoteAchId] = useState<number | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      setPinnedAchs(getGuestPreferences().showcase.pinnedAchievements);
-    }, 0);
     if (document.cookie.split(';').some((c) => c.trim() === 'rc_signed_in=1')) {
       fetch('/api/me', { credentials: 'same-origin' })
         .then((r) => (r.ok ? r.json() : null))
-        .then((me: { csrfToken?: string; preferences?: UserPreferences } | null) => {
+        .then((me: { ulid?: string; csrfToken?: string; preferences?: UserPreferences } | null) => {
+          if (me?.ulid) {
+            setSignedInUlid(me.ulid);
+            fetch(`/api/profile/${encodeURIComponent(me.ulid)}`)
+              .then((pr) => (pr.ok ? pr.json() : null))
+              .then((pd: { profile?: { username?: string }; allGames?: Array<{ gameId: number }> } | null) => {
+                if (pd?.profile?.username) setSignedInUsername(pd.profile.username);
+                if (pd?.allGames) {
+                  setOwnedGameIds(new Set(pd.allGames.map((g) => g.gameId)));
+                }
+              })
+              .catch(() => {});
+          }
           if (me?.csrfToken) setCsrfToken(me.csrfToken);
           if (me?.preferences?.showcase?.pinnedAchievements) {
             setPinnedAchs(me.preferences.showcase.pinnedAchievements);
           }
+          if (me?.preferences?.chasingGameIds) {
+            setChasingIds(Array.from(new Set(me.preferences.chasingGameIds)));
+          }
         })
         .catch(() => {});
     }
-    return () => window.clearTimeout(t);
   }, []);
+
+  const isOwnedInMyLibrary = Boolean(ownedGameIds?.has(detail.gameId));
+  const isChasing = chasingIds.includes(detail.gameId);
+  const isViewingMyOwnRoute =
+    Boolean(signedInUlid) &&
+    (routeHandle.trim().toUpperCase() === signedInUlid!.toUpperCase() ||
+      (signedInUsername !== null && routeHandle.trim().toLowerCase() === signedInUsername.toLowerCase()));
+
+  const toggleChaseGame = () => {
+    if (!signedInUlid || !csrfToken || !isOwnedInMyLibrary) return;
+    const nextChasing = isChasing
+      ? chasingIds.filter((id) => id !== detail.gameId)
+      : Array.from(new Set([...chasingIds, detail.gameId]));
+    setChasingIds(nextChasing);
+    const current = getGuestPreferences();
+    const updatedPrefs: UserPreferences = {
+      ...current,
+      chasingGameIds: nextChasing,
+    };
+    saveGuestPreferences(updatedPrefs);
+    fetch('/api/me/preferences', {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-csrf-token': csrfToken,
+      },
+      body: JSON.stringify({ preferences: updatedPrefs }),
+    }).catch(() => {});
+  };
 
   const persistPinnedAchs = (nextList: PinnedAchievementItem[]) => {
     setPinnedAchs(nextList);
@@ -252,6 +297,37 @@ export function GameDetailClient({
             </div>
           </div>
           <div className="flex items-center gap-3">
+            {signedInUlid && (
+              <button
+                type="button"
+                disabled={!isOwnedInMyLibrary}
+                onClick={toggleChaseGame}
+                title={
+                  !isOwnedInMyLibrary
+                    ? 'Not in your RetroAchievements library'
+                    : isChasing
+                      ? 'Remove from Chasing'
+                      : 'Add to Chasing'
+                }
+                aria-label={
+                  !isOwnedInMyLibrary
+                    ? 'Chase unavailable (not in your library)'
+                    : isChasing
+                      ? 'Remove from Chasing'
+                      : 'Add to Chasing'
+                }
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition ${
+                  !isOwnedInMyLibrary
+                    ? 'cursor-not-allowed border-white/[0.06] text-[#838A96]/45'
+                    : isChasing
+                      ? 'cursor-pointer border-[#DCB65D]/45 text-[#DCB65D]'
+                      : 'cursor-pointer border-white/[0.1] text-[#A4AAB4] hover:text-[#F2F3F5]'
+                }`}
+              >
+                <Star className={`h-3.5 w-3.5 ${isChasing && isOwnedInMyLibrary ? 'fill-current' : ''}`} aria-hidden="true" />
+                <span className="hidden sm:inline">{isChasing && isOwnedInMyLibrary ? 'Chasing' : 'Chase'}</span>
+              </button>
+            )}
             <a
               href={detail.raGameUrl}
               target="_blank"
@@ -587,7 +663,7 @@ export function GameDetailClient({
                         RA
                         <ExternalLink className="h-3 w-3" aria-hidden="true" />
                       </a>
-                      {ach.earned && (
+                      {ach.earned && isViewingMyOwnRoute && (
                         (() => {
                           const isPinned = pinnedAchs.some((p) => p.achievementId === ach.id && p.gameId === detail.gameId);
                           return (

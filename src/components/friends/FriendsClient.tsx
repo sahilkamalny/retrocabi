@@ -9,7 +9,6 @@ import { Wordmark } from '@/components/ui/Wordmark';
 import { Footer } from '@/components/ui/Footer';
 import { LocalTime } from '@/components/ui/LocalTime';
 import { shortConsoleName } from '@/components/ui/GameCoverTile';
-import { GoldStarIcon } from '@/components/ui/TrophyBadgeIcon';
 
 interface ActiveMe {
   authenticated: true;
@@ -242,10 +241,8 @@ export function FriendsClient({ signInEnabled }: { signInEnabled: boolean }) {
                             href={`/u/${encodeURIComponent(f.friendUlid)}/game/${t.gameId}`}
                             className="flex items-center gap-2.5 rounded-lg border border-white/[0.06] bg-[#17191D] p-2.5 transition hover:border-white/[0.16]"
                           >
-                            {t.trophyKind === 'beaten' ? (
-                              <GoldStarIcon className="h-8 w-8 shrink-0" />
-                            ) : t.trophyKind ? (
-                              <img src={`/trophies/${t.trophyKind}.webp`} alt="" className="h-9 w-9 shrink-0 object-contain" />
+                            {t.trophyKind ? (
+                              <img src={`/trophies/${t.trophyKind}.webp`} alt="" className="h-9 w-9 shrink-0 object-contain object-bottom" />
                             ) : null}
                             <div className="min-w-0">
                               <p className="truncate text-xs font-medium text-[#F2F3F5]">{t.title}</p>

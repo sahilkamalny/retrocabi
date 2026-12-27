@@ -696,8 +696,16 @@ export function buildDemoProfileShelf(handle: string): ProfileShelfPayload {
   const seedById = new Map(sourceGames.map((g) => [g.id, g]));
   const enrichItem = (t: ShelfTrophy): ShelfTrophy => {
     const seed = seedById.get(t.gameId);
+    let highestEarnedTier: 'bronze' | 'silver' | 'gold' | null = null;
+    if (seed && !t.trophyKind && seed.numAwarded > 0) {
+      const ratio = seed.numAwarded / Math.max(1, seed.maxPossible);
+      if (ratio >= 0.25) highestEarnedTier = 'gold';
+      else if (ratio >= 0.1) highestEarnedTier = 'silver';
+      else highestEarnedTier = 'bronze';
+    }
     return {
       ...t,
+      highestEarnedTier,
       accentColor: seed?.accent ?? '#9FB6DA',
       rarity: seed
         ? computeMasteryRarity({

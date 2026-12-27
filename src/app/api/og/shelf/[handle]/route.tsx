@@ -127,11 +127,8 @@ export async function GET(
                 ))}
               </div>
             ) : c.beaten > 0 ? (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 170 }}>
-                <svg width={120} height={120} viewBox="0 0 64 64">
-                  <circle cx="32" cy="32" r="28" fill="#181A1F" stroke="#DCB65D" strokeOpacity="0.45" strokeWidth="2" />
-                  <polygon points="32,11 38.4,24.1 52.8,26.2 42.4,36.3 44.8,50.7 32,43.9 19.2,50.7 21.6,36.3 11.2,26.2 25.6,24.1" fill="#DCB65D" />
-                </svg>
+              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: -14 }}>
+                <img src={loadTrophyPngDataUri('beaten')} width={216} height={216} alt="" />
               </div>
             ) : (
               <div

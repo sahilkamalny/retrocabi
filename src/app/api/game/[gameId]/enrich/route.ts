@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isValidGameId } from '@/lib/config';
+import { isValidGameId, isValidHandle } from '@/lib/config';
 import { checkVisitorRateLimit, getBoxArtOnly, getLazyGameEnrichment } from '@/lib/ra/client';
 import { hashVisitorIpDaily } from '@/lib/security/auth';
 
@@ -18,12 +18,18 @@ export async function GET(
     return NextResponse.json({ error: 'Rate limit reached.' }, { status: 429 });
   }
   const isLite = req.nextUrl.searchParams.get('lite') === '1';
+  const handleParam = req.nextUrl.searchParams.get('handle')?.trim() ?? '';
+  const safeHandle = handleParam && isValidHandle(handleParam) ? handleParam : undefined;
   try {
     const data = isLite
-      ? await getBoxArtOnly(Number(gameId))
+      ? await getBoxArtOnly(Number(gameId), safeHandle)
       : await getLazyGameEnrichment(Number(gameId));
     return NextResponse.json(data, {
-      headers: { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=86400' },
+      headers: {
+        'Cache-Control': safeHandle
+          ? 'public, s-maxage=3600, stale-while-revalidate=3600'
+          : 'public, s-maxage=86400, stale-while-revalidate=86400',
+      },
     });
   } catch {
     return NextResponse.json({ gameId: Number(gameId), boxArtUrl: null, accentColor: '#9FB6DA', rarity: null }, { status: 200 });

@@ -36,6 +36,7 @@ import {
   type RawCompletionEntry,
 } from '@/lib/domain/rules';
 import type {
+  AchievementTier,
   GameDetailPayload,
   MasteryRarity,
   ProfileShelfPayload,
@@ -522,14 +523,24 @@ export async function getPlayerRankSummary(handle: string): Promise<{ rank: numb
   return { rank: sumRes.data.Rank ?? null, totalRanked: sumRes.data.TotalRanked ?? null };
 }
 
-export async function getBoxArtOnly(gameId: number): Promise<{
+export async function getBoxArtOnly(gameId: number, handle?: string): Promise<{
   gameId: number;
   boxArtUrl: string | null;
   accentColor: string | null;
+  highestEarnedTier?: AchievementTier | null;
 }> {
-  if (shouldUseDemo()) {
+  if (shouldUseDemo(handle)) {
     const demo = buildDemoGameDetail(gameId);
-    return { gameId, boxArtUrl: demo.boxArtUrl, accentColor: demo.accentColor };
+    let best: AchievementTier | null = null;
+    if (!demo.trophyKind) {
+      for (const a of demo.achievements) {
+        if (!a.earned) continue;
+        if (a.tier === 'gold') { best = 'gold'; break; }
+        if (a.tier === 'silver') best = 'silver';
+        else if (!best) best = 'bronze';
+      }
+    }
+    return { gameId, boxArtUrl: demo.boxArtUrl, accentColor: demo.accentColor, highestEarnedTier: best };
   }
   const gameRes = await fetchRaJson('API_GetGame.php', { i: gameId }, GameBasicSchema, {
     ttlSec: 7 * 86400,
@@ -542,10 +553,45 @@ export async function getBoxArtOnly(gameId: number): Promise<{
     accentColor = await extractAccentColor(boxArtPath);
     if (accentColor) await store.set(accentCacheKey, accentColor, 7 * 86400);
   }
+  let highestEarnedTier: AchievementTier | null | undefined;
+  if (handle && isValidHandle(handle)) {
+    const tierKey = `tier:${handle.trim().toLowerCase()}:${gameId}`;
+    const cachedTier = await store.get<{ tier: AchievementTier | null }>(tierKey);
+    if (cachedTier) {
+      highestEarnedTier = cachedTier.value.tier;
+    } else {
+      try {
+        const infoRes = await fetchRaJson(
+          'API_GetGameInfoAndUserProgress.php',
+          { g: gameId, u: handle, a: 1 },
+          GameInfoAndUserProgressSchema,
+          { ttlSec: 3600 },
+        );
+        let best: AchievementTier | null = null;
+        const achs = Object.values(infoRes.data.Achievements ?? {}) as Array<{
+          Points?: number;
+          DateEarned?: string | null;
+          DateEarnedHardcore?: string | null;
+        }>;
+        for (const a of achs) {
+          if (!a || (!a.DateEarned && !a.DateEarnedHardcore)) continue;
+          const tier = getAchievementTier(a.Points ?? 0);
+          if (tier === 'gold') { best = 'gold'; break; }
+          if (tier === 'silver') best = 'silver';
+          else if (!best) best = 'bronze';
+        }
+        highestEarnedTier = best;
+        await store.set(tierKey, { tier: best }, 3600);
+      } catch {
+        highestEarnedTier = undefined;
+      }
+    }
+  }
   return {
     gameId,
     boxArtUrl: toRaMediaUrl(boxArtPath),
     accentColor: accentColor ?? '#9FB6DA',
+    ...(highestEarnedTier !== undefined ? { highestEarnedTier } : {}),
   };
 }
 

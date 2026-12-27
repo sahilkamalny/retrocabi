@@ -45,6 +45,7 @@ export interface ShelfTrophy {
   consoleName: string;
   imageIcon: string | null;
   trophyKind: TrophyKind | null;
+  highestEarnedTier?: AchievementTier | null; // Highest earned in-game achievement tier (Bronze/Silver/Gold) when no game award yet
   apiAwardKind: ApiHighestAwardKind | null;
   mode: PlayMode | null;
   trophyLabel: string;

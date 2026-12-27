@@ -39,17 +39,21 @@ function TrophyModel({
   tiltRef,
   draggingRef,
   reducedMotion,
+  onFirstFrame,
 }: {
   kind: TrophyVisualKind;
   tiltRef: React.MutableRefObject<{ x: number; y: number }>;
   draggingRef: React.MutableRefObject<boolean>;
   reducedMotion: boolean;
+  onFirstFrame?: () => void;
 }) {
   const { invalidate } = useThree();
   const modelRef = useRef<THREE.Group | null>(null);
+  const firstFrameRef = useRef(false);
   const { group, dispose } = useMemo(() => buildTrophyGroup(kind), [kind]);
 
   useEffect(() => {
+    firstFrameRef.current = false;
     invalidate();
     return () => {
       dispose();
@@ -58,6 +62,10 @@ function TrophyModel({
 
   // Ref-driven subtle hover tilt when NOT dragging OrbitControls (zero React re-renders)
   useFrame((_, delta) => {
+    if (!firstFrameRef.current) {
+      firstFrameRef.current = true;
+      onFirstFrame?.();
+    }
     const obj = modelRef.current;
     if (!obj || reducedMotion) return;
     const step = Math.min(1, delta * 8);
@@ -99,6 +107,7 @@ export interface TrophyCanvasProps {
   label: string;
   className?: string;
   onStatusChange?: (status: 'live' | 'fallback') => void;
+  onFirstFrame?: () => void;
 }
 
 function InvalidateBridge({
@@ -113,7 +122,7 @@ function InvalidateBridge({
   return null;
 }
 
-export function TrophyCanvas({ kind, label, className, onStatusChange }: TrophyCanvasProps) {
+export function TrophyCanvas({ kind, label, className, onStatusChange, onFirstFrame }: TrophyCanvasProps) {
   const [contextLost, setContextLost] = useState(false);
   const tiltRef = useRef({ x: 0, y: 0 });
   const draggingRef = useRef(false);
@@ -223,9 +232,11 @@ export function TrophyCanvas({ kind, label, className, onStatusChange }: TrophyC
           tiltRef={tiltRef}
           draggingRef={draggingRef}
           reducedMotion={reducedMotion}
+          onFirstFrame={onFirstFrame}
         />
         <OrbitControls
           ref={controlsRef}
+          target={[0, 0, 0]}
           enableDamping
           enableZoom={false}
           enablePan={false}

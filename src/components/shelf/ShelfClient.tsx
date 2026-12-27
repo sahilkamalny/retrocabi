@@ -9,13 +9,14 @@ import {
   ArrowLeftRight,
   ArrowRight,
   BarChart3,
-  Bookmark,
   Check,
   ExternalLink,
   Grid2x2,
   List,
   LogOut,
+  Palette,
   Pin,
+  Rotate3d,
   Search,
   Share2,
   SlidersHorizontal,
@@ -32,25 +33,20 @@ import type {
   ProgressDelta,
   ShelfTheme,
   ShelfTrophy,
-  UnfinishedGame,
   UserPreferences,
 } from '@/lib/domain/types';
-import { formatDurationCompact, sortByDisplayOrder } from '@/lib/domain/rules';
+import { computePercent, formatDurationCompact, sortByDisplayOrder } from '@/lib/domain/rules';
 import {
   getGuestPreferences,
   getLastSeenAwardedAt,
-  getSavedHomeProfile,
   GUEST_DEFAULT_PREFS,
-  isStandalonePwa,
-  markStandalonePrompted,
   saveGuestPreferences,
-  saveHomeProfile,
   setLastSeenAwardedAt,
-  wasStandalonePrompted,
 } from '@/lib/client/storage';
 import { playTrophyChime } from '@/lib/client/chime';
 import { useGamepadNav } from '@/lib/client/useGamepadNav';
 import { APP_CONFIG, toRaUserUrl } from '@/lib/config';
+import type { TrophyVisualKind } from '@/lib/trophy3d/geometry';
 import { Wordmark } from '@/components/ui/Wordmark';
 import { Footer } from '@/components/ui/Footer';
 import { LocalTime } from '@/components/ui/LocalTime';
@@ -61,9 +57,17 @@ import { useAnnounce } from '@/components/ui/LiveAnnouncer';
 import { LazyTrophyStage } from '@/components/trophy3d/LazyTrophyStage';
 import { FocusSheet } from './FocusSheet';
 
-type ShelfTab = 'shelf' | 'mastered' | 'chasing' | 'almost';
+type ShelfTab = 'all' | 'mastered' | 'incomplete' | 'chasing' | 'progress';
 type TrophyFilterKind = 'all' | 'sapphire' | 'platinum' | 'beaten';
 const GAMES_PER_PAGE = 24;
+const FOCUS_RESTORE_KEY = 'retrocabi:last-focus:';
+
+const THEME_OPTIONS: Array<{ id: ShelfTheme; name: string; desc: string; wall: string; ledge: string }> = [
+  { id: 'vault', name: 'Vault', desc: 'Charcoal graphite', wall: '#111214', ledge: 'linear-gradient(180deg, #3D424D 0%, #1A1D23 100%)' },
+  { id: 'obsidian', name: 'Obsidian', desc: 'Deep matte slate', wall: '#090A0C', ledge: 'linear-gradient(180deg, #272B33 0%, #101216 100%)' },
+  { id: 'brass', name: 'Brass', desc: 'Warm walnut & bronze', wall: '#13110F', ledge: 'linear-gradient(180deg, #625039 0%, #261E16 100%)' },
+  { id: 'frost', name: 'Frost', desc: 'Cool gallery slate', wall: '#12161D', ledge: 'linear-gradient(180deg, #4B5B72 0%, #1D2430 100%)' },
+];
 
 interface ShelfClientProps {
   initialData: ProfileShelfPayload;
@@ -72,28 +76,86 @@ interface ShelfClientProps {
   signInEnabled: boolean;
 }
 
-const FOCUS_RESTORE_KEY = 'retrocabi:last-focus:';
-
-function ProgressRing({ pct, size = 44, stroke = 2.5, color = '#DCB65D' }: { pct: number; size?: number; stroke?: number; color?: string }) {
+/**
+ * Dual-ring RetroAchievements-style circular progress indicator:
+ * - Track: subtle hairline
+ * - Base arc (casual/all earned): crisp white (#E5E7EB)
+ * - Overlaid arc (hardcore earned): RA warm amber-orange (#F5A623)
+ * - Center %: orange if hcPct > 0 && hcPct >= casualPct, white if casualPct > 0, muted at 0%
+ */
+function DualProgressRing({
+  casualPct,
+  hardcorePct,
+  size = 50,
+  stroke = 2.75,
+}: {
+  casualPct: number;
+  hardcorePct: number;
+  size?: number;
+  stroke?: number;
+}) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const dash = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
+  const clampedCasual = Math.max(0, Math.min(100, casualPct));
+  const clampedHc = Math.max(0, Math.min(100, hardcorePct));
+  const casualDash = c * (1 - clampedCasual / 100);
+  const hcDash = c * (1 - clampedHc / 100);
+  const isHcDominant = clampedHc > 0 && clampedHc >= clampedCasual;
+  const displayPct = Math.round(isHcDominant ? clampedHc : clampedCasual);
+  const textColor = isHcDominant
+    ? 'text-[#F5A623]'
+    : clampedCasual > 0
+      ? 'text-[#F2F3F5]'
+      : 'text-[#838A96]';
+
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={stroke} />
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        stroke={color}
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeDasharray={c}
-        strokeDashoffset={dash}
-      />
-    </svg>
+    <div className="relative flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={stroke} />
+        {clampedCasual > 0 && (
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke="#E5E7EB"
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={c}
+            strokeDashoffset={casualDash}
+          />
+        )}
+        {clampedHc > 0 && (
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke="#F5A623"
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={c}
+            strokeDashoffset={hcDash}
+          />
+        )}
+      </svg>
+      <span className={`absolute font-mono text-[10px] font-semibold tabular-nums ${textColor}`}>
+        {displayPct}%
+      </span>
+    </div>
   );
+}
+
+function getDisplayTrophyKind(t: ShelfTrophy): TrophyVisualKind | null {
+  return t.trophyKind ?? t.highestEarnedTier ?? null;
+}
+
+function getDisplayTrophyLabel(t: ShelfTrophy): string {
+  if (t.trophyKind) return t.trophyLabel;
+  if (t.highestEarnedTier) {
+    return `${t.highestEarnedTier[0]!.toUpperCase()}${t.highestEarnedTier.slice(1)} tier · In progress`;
+  }
+  return t.trophyLabel;
 }
 
 function getMonogram(username: string): string {
@@ -118,20 +180,21 @@ export function ShelfClient({
     rank: profile.rank,
     totalRanked: profile.totalRanked,
   });
-  // Initialize with deterministic default on SSR to avoid hydration mismatch
+  // Deterministic default on SSR to avoid hydration mismatches
   const [prefs, setPrefs] = useState<UserPreferences>(GUEST_DEFAULT_PREFS);
-  const [isHome, setIsHome] = useState(false);
-  const [showPwaHomePrompt, setShowPwaHomePrompt] = useState(false);
-  const [tab, setTab] = useState<ShelfTab>(initialData.trophies.length === 0 ? 'almost' : 'shelf');
+  const [tab, setTab] = useState<ShelfTab>(initialData.trophies.length === 0 ? 'progress' : 'all');
   const [searchTerm, setSearchTerm] = useState('');
   const [kindFilter, setKindFilter] = useState<TrophyFilterKind>('all');
   const [consoleFilter, setConsoleFilter] = useState<string>('all');
   const [recentlyActiveOnly, setRecentlyActiveOnly] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [headerSearch, setHeaderSearch] = useState('');
   const [copiedShare, setCopiedShare] = useState(false);
   const [avatarBroken, setAvatarBroken] = useState(false);
-  const [focusedGameId, setFocusedGameId] = useState<number | null>(initialData.trophies[0]?.gameId ?? null);
+  const [focusedGameId, setFocusedGameId] = useState<number | null>(null);
+  const [hoveredTooltip, setHoveredTooltip] = useState<{ gameId: number; rect: DOMRect } | null>(null);
+  const [inspect3dGameId, setInspect3dGameId] = useState<number | null>(null);
   const [sheetGameId, setSheetGameId] = useState<number | null>(null);
   const [newAwardsCeremony, setNewAwardsCeremony] = useState<ShelfTrophy[]>([]);
   const [gamepadConnected, setGamepadConnected] = useState(false);
@@ -143,32 +206,29 @@ export function ShelfClient({
   });
   const [isWatching, setIsWatching] = useState(false);
   const [editingShowcase, setEditingShowcase] = useState(false);
-  const [easyOnlyUnfinished, setEasyOnlyUnfinished] = useState(false);
+  const [easyOnlyProgress, setEasyOnlyProgress] = useState(false);
   const [nowMs, setNowMs] = useState(0);
   const [scrollMargin, setScrollMargin] = useState(0);
+  const [isDesktop, setIsDesktop] = useState(true);
 
   const enrichedRef = useRef<Set<number>>(new Set());
+  const boxArtQueuedRef = useRef<Set<number>>(new Set());
   const lastFocusedTriggerRef = useRef<HTMLElement | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+
+  const isProfileOwner = Boolean(signedInUser && signedInUser.toUpperCase() === profile.ulid.toUpperCase());
+
+  useEffect(() => {
+    const updateViewport = () => setIsDesktop(window.innerWidth >= 1024);
+    updateViewport();
+    window.addEventListener('resize', updateViewport);
+    return () => window.removeEventListener('resize', updateViewport);
+  }, []);
 
   useEffect(() => {
     const hydrateTimer = window.setTimeout(() => {
       setNowMs(Date.now());
-      const guest = getGuestPreferences();
-      setPrefs(guest);
-      const savedHome = getSavedHomeProfile();
-      setIsHome(savedHome?.ulid.toUpperCase() === profile.ulid.toUpperCase());
-
-      if (!savedHome && isStandalonePwa() && !wasStandalonePrompted()) {
-        setShowPwaHomePrompt(true);
-      }
-
-      try {
-        const prevId = Number(window.sessionStorage.getItem(`${FOCUS_RESTORE_KEY}${profile.ulid}`));
-        if (Number.isFinite(prevId) && prevId > 0) setFocusedGameId(prevId);
-      } catch {
-        // ignore
-      }
+      setPrefs(getGuestPreferences());
 
       const latest = initialData.trophies.reduce<string | null>(
         (max, t) => (!max || (t.awardedAt ?? '') > max ? t.awardedAt : max),
@@ -194,7 +254,16 @@ export function ShelfClient({
             if (me.csrfToken) setCsrfToken(me.csrfToken);
             const isOwner = me.ulid.toUpperCase() === profile.ulid.toUpperCase();
             if (me.preferences && isOwner) {
-              setPrefs(me.preferences);
+              setPrefs({
+                ...GUEST_DEFAULT_PREFS,
+                ...me.preferences,
+                chasingGameIds: Array.from(new Set(me.preferences.chasingGameIds ?? [])),
+                showcase: {
+                  ...GUEST_DEFAULT_PREFS.showcase,
+                  ...(me.preferences.showcase ?? {}),
+                  pinnedGameIds: Array.from(new Set(me.preferences.showcase?.pinnedGameIds ?? [])),
+                },
+              });
             }
             if (isOwner && me.csrfToken && !profile.isDemo) {
               fetch('/api/me/snapshots', {
@@ -238,6 +307,15 @@ export function ShelfClient({
     return () => ctrl.abort();
   }, [profile.isDemo, profile.rank, profile.ulid]);
 
+  // Dismiss tooltip on scroll so it never drifts away from its tile
+  useEffect(() => {
+    if (!hoveredTooltip) return;
+    const clear = () => setHoveredTooltip(null);
+    window.addEventListener('scroll', clear, { passive: true });
+    return () => window.removeEventListener('scroll', clear);
+  }, [hoveredTooltip]);
+
+  // Pure state updater — never call announce() inside setPrefs!
   const updatePrefs = useCallback(
     (updater: (prev: UserPreferences) => UserPreferences) => {
       setPrefs((prev) => {
@@ -259,18 +337,66 @@ export function ShelfClient({
     [csrfToken, signedInUser],
   );
 
+  const allGamesById = useMemo(() => {
+    const map = new Map<number, ShelfTrophy>();
+    for (const g of trophies) map.set(g.gameId, g);
+    return map;
+  }, [trophies]);
+
+  // Strictly deduplicated list of owned games the owner is chasing (ZERO duplicates, ZERO non-owned ghosts)
+  const ownedChasingIds = useMemo(
+    () => Array.from(new Set(prefs.chasingGameIds)).filter((id) => allGamesById.has(id)),
+    [allGamesById, prefs.chasingGameIds],
+  );
+
+  const effectiveTab: ShelfTab = tab === 'chasing' && !isProfileOwner ? 'all' : tab;
+
+  // Mastered includes Sapphire, Platinum, AND Beaten (Gold Star)!
   const masteredCount = useMemo(
-    () => trophies.filter((t) => t.trophyKind === 'sapphire' || t.trophyKind === 'platinum').length,
+    () => trophies.filter((t) => t.trophyKind !== null).length,
     [trophies],
   );
+  const incompleteCount = useMemo(
+    () => trophies.filter((t) => t.trophyKind === null).length,
+    [trophies],
+  );
+
+  // Progress tab: ALL played games with maxPossible > 0, sorted highest -> lowest completion %
+  const progressGames = useMemo(() => {
+    const list = trophies
+      .filter((t) => t.maxPossible > 0)
+      .map((t) => {
+        const completionPct = computePercent(t.numAwarded, t.maxPossible) ?? 0;
+        const hardcorePct = computePercent(t.numAwardedHardcore, t.maxPossible) ?? 0;
+        return {
+          ...t,
+          completionPct,
+          hardcorePct,
+          remaining: Math.max(0, t.maxPossible - t.numAwardedHardcore),
+        };
+      });
+    list.sort(
+      (a, b) =>
+        b.completionPct - a.completionPct ||
+        b.hardcorePct - a.hardcorePct ||
+        a.remaining - b.remaining ||
+        (b.mostRecentAwardedDate ?? '').localeCompare(a.mostRecentAwardedDate ?? ''),
+    );
+    return list;
+  }, [trophies]);
+
+  const filteredProgress = useMemo(() => {
+    if (!easyOnlyProgress) return progressGames;
+    return progressGames.filter((g) => g.completionPct >= 75 || g.remaining <= 5);
+  }, [easyOnlyProgress, progressGames]);
 
   const filteredTrophies = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     const ninetyDaysAgo = nowMs > 0 ? nowMs - 90 * 86_400_000 : 0;
 
     const list = trophies.filter((t) => {
-      if (tab === 'mastered' && t.trophyKind !== 'sapphire' && t.trophyKind !== 'platinum') return false;
-      if (tab === 'chasing' && !prefs.chasingGameIds.includes(t.gameId)) return false;
+      if (effectiveTab === 'mastered' && t.trophyKind === null) return false;
+      if (effectiveTab === 'incomplete' && t.trophyKind !== null) return false;
       if (kindFilter !== 'all' && t.trophyKind !== kindFilter) return false;
       if (prefs.defaultMode !== 'all' && t.mode !== prefs.defaultMode) return false;
       if (consoleFilter !== 'all' && String(t.consoleId) !== consoleFilter) return false;
@@ -307,10 +433,14 @@ export function ShelfClient({
         sorted.sort((a, b) => a.consoleName.localeCompare(b.consoleName) || a.title.localeCompare(b.title));
         break;
       default:
-        sorted.sort((a, b) => (b.awardedAt ?? b.mostRecentAwardedDate ?? '').localeCompare(a.awardedAt ?? a.mostRecentAwardedDate ?? '') || a.title.localeCompare(b.title));
+        sorted.sort(
+          (a, b) =>
+            (b.awardedAt ?? b.mostRecentAwardedDate ?? '').localeCompare(a.awardedAt ?? a.mostRecentAwardedDate ?? '') ||
+            a.title.localeCompare(b.title),
+        );
     }
     return sorted;
-  }, [consoleFilter, kindFilter, nowMs, prefs.chasingGameIds, prefs.defaultMode, prefs.defaultSort, recentlyActiveOnly, searchTerm, tab, trophies]);
+  }, [consoleFilter, effectiveTab, kindFilter, nowMs, prefs.defaultMode, prefs.defaultSort, recentlyActiveOnly, searchTerm, trophies]);
 
   const totalPages = Math.max(1, Math.ceil(filteredTrophies.length / GAMES_PER_PAGE));
   const safePage = Math.min(page, totalPages);
@@ -319,39 +449,25 @@ export function ShelfClient({
     return filteredTrophies.slice(start, start + GAMES_PER_PAGE);
   }, [filteredTrophies, safePage]);
 
-  // O(1) lookup map replacing per-tile O(N) findIndex inside the virtualized loop
   const indexByGameId = useMemo(() => {
     const map = new Map<number, number>();
     pagedTrophies.forEach((t, i) => map.set(t.gameId, i));
     return map;
   }, [pagedTrophies]);
 
-  const chasingUnfinished: UnfinishedGame[] = useMemo(
-    () => initialData.unfinished.filter((u) => prefs.chasingGameIds.includes(u.gameId)),
-    [initialData.unfinished, prefs.chasingGameIds],
-  );
-
-  const isProfileOwner = Boolean(signedInUser && signedInUser.toUpperCase() === profile.ulid.toUpperCase());
-
   const showcaseIds = useMemo(() => {
-    if (previewPinGameIds.length > 0) return previewPinGameIds;
+    if (previewPinGameIds.length > 0) return Array.from(new Set(previewPinGameIds));
     if (isProfileOwner) {
       return prefs.showcase.pinnedGameIds.length > 0
-        ? prefs.showcase.pinnedGameIds
+        ? Array.from(new Set(prefs.showcase.pinnedGameIds))
         : (initialData.ownerShowcase?.pinnedGameIds ?? []);
     }
-    if (initialData.ownerShowcase?.pinnedGameIds?.length) return initialData.ownerShowcase.pinnedGameIds;
-    return prefs.showcase.pinnedGameIds;
+    return initialData.ownerShowcase?.pinnedGameIds ?? [];
   }, [initialData.ownerShowcase, isProfileOwner, prefs.showcase.pinnedGameIds, previewPinGameIds]);
 
   const showcaseAchievements = useMemo<PinnedAchievementItem[]>(() => {
-    if (isProfileOwner) {
-      return prefs.showcase.pinnedAchievements;
-    }
-    if (initialData.ownerShowcase?.pinnedAchievements?.length) {
-      return initialData.ownerShowcase.pinnedAchievements;
-    }
-    return prefs.showcase.pinnedAchievements;
+    if (isProfileOwner) return prefs.showcase.pinnedAchievements;
+    return initialData.ownerShowcase?.pinnedAchievements ?? [];
   }, [initialData.ownerShowcase, isProfileOwner, prefs.showcase.pinnedAchievements]);
 
   const activeTheme: ShelfTheme =
@@ -359,46 +475,41 @@ export function ShelfClient({
       ? prefs.showcase.theme
       : initialData.ownerShowcase.theme;
 
-  const filteredUnfinished = useMemo(() => {
-    if (!easyOnlyUnfinished) return initialData.unfinished;
-    return initialData.unfinished.filter((u) => u.completionPct >= 75 || u.remaining <= 5);
-  }, [easyOnlyUnfinished, initialData.unfinished]);
-
   const showcaseTrophies = useMemo(() => {
-    const map = new Map(trophies.map((t) => [t.gameId, t]));
-    return showcaseIds.map((id) => map.get(id)).filter((t): t is ShelfTrophy => Boolean(t)).slice(0, APP_CONFIG.maxSharePins);
-  }, [showcaseIds, trophies]);
+    return showcaseIds
+      .map((id) => allGamesById.get(id))
+      .filter((t): t is ShelfTrophy => Boolean(t))
+      .slice(0, APP_CONFIG.maxSharePins);
+  }, [allGamesById, showcaseIds]);
 
-  const focusedTrophy = useMemo(
-    () =>
-      filteredTrophies.find((t) => t.gameId === focusedGameId) ??
-      trophies.find((t) => t.gameId === focusedGameId) ??
-      filteredTrophies[0] ??
-      null,
-    [filteredTrophies, focusedGameId, trophies],
+  const hoveredTrophy = useMemo(
+    () => (hoveredTooltip ? allGamesById.get(hoveredTooltip.gameId) ?? null : null),
+    [allGamesById, hoveredTooltip],
+  );
+
+  const inspect3dTrophy = useMemo(
+    () => (inspect3dGameId !== null ? allGamesById.get(inspect3dGameId) ?? null : null),
+    [allGamesById, inspect3dGameId],
   );
 
   const sheetTrophy = useMemo(
-    () => trophies.find((t) => t.gameId === sheetGameId) ?? null,
-    [sheetGameId, trophies],
+    () => (sheetGameId !== null ? allGamesById.get(sheetGameId) ?? null : null),
+    [allGamesById, sheetGameId],
   );
 
-  // Gentle background queue ref (populated after virtualizer calculates visible rows)
-  const boxArtQueuedRef = useRef<Set<number>>(new Set());
-
-  // Debounced (300ms) lazy enrichment for focused trophy
+  // Debounced (260ms) lazy enrichment for hovered tile (rarity + median time)
   useEffect(() => {
-    if (!focusedTrophy || profile.isDemo || enrichedRef.current.has(focusedTrophy.gameId)) return;
+    if (!hoveredTrophy || profile.isDemo || enrichedRef.current.has(hoveredTrophy.gameId)) return;
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => {
-      enrichedRef.current.add(focusedTrophy.gameId);
-      fetch(`/api/game/${focusedTrophy.gameId}/enrich`, { signal: ctrl.signal })
+      enrichedRef.current.add(hoveredTrophy.gameId);
+      fetch(`/api/game/${hoveredTrophy.gameId}/enrich`, { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : null))
         .then((enriched: Partial<ShelfTrophy> | null) => {
           if (!enriched) return;
           setTrophies((prev) =>
             prev.map((item) =>
-              item.gameId === focusedTrophy.gameId
+              item.gameId === hoveredTrophy.gameId
                 ? {
                     ...item,
                     boxArtUrl: enriched.boxArtUrl ?? item.boxArtUrl,
@@ -412,21 +523,22 @@ export function ShelfClient({
           );
         })
         .catch(() => {
-          enrichedRef.current.delete(focusedTrophy.gameId);
+          enrichedRef.current.delete(hoveredTrophy.gameId);
         });
-    }, 300);
+    }, 260);
     return () => {
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [focusedTrophy, profile.isDemo]);
+  }, [hoveredTrophy, profile.isDemo]);
 
-  // Generous gallery column counts (3 across desktop, 2 mobile — plenty of breathing room!)
-  const [cols, setCols] = useState(3);
+  // Full-width gallery columns: 4 desktop, 3 tablet, 2 mobile!
+  const [cols, setCols] = useState(4);
   useEffect(() => {
     const updateCols = () => {
       if (prefs.defaultView === 'list') setCols(1);
-      else if (window.innerWidth >= 1024) setCols(3);
+      else if (window.innerWidth >= 1024) setCols(4);
+      else if (window.innerWidth >= 640) setCols(3);
       else setCols(2);
     };
     updateCols();
@@ -461,7 +573,10 @@ export function ShelfClient({
     const sortedKeys = [...groups.keys()].sort((a, b) =>
       defaultGroup === 'year' ? b.localeCompare(a) : a.localeCompare(b),
     );
-    const out: Array<{ type: 'header'; label: string; count: number; key: string } | { type: 'row'; items: ShelfTrophy[]; key: string }> = [];
+    const out: Array<
+      | { type: 'header'; label: string; count: number; key: string }
+      | { type: 'row'; items: ShelfTrophy[]; key: string }
+    > = [];
     for (const label of sortedKeys) {
       const items = groups.get(label) ?? [];
       out.push({ type: 'header', label, count: items.length, key: `h-${label}` });
@@ -485,21 +600,21 @@ export function ShelfClient({
       window.removeEventListener('resize', measure);
       observer?.disconnect();
     };
-  }, [tab, showcaseTrophies.length, newAwardsCeremony.length, showPwaHomePrompt]);
+  }, [effectiveTab, showcaseTrophies.length, newAwardsCeremony.length]);
 
   const virtualizer = useWindowVirtualizer({
     count: rows.length,
     estimateSize: (idx) => {
       const row = rows[idx];
-      if (!row) return 276;
+      if (!row) return 260;
       if (row.type === 'header') return 52;
-      return prefs.defaultView === 'list' ? 68 : 276;
+      return prefs.defaultView === 'list' ? 68 : 260;
     },
     overscan: 4,
     scrollMargin,
   });
 
-  // Load real RA box art (`?lite=1`, 7d cache, max 2 concurrent) for visible shelf rows as user scrolls
+  // Load real RA box art + highestEarnedTier (for non-awarded started games with numAwarded > 0)
   const visibleRowIds = virtualizer
     .getVirtualItems()
     .flatMap((v) => {
@@ -510,44 +625,63 @@ export function ShelfClient({
 
   useEffect(() => {
     if (profile.isDemo || !visibleRowIds) return;
-    if (boxArtQueuedRef.current.size >= 36) return;
+    if (boxArtQueuedRef.current.size >= 48) return;
     const ids = visibleRowIds
       .split(',')
       .map(Number)
       .filter((id) => Number.isFinite(id) && id > 0 && !boxArtQueuedRef.current.has(id));
     if (ids.length === 0) return;
 
-    const trophyMap = new Map(trophies.map((t) => [t.gameId, t]));
-    const queue = ids.filter((id) => !trophyMap.get(id)?.boxArtUrl).slice(0, 12);
+    const queue = ids
+      .map((id) => allGamesById.get(id))
+      .filter((item): item is ShelfTrophy => {
+        if (!item) return false;
+        const needsArt = !item.boxArtUrl;
+        const needsTier = !item.trophyKind && item.numAwarded > 0 && item.highestEarnedTier === undefined;
+        return needsArt || needsTier;
+      })
+      .slice(0, 12);
     if (queue.length === 0) return;
 
     const ctrl = new AbortController();
     let active = true;
-    queue.forEach((id) => boxArtQueuedRef.current.add(id));
+    queue.forEach((item) => boxArtQueuedRef.current.add(item.gameId));
 
     const timer = window.setTimeout(() => {
       const worker = async () => {
         while (active && queue.length > 0) {
-          const nextId = queue.shift();
-          if (!nextId) break;
+          const item = queue.shift();
+          if (!item) break;
+          const needsTier = !item.trophyKind && item.numAwarded > 0 && item.highestEarnedTier === undefined;
+          const query = needsTier
+            ? `/api/game/${item.gameId}/enrich?lite=1&handle=${encodeURIComponent(profile.ulid)}`
+            : `/api/game/${item.gameId}/enrich?lite=1`;
           try {
-            const r = await fetch(`/api/game/${nextId}/enrich?lite=1`, { signal: ctrl.signal });
+            const r = await fetch(query, { signal: ctrl.signal });
             if (!r.ok) continue;
-            const lite: { boxArtUrl?: string | null; accentColor?: string | null } = await r.json();
-            if (!active || (!lite.boxArtUrl && !lite.accentColor)) continue;
+            const lite: {
+              boxArtUrl?: string | null;
+              accentColor?: string | null;
+              highestEarnedTier?: ShelfTrophy['highestEarnedTier'];
+            } = await r.json();
+            if (!active) continue;
             setTrophies((prev) =>
-              prev.map((item) =>
-                item.gameId === nextId
+              prev.map((row) =>
+                row.gameId === item.gameId
                   ? {
-                      ...item,
-                      boxArtUrl: lite.boxArtUrl ?? item.boxArtUrl,
-                      accentColor: lite.accentColor ?? item.accentColor,
+                      ...row,
+                      boxArtUrl: lite.boxArtUrl ?? row.boxArtUrl,
+                      accentColor: lite.accentColor ?? row.accentColor,
+                      highestEarnedTier:
+                        lite.highestEarnedTier !== undefined
+                          ? lite.highestEarnedTier
+                          : row.highestEarnedTier,
                     }
-                  : item,
+                  : row,
               ),
             );
           } catch {
-            boxArtQueuedRef.current.delete(nextId);
+            boxArtQueuedRef.current.delete(item.gameId);
           }
         }
       };
@@ -559,14 +693,14 @@ export function ShelfClient({
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [profile.isDemo, trophies, visibleRowIds]);
+  }, [allGamesById, profile.isDemo, profile.ulid, visibleRowIds]);
 
   const moveSelection = useCallback(
     (delta: number) => {
-      if (filteredTrophies.length === 0) return;
-      const idx = focusedTrophy ? (indexByGameId.get(focusedTrophy.gameId) ?? 0) : 0;
-      const nextIdx = Math.max(0, Math.min(filteredTrophies.length - 1, idx + delta));
-      const target = filteredTrophies[nextIdx];
+      if (pagedTrophies.length === 0) return;
+      const idx = focusedGameId !== null ? (indexByGameId.get(focusedGameId) ?? 0) : 0;
+      const nextIdx = Math.max(0, Math.min(pagedTrophies.length - 1, idx + delta));
+      const target = pagedTrophies[nextIdx];
       if (!target) return;
       setFocusedGameId(target.gameId);
       try {
@@ -576,9 +710,9 @@ export function ShelfClient({
       }
       const rowIdx = rows.findIndex((r) => r.type === 'row' && r.items.some((i) => i.gameId === target.gameId));
       if (rowIdx >= 0) virtualizer.scrollToIndex(rowIdx, { align: 'auto' });
-      announce(`${target.title}, ${target.trophyLabel}, ${nextIdx + 1} of ${filteredTrophies.length}`);
+      announce(`${target.title}, ${getDisplayTrophyLabel(target)}, ${nextIdx + 1} of ${pagedTrophies.length}`);
     },
-    [announce, filteredTrophies, focusedTrophy, indexByGameId, profile.ulid, rows, virtualizer],
+    [announce, focusedGameId, indexByGameId, pagedTrophies, profile.ulid, rows, virtualizer],
   );
 
   const openGamePage = useCallback(
@@ -594,42 +728,50 @@ export function ShelfClient({
   );
 
   useGamepadNav({
-    enabled: !filterOpen && sheetGameId === null,
+    enabled: !filterOpen && !appearanceOpen && sheetGameId === null && inspect3dGameId === null,
     onConnectedChange: setGamepadConnected,
     onAction: (action) => {
       if (action === 'left') moveSelection(-1);
       else if (action === 'right') moveSelection(1);
       else if (action === 'up') moveSelection(-cols);
       else if (action === 'down') moveSelection(cols);
-      else if (action === 'confirm' && focusedTrophy) openGamePage(focusedTrophy.gameId);
-      else if (action === 'prevTab') setTab((t) => (t === 'almost' ? 'chasing' : 'shelf'));
-      else if (action === 'nextTab') setTab((t) => (t === 'shelf' ? 'chasing' : 'almost'));
+      else if (action === 'confirm' && focusedGameId !== null) openGamePage(focusedGameId);
+      else if (action === 'prevTab') setTab((t) => (t === 'progress' ? 'incomplete' : t === 'incomplete' ? 'mastered' : 'all'));
+      else if (action === 'nextTab') setTab((t) => (t === 'all' ? 'mastered' : t === 'mastered' ? 'incomplete' : 'progress'));
     },
   });
 
+  // Owner-only chase toggle — strictly checks owned library (allGamesById) & announces outside setPrefs
   const handleToggleChase = (gameId: number) => {
-    updatePrefs((prev) => {
-      const exists = prev.chasingGameIds.includes(gameId);
-      announce(exists ? 'Removed from chasing.' : 'Added to chasing.');
-      return {
-        ...prev,
-        chasingGameIds: exists ? prev.chasingGameIds.filter((id) => id !== gameId) : [...prev.chasingGameIds, gameId],
-      };
-    });
+    if (!isProfileOwner || !allGamesById.has(gameId)) return;
+    const exists = ownedChasingIds.includes(gameId);
+    const nextChasing = exists
+      ? ownedChasingIds.filter((id) => id !== gameId)
+      : Array.from(new Set([...ownedChasingIds, gameId]));
+    updatePrefs((prev) => ({
+      ...prev,
+      chasingGameIds: nextChasing,
+    }));
+    announce(exists ? 'Removed from chasing.' : 'Added to chasing.');
   };
 
+  // Owner-only pin toggle — announces outside setPrefs (fixes LiveAnnouncerProvider React crash!)
   const handleTogglePin = (gameId: number) => {
-    updatePrefs((prev) => {
-      const exists = prev.showcase.pinnedGameIds.includes(gameId);
-      const nextPins = exists
-        ? prev.showcase.pinnedGameIds.filter((id) => id !== gameId)
-        : [...prev.showcase.pinnedGameIds, gameId].slice(0, APP_CONFIG.maxSharePins);
-      announce(exists ? 'Unpinned.' : 'Pinned.');
-      return { ...prev, showcase: { ...prev.showcase, pinnedGameIds: nextPins } };
-    });
+    if (!isProfileOwner || !allGamesById.has(gameId)) return;
+    const basePins = Array.from(new Set(prefs.showcase.pinnedGameIds));
+    const exists = basePins.includes(gameId);
+    const nextPins = exists
+      ? basePins.filter((id) => id !== gameId)
+      : [...basePins, gameId].slice(0, APP_CONFIG.maxSharePins);
+    updatePrefs((prev) => ({
+      ...prev,
+      showcase: { ...prev.showcase, pinnedGameIds: nextPins },
+    }));
+    announce(exists ? 'Unpinned.' : 'Pinned.');
   };
 
   const handleMovePinGame = (index: number, delta: -1 | 1) => {
+    if (!isProfileOwner) return;
     updatePrefs((prev) => {
       const base = prev.showcase.pinnedGameIds.length > 0 ? prev.showcase.pinnedGameIds : showcaseIds;
       const next = [...base];
@@ -641,6 +783,7 @@ export function ShelfClient({
   };
 
   const handleMovePinAch = (index: number, delta: -1 | 1) => {
+    if (!isProfileOwner) return;
     updatePrefs((prev) => {
       const source = prev.showcase.pinnedAchievements.length > 0 ? prev.showcase.pinnedAchievements : showcaseAchievements;
       const next = [...source];
@@ -652,6 +795,7 @@ export function ShelfClient({
   };
 
   const handleUpdateAchNote = (achId: number, gameId: number, note: string) => {
+    if (!isProfileOwner) return;
     updatePrefs((prev) => {
       const source = prev.showcase.pinnedAchievements.length > 0 ? prev.showcase.pinnedAchievements : showcaseAchievements;
       return {
@@ -669,6 +813,7 @@ export function ShelfClient({
   };
 
   const handleRemovePinAch = (achId: number, gameId: number) => {
+    if (!isProfileOwner) return;
     updatePrefs((prev) => {
       const source = prev.showcase.pinnedAchievements.length > 0 ? prev.showcase.pinnedAchievements : showcaseAchievements;
       return {
@@ -722,22 +867,8 @@ export function ShelfClient({
     announce('Signed out.');
   };
 
-  const handleToggleHome = () => {
-    if (isHome) {
-      saveHomeProfile(null);
-      setIsHome(false);
-      announce('Cleared home profile.');
-    } else {
-      saveHomeProfile({ ulid: profile.ulid, username: profile.username });
-      setIsHome(true);
-      announce(`Saved ${profile.username}.`);
-    }
-    setShowPwaHomePrompt(false);
-    markStandalonePrompted();
-  };
-
   const handleShare = async () => {
-    const pinParam = prefs.showcase.pinnedGameIds.length > 0 ? `?pins=${prefs.showcase.pinnedGameIds.join(',')}` : '';
+    const pinParam = showcaseIds.length > 0 ? `?pins=${showcaseIds.join(',')}` : '';
     const url = `${window.location.origin}/u/${encodeURIComponent(profile.ulid)}${pinParam}`;
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
@@ -760,6 +891,7 @@ export function ShelfClient({
   const handleTileActivate = (trophy: ShelfTrophy, el: HTMLElement | null) => {
     lastFocusedTriggerRef.current = el;
     setFocusedGameId(trophy.gameId);
+    setHoveredTooltip(null);
     try {
       window.sessionStorage.setItem(`${FOCUS_RESTORE_KEY}${profile.ulid}`, String(trophy.gameId));
     } catch {
@@ -774,13 +906,38 @@ export function ShelfClient({
     requestAnimationFrame(() => lastFocusedTriggerRef.current?.focus());
   }, []);
 
-  const medianPreview = focusedTrophy
-    ? formatDurationCompact(focusedTrophy.medianTimeToMasterSec ?? focusedTrophy.medianTimeToBeatSec)
-    : null;
+  // Viewport-clamped floating tooltip coordinates on desktop
+  const tooltipStyle = useMemo<React.CSSProperties | null>(() => {
+    if (!hoveredTooltip || !isDesktop) return null;
+    const { rect } = hoveredTooltip;
+    const cardW = 280;
+    const pad = 12;
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const left = Math.max(pad, Math.min(vw - cardW - pad, rect.left + rect.width / 2 - cardW / 2));
+    const showAbove = rect.top > 240;
+    return {
+      position: 'fixed',
+      left,
+      top: showAbove ? undefined : rect.bottom + 10,
+      bottom: showAbove ? (typeof window !== 'undefined' ? window.innerHeight - rect.top + 8 : 0) : undefined,
+      width: cardW,
+      zIndex: 45,
+    };
+  }, [hoveredTooltip, isDesktop]);
+
+  const tabItems: Array<{ id: ShelfTab; label: string }> = [
+    { id: 'all', label: `All (${trophies.length})` },
+    { id: 'mastered', label: `Mastered (${masteredCount})` },
+    { id: 'incomplete', label: `Incomplete (${incompleteCount})` },
+    ...(isProfileOwner ? [{ id: 'chasing' as const, label: `Chasing (${ownedChasingIds.length})` }] : []),
+    { id: 'progress', label: `Progress (${progressGames.length})` },
+  ];
+
+  const showShelfToolbar = effectiveTab === 'all' || effectiveTab === 'mastered' || effectiveTab === 'incomplete';
 
   return (
     <div data-shelf-theme={activeTheme} className="shelf-theme-root flex min-h-dvh flex-col">
-      {/* Quiet single-blur sticky header */}
+      {/* Quiet sticky header */}
       <header className="overlay-glass sticky top-0 z-30 border-b border-white/[0.08] px-safe pt-safe">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -816,11 +973,9 @@ export function ShelfClient({
             <button
               type="button"
               onClick={() => {
-                updatePrefs((p) => {
-                  const next = !p.chimeEnabled;
-                  if (next) playTrophyChime('platinum');
-                  return { ...p, chimeEnabled: next };
-                });
+                const next = !prefs.chimeEnabled;
+                updatePrefs((p) => ({ ...p, chimeEnabled: next }));
+                if (next) playTrophyChime('platinum');
               }}
               aria-label={prefs.chimeEnabled ? 'Mute chime' : 'Enable chime'}
               className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-[#A4AAB4] hover:bg-white/[0.06] hover:text-[#F2F3F5]"
@@ -903,26 +1058,6 @@ export function ShelfClient({
             Previewing shared pins.
           </p>
         )}
-        {showPwaHomePrompt && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4 text-xs text-[#A4AAB4]">
-            <span>Pin {profile.username} as your home profile in this app?</span>
-            <div className="flex gap-3">
-              <button type="button" onClick={handleToggleHome} className="cursor-pointer font-medium text-[#F2F3F5] underline underline-offset-4">
-                Save
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowPwaHomePrompt(false);
-                  markStandalonePrompted();
-                }}
-                className="cursor-pointer text-[#838A96] hover:text-[#F2F3F5]"
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
-        )}
 
         {newAwardsCeremony.length > 0 && (
           <section className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-5">
@@ -964,16 +1099,6 @@ export function ShelfClient({
                   <h1 className="text-2xl font-semibold tracking-[-0.03em] text-[#F2F3F5] sm:text-3xl [overflow-wrap:anywhere]">
                     {profile.username}
                   </h1>
-                  <button
-                    type="button"
-                    onClick={handleToggleHome}
-                    className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-xs transition ${
-                      isHome ? 'text-[#F2F3F5]' : 'text-[#838A96] hover:text-[#F2F3F5]'
-                    }`}
-                  >
-                    <Bookmark className={`h-3.5 w-3.5 ${isHome ? 'fill-current' : ''}`} aria-hidden="true" />
-                    {isHome ? 'Saved' : 'Save as mine'}
-                  </button>
                   {signedInUser && !isProfileOwner && !profile.isDemo && (
                     <button
                       type="button"
@@ -1069,7 +1194,7 @@ export function ShelfClient({
                     }`}
                   >
                     <p className={`inline-flex items-center gap-1.5 text-xl font-semibold tracking-[-0.02em] ${c.color}`}>
-                      {c.kind === 'beaten' && <GoldStarIcon className="h-4.5 w-4.5" />}
+                      {c.kind === 'beaten' && <GoldStarIcon className="h-4 w-4" />}
                       {c.count}
                     </p>
                     <p className="text-[11px] text-[#838A96]">{c.label}</p>
@@ -1080,7 +1205,7 @@ export function ShelfClient({
           </div>
         </section>
 
-        {/* Quiet Showcase row (pinned games + highlighted achievements with notes & ordering) */}
+        {/* Quiet Showcase row (pinned games + highlighted achievements — owner-editable only!) */}
         {(showcaseTrophies.length > 0 || showcaseAchievements.length > 0) && (
           <section aria-label="Pinned showcase" className="border-b border-white/[0.08] py-4 lg:py-6">
             <div className="flex items-center justify-between gap-3">
@@ -1088,83 +1213,77 @@ export function ShelfClient({
                 <Pin className="h-3 w-3" aria-hidden="true" />
                 Pinned
               </span>
-              <div className="flex items-center gap-4">
-                {(isProfileOwner || profile.isDemo || (!signedInUser && !initialData.ownerShowcase)) && (
-                  <button
-                    type="button"
-                    onClick={() => setEditingShowcase((v) => !v)}
-                    className="cursor-pointer text-xs text-[#A4AAB4] hover:text-[#F2F3F5]"
-                  >
-                    {editingShowcase ? 'Done' : 'Edit'}
-                  </button>
-                )}
-                {signInEnabled && !signedInUser && (
-                  <Link href={`/signin?next=${encodeURIComponent(`/u/${routeHandle}`)}`} className="text-xs text-[#A4AAB4] underline decoration-white/20 underline-offset-4 hover:text-[#F2F3F5]">
-                    Sign in to sync
-                  </Link>
-                )}
-              </div>
+              {isProfileOwner && (
+                <button
+                  type="button"
+                  onClick={() => setEditingShowcase((v) => !v)}
+                  className="cursor-pointer text-xs text-[#A4AAB4] hover:text-[#F2F3F5]"
+                >
+                  {editingShowcase ? 'Done' : 'Edit'}
+                </button>
+              )}
             </div>
 
             {showcaseTrophies.length > 0 && (
               <div className="mt-3 flex gap-6 overflow-x-auto pb-1 pr-6 snap-x snap-mandatory [mask-image:linear-gradient(90deg,#000_88%,transparent)] lg:[mask-image:none] lg:pr-0">
-                {showcaseTrophies.map((t, idx) => (
-                  <div key={`pin-${t.gameId}`} className="snap-start flex shrink-0 items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => openGamePage(t.gameId)}
-                      className="group flex cursor-pointer items-center gap-2.5 text-left"
-                    >
-                      {t.trophyKind === 'beaten' ? (
-                        <GoldStarIcon className="h-9 w-9 shrink-0" />
-                      ) : t.trophyKind ? (
-                        <img
-                          src={`/trophies/${t.trophyKind}.webp`}
-                          alt=""
-                          width={40}
-                          height={40}
-                          className="h-10 w-10 shrink-0 object-contain object-bottom transition group-hover:-translate-y-0.5 lg:h-11 lg:w-11"
-                        />
-                      ) : null}
-                      <div className="min-w-0">
-                        <p className="max-w-[190px] truncate text-sm font-medium text-[#F2F3F5] group-hover:underline underline-offset-4 sm:max-w-[260px] lg:max-w-none">
-                          {t.title}
-                        </p>
-                        <p className="text-xs text-[#838A96]">{shortConsoleName(t.consoleName)}</p>
-                      </div>
-                    </button>
-                    {editingShowcase && (
-                      <div className="flex items-center gap-1 text-[#838A96]">
-                        <button
-                          type="button"
-                          disabled={idx === 0}
-                          onClick={() => handleMovePinGame(idx, -1)}
-                          aria-label={`Move ${t.title} left`}
-                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#F2F3F5] disabled:opacity-30"
-                        >
-                          <ArrowLeft className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === showcaseTrophies.length - 1}
-                          onClick={() => handleMovePinGame(idx, 1)}
-                          aria-label={`Move ${t.title} right`}
-                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#F2F3F5] disabled:opacity-30"
-                        >
-                          <ArrowRight className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePin(t.gameId)}
-                          aria-label={`Unpin ${t.title}`}
-                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#E58A8A]"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                {showcaseTrophies.map((t, idx) => {
+                  const displayKind = getDisplayTrophyKind(t);
+                  return (
+                    <div key={`pin-${t.gameId}`} className="snap-start flex shrink-0 items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => openGamePage(t.gameId)}
+                        className="group flex cursor-pointer items-center gap-2.5 text-left"
+                      >
+                        {displayKind ? (
+                          <img
+                            src={`/trophies/${displayKind}.webp`}
+                            alt=""
+                            width={40}
+                            height={40}
+                            className="h-10 w-10 shrink-0 object-contain object-bottom transition group-hover:-translate-y-0.5 lg:h-11 lg:w-11"
+                          />
+                        ) : null}
+                        <div className="min-w-0">
+                          <p className="max-w-[190px] truncate text-sm font-medium text-[#F2F3F5] group-hover:underline underline-offset-4 sm:max-w-[260px] lg:max-w-none">
+                            {t.title}
+                          </p>
+                          <p className="text-xs text-[#838A96]">{shortConsoleName(t.consoleName)}</p>
+                        </div>
+                      </button>
+                      {isProfileOwner && editingShowcase && (
+                        <div className="flex items-center gap-1 text-[#838A96]">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMovePinGame(idx, -1)}
+                            aria-label={`Move ${t.title} left`}
+                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#F2F3F5] disabled:opacity-30"
+                          >
+                            <ArrowLeft className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === showcaseTrophies.length - 1}
+                            onClick={() => handleMovePinGame(idx, 1)}
+                            aria-label={`Move ${t.title} right`}
+                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#F2F3F5] disabled:opacity-30"
+                          >
+                            <ArrowRight className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePin(t.gameId)}
+                            aria-label={`Unpin ${t.title}`}
+                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#E58A8A]"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -1187,7 +1306,7 @@ export function ShelfClient({
                           <p className="truncate text-[11px] text-[#838A96]">{ach.gameTitle}</p>
                         )}
                       </Link>
-                      {editingShowcase && (
+                      {isProfileOwner && editingShowcase && (
                         <div className="flex shrink-0 items-center gap-1 text-[#838A96]">
                           <button
                             type="button"
@@ -1218,7 +1337,7 @@ export function ShelfClient({
                         </div>
                       )}
                     </div>
-                    {editingShowcase ? (
+                    {isProfileOwner && editingShowcase ? (
                       <input
                         type="text"
                         value={ach.note ?? ''}
@@ -1238,176 +1357,36 @@ export function ShelfClient({
           </section>
         )}
 
-        {/* Two-zone Editorial Layout */}
-        <div className="mt-5 grid gap-8 lg:mt-8 lg:grid-cols-[290px_minmax(0,1fr)] xl:grid-cols-[310px_minmax(0,1fr)] lg:gap-14">
-          {/* Desktop open sticky Spotlight */}
-          <aside className="hidden lg:block">
-            <div className="sticky top-24">
-              {focusedTrophy ? (
-                <>
-                  {focusedTrophy.trophyKind ? (
-                    <LazyTrophyStage
-                      kind={focusedTrophy.trophyKind}
-                      title={focusedTrophy.title}
-                      label={focusedTrophy.trophyLabel}
-                      awardedAt={focusedTrophy.awardedAt}
-                      masteryIndex={focusedTrophy.masteryIndex}
-                      showMasteryNumber={prefs.showMasteryNumbers}
-                      priority
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center">
-                      <div className="relative z-10 -mb-[10px] flex h-60 w-full items-end justify-center pb-5 sm:h-64">
-                        <div className="trophy-contact-shadow h-[10px] w-[36%]" aria-hidden="true" />
-                        <GameCoverTile
-                          title={focusedTrophy.title}
-                          consoleName={focusedTrophy.consoleName}
-                          boxArtUrl={focusedTrophy.boxArtUrl}
-                          iconUrl={focusedTrophy.imageIcon}
-                          accentColor={focusedTrophy.accentColor}
-                          className="relative z-10 h-44 w-32 shadow-[0_12px_22px_rgba(0,0,0,0.5)]"
-                        />
-                      </div>
-                      <ShelfLedge size="compact" />
-                      <p className="-mt-1 text-xs text-[#838A96]">{focusedTrophy.trophyLabel}</p>
-                    </div>
-                  )}
-
-                  <div className="mt-7 flex items-start gap-3.5">
-                    <GameCoverTile
-                      title={focusedTrophy.title}
-                      consoleName={focusedTrophy.consoleName}
-                      boxArtUrl={focusedTrophy.boxArtUrl}
-                      iconUrl={focusedTrophy.imageIcon}
-                      accentColor={focusedTrophy.accentColor}
-                      className="h-24 w-[72px] shrink-0 shadow-[0_8px_16px_rgba(0,0,0,0.45)]"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs text-[#838A96]">{shortConsoleName(focusedTrophy.consoleName)}</p>
-                      <h2 className="mt-0.5 text-base font-semibold leading-snug text-[#F2F3F5] [overflow-wrap:anywhere]">
-                        {focusedTrophy.title}
-                      </h2>
-                      {(focusedTrophy.setUpdated || focusedTrophy.chips.length > 0) && (
-                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-                          {focusedTrophy.setUpdated && (
-                            <span className="text-[11px] font-medium text-[#DCB65D]">Set updated</span>
-                          )}
-                          {focusedTrophy.chips.map((c) => (
-                            <span key={c.raw} className="text-[11px] text-[#838A96]">
-                              {c.label}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <dl className="mt-5 space-y-2 border-t border-white/[0.08] pt-4 text-xs tabular-nums">
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-[#838A96]">Progress</dt>
-                      <dd className="font-medium text-[#F2F3F5]">
-                        {focusedTrophy.numAwardedHardcore}/{focusedTrophy.maxPossible} HC
-                        {focusedTrophy.numAwarded > focusedTrophy.numAwardedHardcore
-                          ? ` (+${focusedTrophy.numAwarded - focusedTrophy.numAwardedHardcore})`
-                          : ''}
-                      </dd>
-                    </div>
-                    {focusedTrophy.rarity?.hardcoreMasteryPct !== null &&
-                      focusedTrophy.rarity?.hardcoreMasteryPct !== undefined && (
-                        <div className="flex items-center justify-between gap-2">
-                          <dt className="text-[#838A96]">Rarity</dt>
-                          <dd className="font-medium text-[#F2F3F5]">
-                            {focusedTrophy.rarity.hardcoreMasteryPct.toFixed(2)}%
-                          </dd>
-                        </div>
-                      )}
-                    {medianPreview && (
-                      <div className="flex items-center justify-between gap-2">
-                        <dt className="text-[#838A96]">Median</dt>
-                        <dd className="font-medium text-[#F2F3F5]">{medianPreview}</dd>
-                      </div>
-                    )}
-                  </dl>
-
-                  <div className="mt-6 flex items-center gap-2">
-                    <Link
-                      href={`/u/${encodeURIComponent(routeHandle)}/game/${focusedTrophy.gameId}`}
-                      className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-[#F2F3F5] px-4 text-xs font-semibold text-[#111214] transition hover:bg-white"
-                    >
-                      View game
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => handleTogglePin(focusedTrophy.gameId)}
-                      aria-label={prefs.showcase.pinnedGameIds.includes(focusedTrophy.gameId) ? 'Unpin' : 'Pin'}
-                      className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition ${
-                        prefs.showcase.pinnedGameIds.includes(focusedTrophy.gameId)
-                          ? 'border-[#9FB6DA]/50 text-[#F2F3F5]'
-                          : 'border-white/[0.1] text-[#838A96] hover:text-[#F2F3F5]'
-                      }`}
-                    >
-                      <Pin className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleChase(focusedTrophy.gameId)}
-                      aria-label={prefs.chasingGameIds.includes(focusedTrophy.gameId) ? 'Remove from chasing' : 'Chase'}
-                      className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition ${
-                        prefs.chasingGameIds.includes(focusedTrophy.gameId)
-                          ? 'border-[#DCB65D]/50 text-[#DCB65D]'
-                          : 'border-white/[0.1] text-[#838A96] hover:text-[#F2F3F5]'
-                      }`}
-                    >
-                      <Star className={`h-4 w-4 ${prefs.chasingGameIds.includes(focusedTrophy.gameId) ? 'fill-current' : ''}`} />
-                    </button>
-                  </div>
-
-                  {gamepadConnected && (
-                    <p className="mt-4 font-mono text-[10px] text-[#838A96]">
-                      D-pad move · A open · LB/RB tabs
-                    </p>
-                  )}
-                </>
-              ) : (
-                <p className="py-12 text-sm text-[#838A96]">No trophies yet.</p>
-              )}
+        {/* Full-Width Shelf Section */}
+        <section aria-label="Shelf" className="mt-6 lg:mt-8">
+          {/* Underline tab bar + Filter + dedicated Appearance popover */}
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3 lg:mb-8 lg:gap-4">
+            <div role="tablist" aria-label="Sections" className="flex flex-wrap items-center gap-5 sm:gap-6">
+              {tabItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={effectiveTab === item.id}
+                  onClick={() => {
+                    setPage(1);
+                    setHoveredTooltip(null);
+                    setTab(item.id);
+                  }}
+                  className={`relative cursor-pointer pb-1 text-sm font-medium transition ${
+                    effectiveTab === item.id
+                      ? 'text-[#F2F3F5] after:absolute after:inset-x-0 after:-bottom-[13px] after:h-[1.5px] after:bg-[#F2F3F5]'
+                      : 'text-[#838A96] hover:text-[#F2F3F5]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
-          </aside>
 
-          {/* Right column: Window-Virtualized Gallery Shelf */}
-          <section aria-label="Shelf" className="min-w-0">
-            {/* Minimal underline tab bar + controls */}
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3 lg:mb-8 lg:gap-4">
-              <div role="tablist" aria-label="Sections" className="flex flex-wrap items-center gap-5 sm:gap-6">
-                {[
-                  { id: 'shelf' as const, label: `All (${trophies.length})` },
-                  { id: 'mastered' as const, label: `Mastered (${masteredCount})` },
-                  { id: 'chasing' as const, label: `Chasing (${prefs.chasingGameIds.length})` },
-                  { id: 'almost' as const, label: `Unfinished (${initialData.unfinished.length})` },
-                ].map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === item.id}
-                    onClick={() => {
-                      setPage(1);
-                      setTab(item.id);
-                    }}
-                    className={`relative cursor-pointer pb-1 text-sm font-medium transition ${
-                      tab === item.id
-                        ? 'text-[#F2F3F5] after:absolute after:inset-x-0 after:-bottom-[13px] after:h-[1.5px] after:bg-[#F2F3F5]'
-                        : 'text-[#838A96] hover:text-[#F2F3F5]'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-
-              {(tab === 'shelf' || tab === 'mastered') && (
-                <div className="flex w-full items-center gap-2 sm:w-auto">
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              {showShelfToolbar && (
+                <>
                   <div className="relative min-w-0 flex-1 sm:w-44 sm:flex-none">
                     <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#838A96]" aria-hidden="true" />
                     <input
@@ -1457,147 +1436,197 @@ export function ShelfClient({
                     <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                     <span className="hidden sm:inline">Filter</span>
                   </button>
-                </div>
+                </>
               )}
+              <button
+                type="button"
+                onClick={() => setAppearanceOpen(true)}
+                aria-label="Appearance"
+                className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#17191D] px-3 text-xs font-medium text-[#A4AAB4] transition hover:text-[#F2F3F5]"
+              >
+                <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Appearance</span>
+              </button>
             </div>
+          </div>
 
-            {(tab === 'shelf' || tab === 'mastered') && (
-              <>
-                {filteredTrophies.length === 0 ? (
-                  <div className="py-20 text-center">
-                    <img src="/trophies/sapphire.webp" alt="" className="mx-auto h-24 w-24 object-contain opacity-45" />
-                    <p className="mt-4 text-base font-medium text-[#F2F3F5]">
-                      {tab === 'mastered' ? 'No mastery trophies yet' : trophies.length === 0 ? 'No games yet' : 'No matches'}
-                    </p>
-                    <p className="mt-1.5 text-sm text-[#838A96]">
-                      {tab === 'mastered'
-                        ? 'Complete 100% of a game in Casual (Platinum) or Hardcore (Sapphire).'
+          {gamepadConnected && (
+            <p className="mb-4 font-mono text-[10px] text-[#838A96]">
+              D-pad move · A open · LB/RB tabs
+            </p>
+          )}
+
+          {showShelfToolbar && (
+            <>
+              {filteredTrophies.length === 0 ? (
+                <div className="py-20 text-center">
+                  <img src="/trophies/sapphire.webp" alt="" className="mx-auto h-24 w-24 object-contain opacity-45" />
+                  <p className="mt-4 text-base font-medium text-[#F2F3F5]">
+                    {effectiveTab === 'mastered'
+                      ? 'No mastery accolades yet'
+                      : effectiveTab === 'incomplete'
+                        ? 'Every played game is mastered'
                         : trophies.length === 0
-                          ? 'Check Unfinished to see what is closest.'
+                          ? 'No games yet'
+                          : 'No matches'}
+                  </p>
+                  <p className="mt-1.5 text-sm text-[#838A96]">
+                    {effectiveTab === 'mastered'
+                      ? 'Beat a game (Gold star) or reach 100% in Casual (Platinum) or Hardcore (Sapphire).'
+                      : effectiveTab === 'incomplete'
+                        ? 'Nothing left unmastered on this shelf.'
+                        : trophies.length === 0
+                          ? 'Check Progress once you unlock achievements on RetroAchievements.'
                           : 'Try clearing a filter.'}
-                    </p>
+                  </p>
+                  {(searchTerm || kindFilter !== 'all' || consoleFilter !== 'all' || recentlyActiveOnly) && (
                     <button
                       type="button"
                       onClick={() => {
-                        if (trophies.length === 0) {
-                          setTab('almost');
-                        } else {
-                          setSearchTerm('');
-                          setKindFilter('all');
-                          setConsoleFilter('all');
-                          setRecentlyActiveOnly(false);
-                          updatePrefs((p) => ({ ...p, defaultMode: 'all' }));
-                        }
+                        setSearchTerm('');
+                        setKindFilter('all');
+                        setConsoleFilter('all');
+                        setRecentlyActiveOnly(false);
+                        updatePrefs((p) => ({ ...p, defaultMode: 'all' }));
                       }}
                       className="mt-5 min-h-10 cursor-pointer rounded-lg border border-white/[0.14] px-4 text-xs font-medium text-[#F2F3F5] hover:bg-white/[0.05]"
                     >
-                      {trophies.length === 0 ? 'View Unfinished' : 'Clear filters'}
+                      Clear filters
                     </button>
-                  </div>
-                ) : (
-                  <div ref={listRef} role="region" aria-label="Trophies" className="min-h-[260px]">
-                    <div style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative' }}>
-                      {virtualizer.getVirtualItems().map((vRow) => {
-                        const row = rows[vRow.index];
-                        if (!row) return null;
-                        const top = vRow.start - scrollMargin;
+                  )}
+                </div>
+              ) : (
+                <div ref={listRef} role="region" aria-label="Trophies" className="min-h-[260px]">
+                  <div style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative' }}>
+                    {virtualizer.getVirtualItems().map((vRow) => {
+                      const row = rows[vRow.index];
+                      if (!row) return null;
+                      const top = vRow.start - scrollMargin;
 
-                        if (row.type === 'header') {
-                          return (
-                            <div
-                              key={row.key}
-                              style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${top}px)` }}
-                              className="flex h-[52px] items-center justify-between border-b border-white/[0.08]"
-                            >
-                              <h3 className="text-sm font-medium text-[#F2F3F5]">{row.label}</h3>
-                              <span className="font-mono text-xs text-[#838A96]">{row.count}</span>
-                            </div>
-                          );
-                        }
-
+                      if (row.type === 'header') {
                         return (
                           <div
                             key={row.key}
                             style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${top}px)` }}
+                            className="flex h-[52px] items-center justify-between border-b border-white/[0.08]"
                           >
-                            {prefs.defaultView === 'list' ? (
-                              <div className="divide-y divide-white/[0.06] border-b border-white/[0.06]">
+                            <h3 className="text-sm font-medium text-[#F2F3F5]">{row.label}</h3>
+                            <span className="font-mono text-xs text-[#838A96]">{row.count}</span>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={row.key}
+                          style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${top}px)` }}
+                        >
+                          {prefs.defaultView === 'list' ? (
+                            <div className="divide-y divide-white/[0.06] border-b border-white/[0.06]">
+                              {row.items.map((t) => {
+                                const displayKind = getDisplayTrophyKind(t);
+                                const isFocused = focusedGameId === t.gameId;
+                                const pos = (indexByGameId.get(t.gameId) ?? 0) + 1;
+                                return (
+                                  <button
+                                    key={t.gameId}
+                                    type="button"
+                                    onMouseEnter={(e) => {
+                                      setFocusedGameId(t.gameId);
+                                      if (isDesktop) setHoveredTooltip({ gameId: t.gameId, rect: e.currentTarget.getBoundingClientRect() });
+                                    }}
+                                    onMouseLeave={() => setHoveredTooltip(null)}
+                                    onFocus={() => setFocusedGameId(t.gameId)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'ArrowDown') { e.preventDefault(); moveSelection(1); }
+                                      else if (e.key === 'ArrowUp') { e.preventDefault(); moveSelection(-1); }
+                                    }}
+                                    onClick={(e) => handleTileActivate(t, e.currentTarget)}
+                                    aria-label={`${t.title}, ${t.consoleName}, ${getDisplayTrophyLabel(t)}, item ${pos} of ${pagedTrophies.length}`}
+                                    className={`flex w-full min-h-[68px] cursor-pointer items-center gap-4 px-2 py-2.5 text-left transition ${
+                                      isFocused ? 'bg-[#17191D]' : 'hover:bg-[#17191D]/60'
+                                    }`}
+                                  >
+                                    {displayKind ? (
+                                      <img
+                                        src={`/trophies/${displayKind}.webp`}
+                                        alt=""
+                                        width={40}
+                                        height={40}
+                                        className="h-10 w-10 shrink-0 object-contain object-bottom"
+                                      />
+                                    ) : (
+                                      <GameCoverTile
+                                        title={t.title}
+                                        consoleName={t.consoleName}
+                                        boxArtUrl={t.boxArtUrl}
+                                        iconUrl={t.imageIcon}
+                                        accentColor={t.accentColor}
+                                        className="h-10 w-8 shrink-0"
+                                      />
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                      <p className="truncate text-sm font-medium text-[#F2F3F5]">{t.title}</p>
+                                      <p className="mt-0.5 text-xs text-[#838A96]">
+                                        {shortConsoleName(t.consoleName)}
+                                        {t.awardedAt && <> · <LocalTime iso={t.awardedAt} /></>}
+                                        {!t.trophyKind && t.maxPossible > 0 && <> · {t.numAwarded}/{t.maxPossible}</>}
+                                        {t.setUpdated && ' · Updated'}
+                                      </p>
+                                    </div>
+                                    <div className="hidden shrink-0 sm:block">
+                                      <TrophyKindChip kind={t.trophyKind} mode={t.mode} compact />
+                                    </div>
+                                    {prefs.showMasteryNumbers && t.masteryIndex && (
+                                      <span className="shrink-0 font-mono text-xs text-[#838A96]">#{t.masteryIndex}</span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            /* Full-width continuous wall-mounted gallery shelf */
+                            <div className="pb-10">
+                              <div
+                                className="relative z-10 -mb-[10px] grid gap-x-4 px-3 sm:gap-x-7 sm:px-6"
+                                style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+                              >
                                 {row.items.map((t) => {
-                                  const isFocused = focusedTrophy?.gameId === t.gameId;
+                                  const displayKind = getDisplayTrophyKind(t);
+                                  const isFocused = focusedGameId === t.gameId;
                                   const pos = (indexByGameId.get(t.gameId) ?? 0) + 1;
                                   return (
-                                    <button
+                                    <div
                                       key={t.gameId}
-                                      type="button"
-                                      onMouseEnter={() => setFocusedGameId(t.gameId)}
-                                      onFocus={() => setFocusedGameId(t.gameId)}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'ArrowDown') { e.preventDefault(); moveSelection(1); }
-                                        else if (e.key === 'ArrowUp') { e.preventDefault(); moveSelection(-1); }
+                                      className="group relative flex h-[132px] w-full items-end justify-center"
+                                      onMouseEnter={(e) => {
+                                        setFocusedGameId(t.gameId);
+                                        if (isDesktop) setHoveredTooltip({ gameId: t.gameId, rect: e.currentTarget.getBoundingClientRect() });
                                       }}
-                                      onClick={(e) => handleTileActivate(t, e.currentTarget)}
-                                      aria-label={`${t.title}, ${t.consoleName}, ${t.trophyLabel}, item ${pos} of ${filteredTrophies.length}`}
-                                      className={`flex w-full min-h-[68px] cursor-pointer items-center gap-4 px-2 py-2.5 text-left transition ${
-                                        isFocused ? 'bg-[#17191D]' : 'hover:bg-[#17191D]/60'
-                                      }`}
+                                      onMouseLeave={() => setHoveredTooltip(null)}
                                     >
-                                      {t.trophyKind === 'beaten' ? (
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center">
-                                          <GoldStarIcon className="h-8 w-8" />
-                                        </div>
-                                      ) : t.trophyKind ? (
-                                        <img
-                                          src={`/trophies/${t.trophyKind}.webp`}
-                                          alt=""
-                                          width={40}
-                                          height={40}
-                                          className="h-10 w-10 shrink-0 object-contain object-bottom"
-                                        />
-                                      ) : (
-                                        <GameCoverTile
-                                          title={t.title}
-                                          consoleName={t.consoleName}
-                                          boxArtUrl={t.boxArtUrl}
-                                          iconUrl={t.imageIcon}
-                                          accentColor={t.accentColor}
-                                          className="h-10 w-8 shrink-0"
-                                        />
+                                      {displayKind && (
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setHoveredTooltip(null);
+                                            setInspect3dGameId(t.gameId);
+                                          }}
+                                          aria-label={`Inspect ${t.title} in 3D`}
+                                          title="Inspect 3D trophy"
+                                          className="absolute right-1 top-1 z-20 hidden h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-white/[0.12] bg-[#17191D]/90 text-[#A4AAB4] opacity-0 transition hover:text-[#F2F3F5] group-hover:opacity-100 focus-visible:opacity-100 lg:inline-flex"
+                                        >
+                                          <Rotate3d className="h-3.5 w-3.5" aria-hidden="true" />
+                                        </button>
                                       )}
-                                      <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-medium text-[#F2F3F5]">{t.title}</p>
-                                        <p className="mt-0.5 text-xs text-[#838A96]">
-                                          {shortConsoleName(t.consoleName)}
-                                          {t.awardedAt && <> · <LocalTime iso={t.awardedAt} /></>}
-                                          {!t.trophyKind && t.maxPossible > 0 && <> · {t.numAwarded}/{t.maxPossible}</>}
-                                          {t.setUpdated && ' · Updated'}
-                                        </p>
-                                      </div>
-                                      <div className="hidden shrink-0 sm:block">
-                                        <TrophyKindChip kind={t.trophyKind} mode={t.mode} compact />
-                                      </div>
-                                      {prefs.showMasteryNumbers && t.masteryIndex && (
-                                        <span className="shrink-0 font-mono text-xs text-[#838A96]">#{t.masteryIndex}</span>
-                                      )}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            ) : (
-                              /* Continuous wall-mounted gallery display shelf spanning the full row */
-                              <div className="pb-10">
-                                <div
-                                  className="relative z-10 -mb-[10px] grid gap-x-5 px-3 sm:gap-x-8 sm:px-5"
-                                  style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
-                                >
-                                  {row.items.map((t) => {
-                                    const isFocused = focusedTrophy?.gameId === t.gameId;
-                                    const pos = (indexByGameId.get(t.gameId) ?? 0) + 1;
-                                    return (
                                       <button
-                                        key={t.gameId}
                                         type="button"
-                                        onMouseEnter={() => setFocusedGameId(t.gameId)}
-                                        onFocus={() => setFocusedGameId(t.gameId)}
+                                        onFocus={(e) => {
+                                          setFocusedGameId(t.gameId);
+                                          if (isDesktop) setHoveredTooltip({ gameId: t.gameId, rect: e.currentTarget.getBoundingClientRect() });
+                                        }}
+                                        onBlur={() => setHoveredTooltip(null)}
                                         onKeyDown={(e) => {
                                           if (e.key === 'ArrowRight') { e.preventDefault(); moveSelection(1); }
                                           else if (e.key === 'ArrowLeft') { e.preventDefault(); moveSelection(-1); }
@@ -1605,9 +1634,9 @@ export function ShelfClient({
                                           else if (e.key === 'ArrowUp') { e.preventDefault(); moveSelection(-cols); }
                                         }}
                                         onClick={(e) => handleTileActivate(t, e.currentTarget)}
-                                        aria-label={`${t.title}, ${t.consoleName}, ${t.trophyLabel}, item ${pos} of ${filteredTrophies.length}`}
-                                        className={`group relative flex h-[132px] w-full cursor-pointer items-end justify-center gap-2 px-0.5 transition duration-200 focus-visible:outline-[#9FB6DA] sm:gap-3 sm:px-1 ${
-                                          isFocused ? 'opacity-100' : 'opacity-90 hover:opacity-100'
+                                        aria-label={`${t.title}, ${t.consoleName}, ${getDisplayTrophyLabel(t)}, item ${pos} of ${pagedTrophies.length}`}
+                                        className={`flex h-full w-full cursor-pointer items-end justify-center gap-2 px-0.5 transition duration-200 focus-visible:outline-[#9FB6DA] sm:gap-3 sm:px-1 ${
+                                          isFocused ? 'opacity-100' : 'opacity-92 hover:opacity-100'
                                         }`}
                                       >
                                         <GameCoverTile
@@ -1616,165 +1645,176 @@ export function ShelfClient({
                                           boxArtUrl={t.boxArtUrl}
                                           iconUrl={t.imageIcon}
                                           accentColor={t.accentColor}
-                                          className="flex h-[68px] w-[52px] shrink-0 shadow-[0_8px_14px_rgba(0,0,0,0.55)] sm:h-[96px] sm:w-[72px]"
+                                          className="flex h-[70px] w-[54px] shrink-0 shadow-[0_8px_14px_rgba(0,0,0,0.55)] transition duration-200 group-hover:-translate-y-0.5 sm:h-[96px] sm:w-[72px]"
                                         />
-                                        {t.trophyKind === 'beaten' ? (
-                                          <div className="relative flex h-[92px] w-[72px] shrink-0 items-end justify-center pb-3 sm:h-[116px] sm:w-[88px] sm:pb-4">
-                                            <div className="trophy-contact-shadow h-[8px] w-[56%]" aria-hidden="true" />
-                                            <GoldStarIcon
-                                              className={`relative z-10 h-14 w-14 drop-shadow-[0_6px_10px_rgba(0,0,0,0.48)] transition duration-200 sm:h-16 sm:w-16 ${
-                                                isFocused ? '-translate-y-1' : 'group-hover:-translate-y-1'
-                                              }`}
-                                            />
-                                          </div>
-                                        ) : t.trophyKind ? (
-                                          <div className="relative flex h-[92px] w-[92px] shrink-0 items-end justify-center sm:h-[116px] sm:w-[116px]">
-                                            <div className="trophy-contact-shadow h-[9px] w-[62%] sm:h-[10px]" aria-hidden="true" />
+                                        {displayKind && (
+                                          <div className="relative flex h-[92px] w-[86px] shrink-0 items-end justify-center sm:h-[116px] sm:w-[110px]">
+                                            <div className="trophy-contact-shadow h-[9px] w-[60%] sm:h-[10px]" aria-hidden="true" />
                                             <img
-                                              src={`/trophies/${t.trophyKind}.webp`}
+                                              src={`/trophies/${displayKind}.webp`}
                                               alt=""
-                                              width={116}
-                                              height={116}
+                                              width={110}
+                                              height={110}
                                               loading={vRow.index < 2 ? 'eager' : 'lazy'}
-                                              className={`relative z-10 h-full w-full object-contain object-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,0.42)] transition duration-200 ${
-                                                isFocused ? '-translate-y-1' : 'group-hover:-translate-y-1'
-                                              }`}
+                                              className="relative z-10 h-full w-full object-contain object-bottom drop-shadow-[0_6px_10px_rgba(0,0,0,0.42)] transition duration-200 group-hover:-translate-y-1"
                                             />
                                           </div>
-                                        ) : null}
+                                        )}
                                       </button>
-                                    );
-                                  })}
-                                </div>
-
-                                <ShelfLedge />
-
-                                <div
-                                  className="-mt-1 grid gap-x-5 px-3 sm:gap-x-8 sm:px-5"
-                                  style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
-                                >
-                                  {row.items.map((t) => {
-                                    const isFocused = focusedTrophy?.gameId === t.gameId;
-                                    return (
-                                      <div
-                                        key={`lbl-${t.gameId}`}
-                                        role="presentation"
-                                        onMouseEnter={() => setFocusedGameId(t.gameId)}
-                                        onClick={() => handleTileActivate(t, null)}
-                                        className="min-w-0 cursor-pointer text-left"
-                                      >
-                                        <div className="flex items-baseline justify-between gap-2">
-                                          <p className={`truncate text-sm font-medium ${isFocused ? 'text-[#F2F3F5]' : 'text-[#D7DBE0]'}`}>
-                                            {t.title}
-                                          </p>
-                                          {prefs.showMasteryNumbers && t.masteryIndex && (
-                                            <span className="shrink-0 font-mono text-[11px] text-[#838A96]">#{t.masteryIndex}</span>
-                                          )}
-                                        </div>
-                                        <p className="mt-0.5 text-xs text-[#838A96]">
-                                          {shortConsoleName(t.consoleName)}
-                                          {!t.trophyKind && t.maxPossible > 0 ? ` · ${t.numAwarded}/${t.maxPossible}` : ''}
-                                          {t.setUpdated ? ' · Updated' : ''}
-                                        </p>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
+                                    </div>
+                                  );
+                                })}
                               </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-                {totalPages > 1 && (
-                  <nav aria-label="Pagination" className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-5 text-xs tabular-nums">
-                    <button
-                      type="button"
-                      disabled={safePage <= 1}
-                      onClick={() => {
-                        setPage((p) => Math.max(1, p - 1));
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-white/[0.1] px-3 text-[#F2F3F5] disabled:cursor-not-allowed disabled:opacity-35"
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                      Prev
-                    </button>
-                    <span className="text-[#838A96]">
-                      Page <strong className="text-[#F2F3F5]">{safePage}</strong> of {totalPages} · {filteredTrophies.length} games
-                    </span>
-                    <button
-                      type="button"
-                      disabled={safePage >= totalPages}
-                      onClick={() => {
-                        setPage((p) => Math.min(totalPages, p + 1));
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-white/[0.1] px-3 text-[#F2F3F5] disabled:cursor-not-allowed disabled:opacity-35"
-                    >
-                      Next
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </nav>
-                )}
-              </>
-            )}
 
-            {tab === 'almost' && (
-              <div>
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <ShelfLedge />
+
+                              <div
+                                className="-mt-1 grid gap-x-4 px-3 sm:gap-x-7 sm:px-6"
+                                style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+                              >
+                                {row.items.map((t) => {
+                                  const isFocused = focusedGameId === t.gameId;
+                                  return (
+                                    <div
+                                      key={`lbl-${t.gameId}`}
+                                      role="presentation"
+                                      onMouseEnter={() => setFocusedGameId(t.gameId)}
+                                      onClick={() => handleTileActivate(t, null)}
+                                      className="min-w-0 cursor-pointer text-left"
+                                    >
+                                      <div className="flex items-baseline justify-between gap-2">
+                                        <p className={`truncate text-sm font-medium ${isFocused ? 'text-[#F2F3F5]' : 'text-[#D7DBE0]'}`}>
+                                          {t.title}
+                                        </p>
+                                        {prefs.showMasteryNumbers && t.masteryIndex && (
+                                          <span className="shrink-0 font-mono text-[11px] text-[#838A96]">#{t.masteryIndex}</span>
+                                        )}
+                                      </div>
+                                      <p className="mt-0.5 text-xs text-[#838A96]">
+                                        {shortConsoleName(t.consoleName)}
+                                        {!t.trophyKind && t.maxPossible > 0 ? ` · ${t.numAwarded}/${t.maxPossible}` : ''}
+                                        {t.setUpdated ? ' · Updated' : ''}
+                                      </p>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {totalPages > 1 && (
+                <nav aria-label="Pagination" className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-5 text-xs tabular-nums">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => {
+                      setPage((p) => Math.max(1, p - 1));
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-white/[0.1] px-3 text-[#F2F3F5] disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    Prev
+                  </button>
                   <span className="text-[#838A96]">
-                    {filteredUnfinished.length} games
+                    Page <strong className="text-[#F2F3F5]">{safePage}</strong> of {totalPages} · {filteredTrophies.length} games
                   </span>
                   <button
                     type="button"
-                    aria-pressed={easyOnlyUnfinished}
-                    onClick={() => setEasyOnlyUnfinished((v) => !v)}
-                    className={`cursor-pointer rounded-md border px-2.5 py-1 transition ${
-                      easyOnlyUnfinished
-                        ? 'border-[#DCB65D]/60 bg-[#DCB65D]/10 text-[#DCB65D]'
-                        : 'border-white/[0.1] text-[#A4AAB4] hover:text-[#F2F3F5]'
-                    }`}
+                    disabled={safePage >= totalPages}
+                    onClick={() => {
+                      setPage((p) => Math.min(totalPages, p + 1));
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md border border-white/[0.1] px-3 text-[#F2F3F5] disabled:cursor-not-allowed disabled:opacity-35"
                   >
-                    Easy to finish (≥75% or ≤5 left)
+                    Next
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
-                </div>
-                <div className="divide-y divide-white/[0.08]">
-                  {filteredUnfinished.length === 0 ? (
-                    <p className="py-12 text-center text-sm text-[#838A96]">
-                      {easyOnlyUnfinished ? 'No games near completion yet.' : 'No unfinished games.'}
-                    </p>
-                  ) : (
-                    filteredUnfinished.slice(0, 40).map((u) => {
-                    const chasing = prefs.chasingGameIds.includes(u.gameId);
+                </nav>
+              )}
+            </>
+          )}
+
+          {/* Progress Tab: ALL played games ordered highest -> lowest % with RA-style dual circle rings */}
+          {effectiveTab === 'progress' && (
+            <div>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="inline-flex flex-wrap items-center gap-3 text-[#838A96]">
+                  <span>{filteredProgress.length} games</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-[#F5A623]" aria-hidden="true" />
+                    Hardcore
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-[#E5E7EB]" aria-hidden="true" />
+                    Casual
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  aria-pressed={easyOnlyProgress}
+                  onClick={() => setEasyOnlyProgress((v) => !v)}
+                  className={`cursor-pointer rounded-md border px-2.5 py-1 transition ${
+                    easyOnlyProgress
+                      ? 'border-[#DCB65D]/60 bg-[#DCB65D]/10 text-[#DCB65D]'
+                      : 'border-white/[0.1] text-[#A4AAB4] hover:text-[#F2F3F5]'
+                  }`}
+                >
+                  Easy to finish (≥75% or ≤5 left)
+                </button>
+              </div>
+              <div className="divide-y divide-white/[0.08]">
+                {filteredProgress.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-[#838A96]">
+                    {easyOnlyProgress ? 'No games near completion yet.' : 'No played games with achievements yet.'}
+                  </p>
+                ) : (
+                  filteredProgress.slice(0, 120).map((g) => {
+                    const chasing = ownedChasingIds.includes(g.gameId);
+                    const displayKind = getDisplayTrophyKind(g);
                     return (
-                      <div key={u.gameId} className="flex items-center gap-4 py-4">
-                        <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
-                          <ProgressRing pct={u.hardcorePct} size={44} stroke={2.5} color={u.hardcorePct >= 80 ? '#DCB65D' : '#9FB6DA'} />
-                          <span className="absolute font-mono text-[10px] font-medium text-[#F2F3F5] tabular-nums">
-                            {Math.round(u.hardcorePct)}%
-                          </span>
-                        </div>
+                      <div key={g.gameId} className="flex items-center gap-4 py-3.5">
+                        <DualProgressRing casualPct={g.completionPct} hardcorePct={g.hardcorePct} />
+                        {displayKind ? (
+                          <img
+                            src={`/trophies/${displayKind}.webp`}
+                            alt=""
+                            width={30}
+                            height={30}
+                            className="hidden h-8 w-8 shrink-0 object-contain object-bottom sm:block"
+                          />
+                        ) : (
+                          <div className="hidden h-8 w-8 shrink-0 sm:block" aria-hidden="true" />
+                        )}
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-[#F2F3F5]">{u.title}</p>
+                          <p className="truncate text-sm font-medium text-[#F2F3F5]">{g.title}</p>
                           <p className="text-xs text-[#838A96] tabular-nums">
-                            {shortConsoleName(u.consoleName)} · {u.remaining} left
+                            {shortConsoleName(g.consoleName)} · {g.numAwardedHardcore}/{g.maxPossible} HC
+                            {g.numAwarded > g.numAwardedHardcore ? ` (${g.numAwarded} all)` : ''}
+                            {g.remaining > 0 ? ` · ${g.remaining} left` : ' · Complete'}
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleChase(u.gameId)}
-                          aria-label={chasing ? 'Unchase' : 'Chase'}
-                          className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-md ${
-                            chasing ? 'text-[#DCB65D]' : 'text-[#838A96] hover:text-[#F2F3F5]'
-                          }`}
-                        >
-                          <Star className={`h-4 w-4 ${chasing ? 'fill-current' : ''}`} />
-                        </button>
+                        {isProfileOwner && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleChase(g.gameId)}
+                            aria-label={chasing ? 'Remove from chasing' : 'Chase'}
+                            className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-md ${
+                              chasing ? 'text-[#DCB65D]' : 'text-[#838A96] hover:text-[#F2F3F5]'
+                            }`}
+                          >
+                            <Star className={`h-4 w-4 ${chasing ? 'fill-current' : ''}`} />
+                          </button>
+                        )}
                         <Link
-                          href={`/u/${encodeURIComponent(routeHandle)}/game/${u.gameId}`}
+                          href={`/u/${encodeURIComponent(routeHandle)}/game/${g.gameId}`}
                           className="text-xs font-medium text-[#A4AAB4] hover:text-[#F2F3F5]"
                         >
                           Open
@@ -1783,67 +1823,227 @@ export function ShelfClient({
                     );
                   })
                 )}
-                </div>
               </div>
-            )}
+            </div>
+          )}
 
-            {tab === 'chasing' && (
-              <div className="divide-y divide-white/[0.08]">
-                {chasingUnfinished.length === 0 && filteredTrophies.length === 0 ? (
-                  <p className="py-16 text-center text-sm text-[#838A96]">
-                    Star any game to keep it here.
-                  </p>
-                ) : (
-                  <>
-                    {chasingUnfinished.map((u) => (
-                      <div key={`ch-${u.gameId}`} className="flex items-center gap-4 py-4">
-                        <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
-                          <ProgressRing pct={u.hardcorePct} size={44} stroke={2.5} color="#DCB65D" />
-                          <span className="absolute font-mono text-[10px] font-medium text-[#F2F3F5]">
-                            {Math.round(u.hardcorePct)}%
-                          </span>
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-[#F2F3F5]">{u.title}</p>
-                          <p className="text-xs text-[#838A96] tabular-nums">{u.remaining} left · {shortConsoleName(u.consoleName)}</p>
-                        </div>
-                        <Link href={`/u/${encodeURIComponent(routeHandle)}/game/${u.gameId}`} className="text-xs font-medium text-[#F2F3F5]">
-                          Open
-                        </Link>
+          {/* Chasing Tab: OWNER ONLY, strictly deduplicated & verified against owned library */}
+          {effectiveTab === 'chasing' && isProfileOwner && (
+            <div className="divide-y divide-white/[0.08]">
+              {ownedChasingIds.length === 0 ? (
+                <p className="py-16 text-center text-sm text-[#838A96]">
+                  Star any game in your library from Progress or Game Detail to track it here.
+                </p>
+              ) : (
+                ownedChasingIds.map((id) => {
+                  const g = allGamesById.get(id);
+                  if (!g) return null;
+                  const casualPct = computePercent(g.numAwarded, g.maxPossible) ?? 0;
+                  const hcPct = computePercent(g.numAwardedHardcore, g.maxPossible) ?? 0;
+                  const remaining = Math.max(0, g.maxPossible - g.numAwardedHardcore);
+                  const displayKind = getDisplayTrophyKind(g);
+                  return (
+                    <div key={`ch-${g.gameId}`} className="flex items-center gap-4 py-4">
+                      <DualProgressRing casualPct={casualPct} hardcorePct={hcPct} />
+                      {displayKind ? (
+                        <img
+                          src={`/trophies/${displayKind}.webp`}
+                          alt=""
+                          width={32}
+                          height={32}
+                          className="hidden h-8 w-8 shrink-0 object-contain object-bottom sm:block"
+                        />
+                      ) : null}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-[#F2F3F5]">{g.title}</p>
+                        <p className="text-xs text-[#838A96] tabular-nums">
+                          {shortConsoleName(g.consoleName)}
+                          {g.maxPossible > 0 ? ` · ${g.numAwardedHardcore}/${g.maxPossible} HC · ${remaining} left` : ''}
+                        </p>
                       </div>
-                    ))}
-                    {trophies
-                      .filter((t) => prefs.chasingGameIds.includes(t.gameId))
-                      .map((t) => (
-                        <div key={`cht-${t.gameId}`} className="flex items-center gap-4 py-4">
-                          {t.trophyKind === 'beaten' ? (
-                            <GoldStarIcon className="h-8 w-8 shrink-0" />
-                          ) : t.trophyKind ? (
-                            <img src={`/trophies/${t.trophyKind}.webp`} alt="" className="h-10 w-10 object-contain object-bottom" />
-                          ) : null}
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-[#F2F3F5]">{t.title}</p>
-                            <p className="text-xs text-[#838A96]">{shortConsoleName(t.consoleName)}</p>
-                          </div>
-                          <Link href={`/u/${encodeURIComponent(routeHandle)}/game/${t.gameId}`} className="text-xs font-medium text-[#F2F3F5]">
-                            Open
-                          </Link>
-                        </div>
-                      ))}
-                  </>
-                )}
+                      <button
+                        type="button"
+                        onClick={() => handleToggleChase(g.gameId)}
+                        aria-label={`Remove ${g.title} from chasing`}
+                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-[#DCB65D] hover:bg-white/[0.06]"
+                      >
+                        <Star className="h-4 w-4 fill-current" />
+                      </button>
+                      <Link
+                        href={`/u/${encodeURIComponent(routeHandle)}/game/${g.gameId}`}
+                        className="text-xs font-medium text-[#F2F3F5]"
+                      >
+                        Open
+                      </Link>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </section>
+      </main>
+
+      {/* Desktop floating aesthetic Hover Tooltip (no permanent left column!) */}
+      {hoveredTrophy && tooltipStyle && (
+        <div
+          role="tooltip"
+          style={tooltipStyle}
+          className="pointer-events-none rounded-xl border border-white/[0.14] bg-[#17191D] p-3.5 shadow-[0_20px_48px_rgba(0,0,0,0.82)]"
+        >
+          <div className="flex items-start gap-3">
+            <GameCoverTile
+              title={hoveredTrophy.title}
+              consoleName={hoveredTrophy.consoleName}
+              boxArtUrl={hoveredTrophy.boxArtUrl}
+              iconUrl={hoveredTrophy.imageIcon}
+              accentColor={hoveredTrophy.accentColor}
+              className="h-16 w-12 shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[11px] text-[#838A96]">{shortConsoleName(hoveredTrophy.consoleName)}</p>
+              <p className="mt-0.5 text-sm font-semibold leading-snug text-[#F2F3F5] [overflow-wrap:anywhere]">
+                {hoveredTrophy.title}
+              </p>
+              <p
+                className={`mt-1 text-[11px] font-medium ${
+                  hoveredTrophy.trophyKind === 'sapphire'
+                    ? 'text-[#5499F0]'
+                    : hoveredTrophy.trophyKind === 'platinum'
+                      ? 'text-[#E8F1FF]'
+                      : hoveredTrophy.trophyKind === 'beaten' || hoveredTrophy.highestEarnedTier === 'gold'
+                        ? 'text-[#DCB65D]'
+                        : hoveredTrophy.highestEarnedTier === 'silver'
+                          ? 'text-[#BAC3CF]'
+                          : hoveredTrophy.highestEarnedTier === 'bronze'
+                            ? 'text-[#BE8357]'
+                            : 'text-[#838A96]'
+                }`}
+              >
+                {getDisplayTrophyLabel(hoveredTrophy)}
+                {prefs.showMasteryNumbers && hoveredTrophy.masteryIndex ? ` · #${hoveredTrophy.masteryIndex}` : ''}
+              </p>
+            </div>
+          </div>
+          <dl className="mt-3 space-y-1.5 border-t border-white/[0.08] pt-2.5 text-[11px] tabular-nums">
+            {hoveredTrophy.maxPossible > 0 && (
+              <div className="flex justify-between gap-2">
+                <dt className="text-[#838A96]">Progress</dt>
+                <dd className="font-medium text-[#F2F3F5]">
+                  {hoveredTrophy.numAwardedHardcore}/{hoveredTrophy.maxPossible} HC
+                  {hoveredTrophy.numAwarded > hoveredTrophy.numAwardedHardcore
+                    ? ` (+${hoveredTrophy.numAwarded - hoveredTrophy.numAwardedHardcore})`
+                    : ''}
+                </dd>
               </div>
             )}
-          </section>
+            {hoveredTrophy.rarity?.hardcoreMasteryPct !== null &&
+              hoveredTrophy.rarity?.hardcoreMasteryPct !== undefined && (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-[#838A96]">Mastery rate</dt>
+                  <dd className="font-medium text-[#F2F3F5]">{hoveredTrophy.rarity.hardcoreMasteryPct.toFixed(2)}%</dd>
+                </div>
+              )}
+            {formatDurationCompact(hoveredTrophy.medianTimeToMasterSec ?? hoveredTrophy.medianTimeToBeatSec) && (
+              <div className="flex justify-between gap-2">
+                <dt className="text-[#838A96]">Median</dt>
+                <dd className="font-medium text-[#F2F3F5]">
+                  {formatDurationCompact(hoveredTrophy.medianTimeToMasterSec ?? hoveredTrophy.medianTimeToBeatSec)}
+                </dd>
+              </div>
+            )}
+            {hoveredTrophy.awardedAt && (
+              <div className="flex justify-between gap-2">
+                <dt className="text-[#838A96]">Earned</dt>
+                <dd className="text-[#A4AAB4]">
+                  <LocalTime iso={hoveredTrophy.awardedAt} />
+                </dd>
+              </div>
+            )}
+          </dl>
         </div>
-      </main>
+      )}
+
+      {/* Quick 3D Trophy Inspect Modal (Desktop) */}
+      {inspect3dTrophy && getDisplayTrophyKind(inspect3dTrophy) && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Inspect ${inspect3dTrophy.title} trophy in 3D`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setInspect3dGameId(null);
+          }}
+        >
+          <div className="relative w-full max-w-sm rounded-2xl border border-white/[0.12] bg-[#17191D] p-6">
+            <button
+              type="button"
+              onClick={() => setInspect3dGameId(null)}
+              aria-label="Close 3D preview"
+              className="absolute right-3 top-3 flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-[#A4AAB4] hover:bg-white/[0.06] hover:text-[#F2F3F5]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <p className="truncate pr-8 text-xs text-[#838A96]">{shortConsoleName(inspect3dTrophy.consoleName)}</p>
+            <h2 className="mt-0.5 truncate pr-8 text-base font-semibold text-[#F2F3F5]">{inspect3dTrophy.title}</h2>
+            <div className="mt-4">
+              <LazyTrophyStage
+                kind={getDisplayTrophyKind(inspect3dTrophy)!}
+                title={inspect3dTrophy.title}
+                label={getDisplayTrophyLabel(inspect3dTrophy)}
+                awardedAt={inspect3dTrophy.awardedAt}
+                masteryIndex={inspect3dTrophy.trophyKind ? inspect3dTrophy.masteryIndex : null}
+                showMasteryNumber={prefs.showMasteryNumbers}
+                priority
+              />
+            </div>
+            <div className="mt-5 flex items-center gap-2">
+              <Link
+                href={`/u/${encodeURIComponent(routeHandle)}/game/${inspect3dTrophy.gameId}`}
+                className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-[#F2F3F5] px-4 text-xs font-semibold text-[#111214]"
+              >
+                View game
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              {isProfileOwner && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePin(inspect3dTrophy.gameId)}
+                    aria-label={prefs.showcase.pinnedGameIds.includes(inspect3dTrophy.gameId) ? 'Unpin' : 'Pin'}
+                    className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border ${
+                      prefs.showcase.pinnedGameIds.includes(inspect3dTrophy.gameId)
+                        ? 'border-[#9FB6DA]/50 text-[#F2F3F5]'
+                        : 'border-white/[0.1] text-[#838A96] hover:text-[#F2F3F5]'
+                    }`}
+                  >
+                    <Pin className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleChase(inspect3dTrophy.gameId)}
+                    aria-label={ownedChasingIds.includes(inspect3dTrophy.gameId) ? 'Remove from chasing' : 'Chase'}
+                    className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border ${
+                      ownedChasingIds.includes(inspect3dTrophy.gameId)
+                        ? 'border-[#DCB65D]/50 text-[#DCB65D]'
+                        : 'border-white/[0.1] text-[#838A96] hover:text-[#F2F3F5]'
+                    }`}
+                  >
+                    <Star className={`h-4 w-4 ${ownedChasingIds.includes(inspect3dTrophy.gameId) ? 'fill-current' : ''}`} />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Mobile thumb-zone bar */}
       <nav
         aria-label="Quick controls"
-        className="mobile-bottom-bar overlay-glass fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.08] px-4 pt-2 pb-safe lg:hidden"
+        className="mobile-bottom-bar overlay-glass fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.08] px-2 pt-2 pb-safe lg:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-4 gap-1 text-[11px] font-medium text-[#A4AAB4]">
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1 text-[10px] font-medium text-[#A4AAB4]">
           <Link href="/" className="flex min-h-11 flex-col items-center justify-center gap-0.5 hover:text-[#F2F3F5]">
             <Search className="h-4 w-4" aria-hidden="true" />
             Search
@@ -1855,6 +2055,14 @@ export function ShelfClient({
           >
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
             Filter
+          </button>
+          <button
+            type="button"
+            onClick={() => setAppearanceOpen(true)}
+            className="flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 hover:text-[#F2F3F5]"
+          >
+            <Palette className="h-4 w-4" aria-hidden="true" />
+            Theme
           </button>
           <Link
             href={`/u/${encodeURIComponent(routeHandle)}/stats`}
@@ -1874,7 +2082,111 @@ export function ShelfClient({
         </div>
       </nav>
 
-      {/* Sort & Filter Sheet */}
+      {/* Dedicated Visual Preferences / Appearance Sheet */}
+      {appearanceOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="appearance-title"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/72 sm:items-center sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAppearanceOpen(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-t-2xl border border-white/[0.1] bg-[#17191D] p-5 pb-safe sm:rounded-xl">
+            <div className="flex items-center justify-between">
+              <h2 id="appearance-title" className="text-base font-semibold text-[#F2F3F5]">
+                Appearance
+              </h2>
+              <button
+                type="button"
+                onClick={() => setAppearanceOpen(false)}
+                aria-label="Close appearance"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-[#A4AAB4] hover:bg-white/[0.06]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-5">
+              <p className="mb-2.5 text-xs font-medium text-[#838A96]">Shelf material</p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {THEME_OPTIONS.map((opt) => {
+                  const selected = activeTheme === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() =>
+                        updatePrefs((p) => ({
+                          ...p,
+                          showcase: { ...p.showcase, theme: opt.id },
+                        }))
+                      }
+                      className={`cursor-pointer overflow-hidden rounded-lg border text-left transition ${
+                        selected
+                          ? 'border-[#9FB6DA] bg-[#1E2127]'
+                          : 'border-white/[0.08] bg-[#111214] hover:border-white/[0.18]'
+                      }`}
+                    >
+                      <div className="flex h-10 flex-col justify-end p-1.5" style={{ background: opt.wall }}>
+                        <div className="h-2 w-full rounded-[2px]" style={{ background: opt.ledge }} />
+                      </div>
+                      <div className="px-2.5 py-2">
+                        <p className="text-xs font-medium text-[#F2F3F5]">{opt.name}</p>
+                        <p className="text-[10px] text-[#838A96]">{opt.desc}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {!isProfileOwner && signInEnabled && (
+                <p className="mt-2.5 text-[11px] text-[#838A96]">
+                  Saved in this browser. Sign in to sync your shelf material across devices.
+                </p>
+              )}
+            </div>
+
+            <div className="mt-5 space-y-2 border-t border-white/[0.08] pt-4">
+              <label className="flex min-h-9 cursor-pointer items-center justify-between text-xs text-[#A4AAB4]">
+                <span>Show mastery numbers (#)</span>
+                <input
+                  type="checkbox"
+                  checked={prefs.showMasteryNumbers}
+                  onChange={(e) => updatePrefs((p) => ({ ...p, showMasteryNumbers: e.target.checked }))}
+                  className="h-4 w-4 accent-[#F2F3F5]"
+                />
+              </label>
+              <label className="flex min-h-9 cursor-pointer items-center justify-between text-xs text-[#A4AAB4]">
+                <span>Trophy chime sound</span>
+                <input
+                  type="checkbox"
+                  checked={prefs.chimeEnabled}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    updatePrefs((p) => ({ ...p, chimeEnabled: checked }));
+                    if (checked) playTrophyChime('platinum');
+                  }}
+                  className="h-4 w-4 accent-[#F2F3F5]"
+                />
+              </label>
+            </div>
+
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setAppearanceOpen(false)}
+                className="min-h-10 cursor-pointer rounded-lg bg-[#F2F3F5] px-5 text-xs font-semibold text-[#111214]"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sort & Filter Sheet (data filters only — shelf material moved to Appearance) */}
       {filterOpen && (
         <div
           role="dialog"
@@ -1888,7 +2200,7 @@ export function ShelfClient({
           <div className="w-full max-w-sm rounded-t-2xl border border-white/[0.1] bg-[#17191D] p-5 pb-safe sm:rounded-xl">
             <div className="flex items-center justify-between">
               <h2 id="filter-title" className="text-base font-semibold text-[#F2F3F5]">
-                Sort & Filter
+                Sort &amp; Filter
               </h2>
               <button
                 type="button"
@@ -1960,33 +2272,10 @@ export function ShelfClient({
                   ))}
                 </select>
               </div>
-              <div>
-                <label htmlFor="theme-select" className="mb-1.5 block text-xs text-[#838A96]">Shelf material</label>
-                <select
-                  id="theme-select"
-                  value={prefs.showcase.theme}
-                  onChange={(e) =>
-                    updatePrefs((p) => ({
-                      ...p,
-                      showcase: { ...p.showcase, theme: e.target.value as ShelfTheme },
-                    }))
-                  }
-                  className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] sm:text-xs text-[#F2F3F5]"
-                >
-                  <option value="vault">Graphite Vault (default)</option>
-                  <option value="obsidian">Obsidian Matte</option>
-                  <option value="brass">Warm Brass Gallery</option>
-                  <option value="frost">Frost Slate</option>
-                </select>
-              </div>
               <div className="space-y-2 border-t border-white/[0.08] pt-3">
                 <label className="flex min-h-9 cursor-pointer items-center justify-between text-xs text-[#A4AAB4]">
                   <span>Active in last 90 days</span>
                   <input type="checkbox" checked={recentlyActiveOnly} onChange={(e) => setRecentlyActiveOnly(e.target.checked)} className="h-4 w-4 accent-[#F2F3F5]" />
-                </label>
-                <label className="flex min-h-9 cursor-pointer items-center justify-between text-xs text-[#A4AAB4]">
-                  <span>Show mastery numbers (#)</span>
-                  <input type="checkbox" checked={prefs.showMasteryNumbers} onChange={(e) => updatePrefs((p) => ({ ...p, showMasteryNumbers: e.target.checked }))} className="h-4 w-4 accent-[#F2F3F5]" />
                 </label>
               </div>
             </div>
@@ -1999,7 +2288,7 @@ export function ShelfClient({
                   setConsoleFilter('all');
                   setRecentlyActiveOnly(false);
                   setSearchTerm('');
-                  updatePrefs((p) => ({ ...p, defaultMode: 'all', defaultGroup: 'none', defaultSort: 'recent' }));
+                  updatePrefs((p) => ({ ...p, defaultMode: 'all', defaultGroup: 'none', defaultSort: 'rarest' }));
                 }}
                 className="min-h-10 flex-1 cursor-pointer rounded-lg border border-white/[0.1] text-xs font-medium text-[#A4AAB4]"
               >
@@ -2009,7 +2298,7 @@ export function ShelfClient({
                 type="button"
                 onClick={() => {
                   setFilterOpen(false);
-                  announce(`${filteredTrophies.length} trophies`);
+                  announce(`${filteredTrophies.length} games`);
                 }}
                 className="min-h-10 flex-1 cursor-pointer rounded-lg bg-[#F2F3F5] text-xs font-semibold text-[#111214]"
               >
@@ -2023,7 +2312,8 @@ export function ShelfClient({
       <FocusSheet
         trophy={sheetTrophy}
         handle={routeHandle}
-        isChasing={sheetTrophy ? prefs.chasingGameIds.includes(sheetTrophy.gameId) : false}
+        canManage={isProfileOwner}
+        isChasing={sheetTrophy ? ownedChasingIds.includes(sheetTrophy.gameId) : false}
         onToggleChase={handleToggleChase}
         showMasteryNumber={prefs.showMasteryNumbers}
         onClose={closeSheet}

@@ -23,13 +23,9 @@ export async function GET(
     return new Response('Game unavailable', { status: 404 });
   }
 
-  const isBeaten = detail.trophyKind === 'beaten';
-  const trophyUri =
-    detail.trophyKind && detail.trophyKind !== 'beaten'
-      ? loadTrophyPngDataUri(detail.trophyKind)
-      : isBeaten
-        ? null
-        : loadTrophyPngDataUri('bronze');
+  const trophyUri = detail.trophyKind
+    ? loadTrophyPngDataUri(detail.trophyKind)
+    : loadTrophyPngDataUri('bronze');
 
   const img = new ImageResponse(
     (
@@ -76,16 +72,7 @@ export async function GET(
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          {isBeaten ? (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 280, height: 260 }}>
-              <svg width={190} height={190} viewBox="0 0 64 64">
-                <circle cx="32" cy="32" r="28" fill="#181A1F" stroke="#DCB65D" strokeOpacity="0.45" strokeWidth="2" />
-                <polygon points="32,11 38.4,24.1 52.8,26.2 42.4,36.3 44.8,50.7 32,43.9 19.2,50.7 21.6,36.3 11.2,26.2 25.6,24.1" fill="#DCB65D" />
-              </svg>
-            </div>
-          ) : (
-            <img src={trophyUri!} width={340} height={340} alt="" style={{ marginBottom: -22 }} />
-          )}
+          <img src={trophyUri} width={340} height={340} alt="" style={{ marginBottom: -22 }} />
           <div
             style={{
               display: 'flex',

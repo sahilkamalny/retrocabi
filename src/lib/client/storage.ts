@@ -1,8 +1,6 @@
 import type { UserPreferences } from '@/lib/domain/types';
 
 const KEYS = {
-  homeProfile: 'retrocabi:home-profile',
-  homePromptDismissed: 'retrocabi:pwa-home-prompted',
   prefs: 'retrocabi:prefs',
   lastSeenPrefix: 'retrocabi:last-seen:',
 } as const;
@@ -24,11 +22,6 @@ export const GUEST_DEFAULT_PREFS: UserPreferences = {
   },
 };
 
-export interface HomeProfileRef {
-  ulid: string;
-  username: string;
-}
-
 function safeGet(key: string): string | null {
   try {
     return typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
@@ -43,31 +36,6 @@ function safeSet(key: string, val: string): void {
   } catch {
     // ignore quota / private mode
   }
-}
-
-function safeRemove(key: string): void {
-  try {
-    if (typeof window !== 'undefined') window.localStorage.removeItem(key);
-  } catch {
-    // ignore
-  }
-}
-
-export function getSavedHomeProfile(): HomeProfileRef | null {
-  const raw = safeGet(KEYS.homeProfile);
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as HomeProfileRef;
-    if (parsed?.ulid && parsed?.username) return parsed;
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveHomeProfile(ref: HomeProfileRef | null): void {
-  if (!ref) safeRemove(KEYS.homeProfile);
-  else safeSet(KEYS.homeProfile, JSON.stringify(ref));
 }
 
 export function getGuestPreferences(): UserPreferences {
@@ -98,20 +66,4 @@ export function getLastSeenAwardedAt(ulid: string): string | null {
 
 export function setLastSeenAwardedAt(ulid: string, iso: string): void {
   safeSet(`${KEYS.lastSeenPrefix}${ulid.toUpperCase()}`, iso);
-}
-
-export function wasStandalonePrompted(): boolean {
-  return safeGet(KEYS.homePromptDismissed) === '1';
-}
-
-export function markStandalonePrompted(): void {
-  safeSet(KEYS.homePromptDismissed, '1');
-}
-
-export function isStandalonePwa(): boolean {
-  if (typeof window === 'undefined') return false;
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
 }

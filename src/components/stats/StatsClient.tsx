@@ -8,7 +8,6 @@ import { APP_CONFIG } from '@/lib/config';
 import { Wordmark } from '@/components/ui/Wordmark';
 import { Footer } from '@/components/ui/Footer';
 import { LocalTime } from '@/components/ui/LocalTime';
-import { GoldStarIcon } from '@/components/ui/TrophyBadgeIcon';
 
 export function StatsClient({
   shelf,
@@ -288,15 +287,11 @@ export function StatsClient({
                   href={`/u/${encodeURIComponent(routeHandle)}/game/${m.gameId}`}
                   className="group flex items-center gap-3.5 border-b border-white/[0.06] pb-3.5 transition hover:border-white/25"
                 >
-                  {m.trophyKind === 'beaten' ? (
-                    <GoldStarIcon className="h-10 w-10 shrink-0" />
-                  ) : (
-                    <img
-                      src={`/trophies/${m.trophyKind}.webp`}
-                      alt=""
-                      className="h-12 w-12 shrink-0 object-contain"
-                    />
-                  )}
+                  <img
+                    src={`/trophies/${m.trophyKind}.webp`}
+                    alt=""
+                    className="h-12 w-12 shrink-0 object-contain object-bottom"
+                  />
                   <div className="min-w-0">
                     <p className="text-[11px] font-medium text-[#DCB65D]">{m.label}</p>
                     <p className="truncate text-sm font-medium text-[#F2F3F5] group-hover:underline">

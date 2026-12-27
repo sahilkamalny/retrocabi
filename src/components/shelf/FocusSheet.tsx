@@ -11,6 +11,7 @@ import { GameCoverTile } from '@/components/ui/GameCoverTile';
 interface FocusSheetProps {
   trophy: ShelfTrophy | null;
   handle: string;
+  canManage: boolean; // True ONLY for the signed-in profile owner
   isChasing: boolean;
   onToggleChase: (gameId: number) => void;
   showMasteryNumber: boolean;
@@ -20,6 +21,7 @@ interface FocusSheetProps {
 export function FocusSheet({
   trophy,
   handle,
+  canManage,
   isChasing,
   onToggleChase,
   showMasteryNumber,
@@ -61,6 +63,12 @@ export function FocusSheet({
   };
 
   const medianStr = formatDurationCompact(trophy.medianTimeToMasterSec ?? trophy.medianTimeToBeatSec);
+  const displayKind = trophy.trophyKind ?? trophy.highestEarnedTier ?? null;
+  const displayLabel = trophy.trophyKind
+    ? trophy.trophyLabel
+    : trophy.highestEarnedTier
+      ? `${trophy.highestEarnedTier[0]!.toUpperCase()}${trophy.highestEarnedTier.slice(1)} tier · In progress`
+      : trophy.trophyLabel;
 
   return (
     <div
@@ -83,13 +91,13 @@ export function FocusSheet({
           <X className="h-5 w-5" />
         </button>
 
-        {trophy.trophyKind ? (
+        {displayKind ? (
           <LazyTrophyStage
-            kind={trophy.trophyKind}
+            kind={displayKind}
             title={trophy.title}
-            label={trophy.trophyLabel}
+            label={displayLabel}
             awardedAt={trophy.awardedAt}
-            masteryIndex={trophy.masteryIndex}
+            masteryIndex={trophy.trophyKind ? trophy.masteryIndex : null}
             showMasteryNumber={showMasteryNumber}
             compact
           />
@@ -172,18 +180,20 @@ export function FocusSheet({
             View game
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
-          <button
-            type="button"
-            onClick={() => onToggleChase(trophy.gameId)}
-            aria-label={isChasing ? 'Remove from chasing' : 'Add to chasing'}
-            className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition ${
-              isChasing
-                ? 'border-[#DCB65D]/50 text-[#DCB65D]'
-                : 'border-white/[0.12] text-[#A4AAB4]'
-            }`}
-          >
-            <Star className={`h-4.5 w-4.5 ${isChasing ? 'fill-current' : ''}`} />
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => onToggleChase(trophy.gameId)}
+              aria-label={isChasing ? 'Remove from chasing' : 'Add to chasing'}
+              className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition ${
+                isChasing
+                  ? 'border-[#DCB65D]/50 text-[#DCB65D]'
+                  : 'border-white/[0.12] text-[#A4AAB4]'
+              }`}
+            >
+              <Star className={`h-4.5 w-4.5 ${isChasing ? 'fill-current' : ''}`} />
+            </button>
+          )}
         </div>
       </div>
     </div>

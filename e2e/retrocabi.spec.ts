@@ -22,7 +22,7 @@ test.describe('retrocabi.net core flows', () => {
 
     // Filter games (assert visible shelf button so mobile doesn't hit hidden sm:block cover label)
     await page.getByLabel('Filter games on shelf').fill('Harbor');
-    await expect(page.getByRole('region', { name: 'Trophies' }).getByRole('button', { name: /Harbor Courier/i })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Trophies' }).getByRole('button', { name: /^Harbor Courier,/i })).toBeVisible();
     await page.getByLabel('Filter games on shelf').fill('');
 
     // Toggle list view
@@ -35,7 +35,7 @@ test.describe('retrocabi.net core flows', () => {
       await expect(page.getByRole('dialog')).toBeVisible();
       await page.getByRole('link', { name: /View game/i }).click();
     } else {
-      await page.getByRole('link', { name: /View game/i }).first().click();
+      await page.locator('button[aria-label*="item 1 of"]').first().click();
     }
 
     await expect(page).toHaveURL(/\/u\/VaultKeeper\/game\//);
@@ -43,9 +43,9 @@ test.describe('retrocabi.net core flows', () => {
   });
 
   test('edge profiles render honestly: empty, one game, unranked, 1000+ games, and hostile input', async ({ page }) => {
-    // Empty profile opens Unfinished tab
+    // Empty profile opens Progress tab
     await page.goto('/u/EmptyPlayer');
-    await expect(page.getByRole('tab', { name: /Unfinished/i })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /Progress/i })).toHaveAttribute('aria-selected', 'true');
 
     // One game
     await page.goto('/u/OneGamePlayer');
@@ -59,6 +59,8 @@ test.describe('retrocabi.net core flows', () => {
     await page.goto('/u/MegaLibrary1000');
     await expect(page.getByRole('tab', { name: /All \(1050\)/ })).toBeVisible();
     await expect(page.getByRole('tab', { name: /Mastered \(/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Incomplete \(/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Chasing/i })).toHaveCount(0); // owner-only!
 
     // Hostile XSS attempt rejected cleanly
     const res = await page.goto('/u/%3Cscript%3Ealert(1)%3C%2Fscript%3E');
@@ -138,9 +140,16 @@ test.describe('retrocabi.net core flows', () => {
     await expect(page.getByRole('heading', { name: /Friends & Rivals/i })).toBeVisible();
 
     await page.goto('/u/VaultKeeper');
-    await page.getByRole('tab', { name: /Unfinished/i }).click();
+    await page.getByRole('tab', { name: /Progress/i }).click();
     await page.getByRole('button', { name: /Easy to finish/i }).click();
     await expect(page.getByRole('button', { name: /Easy to finish/i })).toHaveAttribute('aria-pressed', 'true');
+
+    // Dedicated Appearance visual preferences sheet
+    await page.getByRole('button', { name: 'Appearance' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible();
+    await page.getByRole('button', { name: /Brass/i }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.locator('[data-shelf-theme="brass"]')).toBeVisible();
   });
 
   test('code-splitting: three.js is not loaded on initial shelf render', async ({ page }) => {
