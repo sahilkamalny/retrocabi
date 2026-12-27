@@ -1,7 +1,7 @@
 'use client';
 
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildTrophyGroup, type TrophyVisualKind } from '@/lib/trophy3d/geometry';
@@ -33,43 +33,86 @@ function StudioEnv() {
   return null;
 }
 
+/**
+ * Single shared dynamic spotlight glides between hovered trophies (1 pointLight instead of 5!)
+ * — identical per-trophy colored specular reflections with ~80% less PBR fragment shader math.
+ */
+function SharedHoverSpotlight({
+  items,
+  hoveredIndexRef,
+}: {
+  items: HeroTrophyItem[];
+  hoveredIndexRef: React.MutableRefObject<number | null>;
+}) {
+  const { viewport } = useThree();
+  const lightRef = useRef<THREE.PointLight | null>(null);
+  const targetColors = useMemo(() => items.map((it) => new THREE.Color(it.spotHex)), [items]);
+
+  useFrame((_, rawDelta) => {
+    const light = lightRef.current;
+    if (!light) return;
+    const delta = Math.min(rawDelta, 0.05);
+    const idx = hoveredIndexRef.current;
+    const colWorldW = viewport.width / 5;
+
+    if (idx !== null && targetColors[idx]) {
+      const targetX = (idx - 2) * colWorldW;
+      const targetColor = targetColors[idx]!;
+      // Snap position & color immediately when waking from dark so hover reacts on frame 1
+      if (light.intensity < 0.15) {
+        light.position.x = targetX;
+        light.color.copy(targetColor);
+      } else {
+        const move = Math.min(1, delta * 18);
+        light.position.x += (targetX - light.position.x) * move;
+        light.color.lerp(targetColor, move);
+      }
+      light.intensity += (18 - light.intensity) * Math.min(1, delta * 16);
+    } else {
+      light.intensity += (0 - light.intensity) * Math.min(1, delta * 14);
+      if (light.intensity < 0.02) light.intensity = 0;
+    }
+  });
+
+  return (
+    <pointLight
+      ref={lightRef}
+      position={[0, 3.2, 1.5]}
+      distance={8}
+      decay={1.7}
+      intensity={0}
+    />
+  );
+}
+
 function SpinningHeroTrophy({
   kind,
-  spotHex,
   index,
-  hoveredIndex,
+  hoveredIndexRef,
   onFirstFrame,
 }: {
   kind: TrophyVisualKind;
-  spotHex: string;
   index: number;
-  hoveredIndex: number | null;
+  hoveredIndexRef: React.MutableRefObject<number | null>;
   onFirstFrame?: () => void;
 }) {
-  const { viewport, size } = useThree();
+  const { viewport } = useThree();
   const groupRef = useRef<THREE.Group | null>(null);
   const spinRef = useRef<THREE.Group | null>(null);
-  const lightRef = useRef<THREE.PointLight | null>(null);
   const velYRef = useRef(0);
   const posYRef = useRef(0);
   const firstFrameRef = useRef(false);
 
   const { group, dispose } = useMemo(() => buildTrophyGroup(kind), [kind]);
-  const spotColor = useMemo(() => new THREE.Color(spotHex), [spotHex]);
 
   useEffect(() => {
-    if (spinRef.current) {
-      spinRef.current.rotation.y = 0;
-    }
+    if (spinRef.current) spinRef.current.rotation.y = 0;
     return () => dispose();
   }, [dispose]);
 
-  // Exact world alignment to the 5 CSS grid columns (`10%, 30%, 50%, 70%, 90%`)
   const colWorldW = viewport.width / 5;
   const xPos = (index - 2) * colWorldW;
-  const isCompact = size.width < 640;
-  // Slightly tighter scale on narrow phones so no two chalices overlap
-  const uniformScale = Math.min(isCompact ? 0.88 : 1.0, (colWorldW * 0.7) / 1.44);
+  const uniformScale = Math.min(1.0, (colWorldW * 0.72) / 1.44);
 
   useFrame((_, rawDelta) => {
     if (!firstFrameRef.current) {
@@ -77,42 +120,31 @@ function SpinningHeroTrophy({
       onFirstFrame?.();
     }
     const delta = Math.min(rawDelta, 0.05);
-    const isHovered = hoveredIndex === index;
+    const isHovered = hoveredIndexRef.current === index;
 
-    // Smooth continuous clockwise turntable spin (gentle boost on hover)
+    // Smooth continuous clockwise turntable spin (gentle speed boost on hover)
     if (spinRef.current) {
-      const speed = isHovered ? 0.85 : 0.42;
-      spinRef.current.rotation.y -= delta * speed;
+      spinRef.current.rotation.y -= delta * (isHovered ? 0.9 : 0.42);
     }
 
-    // Spring-damped upward hover lift matching the crisp cubic-bezier bounce feel
+    // Crisp spring-damped upward hover lift (0ms React state latency via ref)
     if (groupRef.current) {
-      const targetY = isHovered ? 0.16 : 0;
-      const stiffness = 210;
-      const damping = 16;
+      const targetY = isHovered ? 0.17 : 0;
+      const stiffness = 320;
+      const damping = 21;
       const accel = (targetY - posYRef.current) * stiffness - velYRef.current * damping;
       velYRef.current += accel * delta;
       posYRef.current += velYRef.current * delta;
+      if (Math.abs(targetY - posYRef.current) < 0.0008 && Math.abs(velYRef.current) < 0.001) {
+        posYRef.current = targetY;
+        velYRef.current = 0;
+      }
       groupRef.current.position.y = posYRef.current;
-    }
-
-    // Real physical overhead colored spotlight ramping smoothly into the metal
-    if (lightRef.current) {
-      const targetIntensity = isHovered ? 16 : 0;
-      lightRef.current.intensity += (targetIntensity - lightRef.current.intensity) * Math.min(1, delta * 9);
     }
   });
 
   return (
     <group position={[xPos, 0, 0]}>
-      <pointLight
-        ref={lightRef}
-        color={spotColor}
-        position={[0, 3.2, 1.5]}
-        distance={8}
-        decay={1.7}
-        intensity={0}
-      />
       <group ref={groupRef} scale={[uniformScale, uniformScale, uniformScale]}>
         <group ref={spinRef}>
           <primitive object={group} />
@@ -122,14 +154,14 @@ function SpinningHeroTrophy({
   );
 }
 
-export function HeroTrophyCanvas({
+export const HeroTrophyCanvas = memo(function HeroTrophyCanvas({
   items,
-  hoveredIndex,
+  hoveredIndexRef,
   onFirstFrame,
   onContextLost,
 }: {
   items: HeroTrophyItem[];
-  hoveredIndex: number | null;
+  hoveredIndexRef: React.MutableRefObject<number | null>;
   onFirstFrame?: () => void;
   onContextLost?: () => void;
 }) {
@@ -158,6 +190,7 @@ export function HeroTrophyCanvas({
       gl={{
         antialias: true,
         alpha: true,
+        stencil: false,
         preserveDrawingBuffer: false,
         powerPreference: 'default',
         toneMapping: THREE.ACESFilmicToneMapping,
@@ -174,16 +207,17 @@ export function HeroTrophyCanvas({
       <directionalLight position={[-3.5, 2.4, 1.5]} intensity={0.88} color="#C8D4E8" />
       <directionalLight position={[-2.2, 3.2, -3.5]} intensity={1.15} color="#E8ECF2" />
 
+      <SharedHoverSpotlight items={items} hoveredIndexRef={hoveredIndexRef} />
+
       {items.map((item, idx) => (
         <SpinningHeroTrophy
           key={item.kind}
           kind={item.kind}
-          spotHex={item.spotHex}
           index={idx}
-          hoveredIndex={hoveredIndex}
+          hoveredIndexRef={hoveredIndexRef}
           onFirstFrame={idx === 0 ? onFirstFrame : undefined}
         />
       ))}
     </Canvas>
   );
-}
+});

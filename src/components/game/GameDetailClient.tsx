@@ -189,7 +189,6 @@ export function GameDetailClient({
     detail.progression?.medianTimeToBeatHardcoreSec ?? detail.progression?.medianTimeToBeatSec,
   );
   const medianMaster = formatDurationCompact(detail.progression?.medianTimeToMasterSec);
-  const missableCount = detail.achievements.filter((a) => a.type === 'missable').length;
   const highestEarnedTier: NormalizedAchievement['tier'] | null = useMemo(() => {
     let best: NormalizedAchievement['tier'] | null = null;
     for (const a of detail.achievements) {
@@ -508,7 +507,7 @@ export function GameDetailClient({
                 { id: 'all' as const, label: `All (${detail.achievements.length})` },
                 { id: 'earned' as const, label: 'Earned' },
                 { id: 'locked' as const, label: 'Locked' },
-                { id: 'missable' as const, label: `Missable (${missableCount})` },
+                { id: 'missable' as const, label: 'Missable' },
                 { id: 'progression' as const, label: 'Story' },
               ].map((item) => {
                 const active = filter === item.id;

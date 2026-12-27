@@ -62,14 +62,14 @@ export function LandingClient({
       <header className="px-safe pt-safe">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4">
           <Wordmark />
-          <nav aria-label="Primary" className="flex items-center gap-6 text-sm text-[#A4AAB4]">
-            <Link href="/compare" className="inline-flex min-h-11 items-center transition hover:text-[#F2F3F5]">
+          <nav aria-label="Primary" className="flex shrink-0 items-center gap-4 text-sm text-[#A4AAB4] sm:gap-6">
+            <Link href="/compare" className="inline-flex min-h-11 items-center whitespace-nowrap transition hover:text-[#F2F3F5]">
               Compare
             </Link>
             <button
               type="button"
               onClick={() => setAboutOpen(true)}
-              className="min-h-11 cursor-pointer transition hover:text-[#F2F3F5]"
+              className="min-h-11 cursor-pointer whitespace-nowrap transition hover:text-[#F2F3F5]"
             >
               About
             </button>
@@ -78,21 +78,21 @@ export function LandingClient({
                 <>
                   <Link
                     href={`/u/${encodeURIComponent(signedInUlid)}`}
-                    className="inline-flex min-h-11 items-center text-[#F2F3F5] transition hover:text-white"
+                    className="inline-flex min-h-11 items-center whitespace-nowrap text-[#F2F3F5] transition hover:text-white"
                   >
                     My shelf
                   </Link>
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="inline-flex min-h-11 cursor-pointer items-center gap-1 transition hover:text-[#F2F3F5]"
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-1 whitespace-nowrap transition hover:text-[#F2F3F5]"
                   >
                     <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                     Sign out
                   </button>
                 </>
               ) : (
-                <Link href="/signin" className="inline-flex min-h-11 items-center transition hover:text-[#F2F3F5]">
+                <Link href="/signin" className="inline-flex min-h-11 items-center whitespace-nowrap transition hover:text-[#F2F3F5]">
                   Sign in
                 </Link>
               )
@@ -110,10 +110,8 @@ export function LandingClient({
           )}
 
           <h1 className="text-[clamp(2.1rem,4.6vw,3.6rem)] font-semibold leading-[1.06] tracking-[-0.035em] text-[#F2F3F5]">
-            RetroAchievements,{' '}
-            <span className="bg-gradient-to-r from-[#DCE8F7] via-[#9FB6DA] to-[#5499F0] bg-clip-text text-transparent">
-              displayed.
-            </span>
+            <span className="text-[#5499F0]">Retro</span>
+            <span className="text-[#F5A623]">Achievements</span>, displayed.
           </h1>
           <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-[#A4AAB4] sm:text-[17px]">
             Enter a username to view trophies, progress, and full game lists.

@@ -80,29 +80,32 @@ function TrophyModel({
     const isHovered = hoveredRef.current;
 
     if (!reducedMotion && !draggingRef.current && spinRef.current) {
-      const speed = isHovered ? 0.85 : 0.42;
+      const speed = isHovered ? 0.9 : 0.42;
       spinRef.current.rotation.y -= delta * speed;
       needsNextFrame = true;
     }
 
     if (outerRef.current) {
-      const targetY = !reducedMotion && isHovered && !draggingRef.current ? 0.14 : 0;
-      const stiffness = 210;
-      const damping = 16;
+      const targetY = !reducedMotion && isHovered && !draggingRef.current ? 0.16 : 0;
+      const stiffness = 320;
+      const damping = 21;
       const accel = (targetY - posYRef.current) * stiffness - velYRef.current * damping;
       velYRef.current += accel * delta;
       posYRef.current += velYRef.current * delta;
-      outerRef.current.position.y = -1.08 + posYRef.current;
-      if (Math.abs(targetY - posYRef.current) > 0.001 || Math.abs(velYRef.current) > 0.002) {
+      if (Math.abs(targetY - posYRef.current) < 0.0008 && Math.abs(velYRef.current) < 0.001) {
+        posYRef.current = targetY;
+        velYRef.current = 0;
+      } else {
         needsNextFrame = true;
       }
+      outerRef.current.position.y = -1.08 + posYRef.current;
     }
 
     if (lightRef.current) {
-      const targetIntensity = isHovered ? 16 : 0;
+      const targetIntensity = isHovered ? 18 : 0;
       const next =
         lightRef.current.intensity +
-        (targetIntensity - lightRef.current.intensity) * Math.min(1, delta * 9);
+        (targetIntensity - lightRef.current.intensity) * Math.min(1, delta * 16);
       lightRef.current.intensity = Math.abs(targetIntensity - next) < 0.02 ? targetIntensity : next;
       if (Math.abs(targetIntensity - lightRef.current.intensity) > 0.02) {
         needsNextFrame = true;
@@ -220,6 +223,7 @@ export function TrophyCanvas({
         gl={{
           antialias: true,
           alpha: true,
+          stencil: false,
           preserveDrawingBuffer: false,
           powerPreference: 'default',
           toneMapping: THREE.ACESFilmicToneMapping,

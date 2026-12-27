@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { TrophyVisualKind } from '@/lib/trophy3d/geometry';
 import { isWebGLHardwareAvailable, TROPHY_SPOTLIGHT } from '@/lib/trophy3d/spotlights';
 import { ShelfLedge } from '@/components/ui/ShelfLedge';
@@ -24,9 +24,7 @@ export interface ShowcasePiece {
   label: string;
   sub: string;
   color: string;
-  /** Exact primary metal color from src/lib/trophy3d/geometry.ts */
   spotHex: string;
-  /** RGB triplet for smooth CSS volumetric overhead beam + shelf pool */
   spotRgb: string;
 }
 
@@ -40,6 +38,8 @@ export const SHOWCASE_LINEUP: ShowcasePiece[] = [
 
 export function HeroTrophyShowcase() {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  // Shared ref lets Three.js respond on the literal next vsync tick with zero React reconciliation lag
+  const hoveredIndexRef = useRef<number | null>(null);
   const [mount3D, setMount3D] = useState(false);
   const [canvasReady, setCanvasReady] = useState(false);
   const [contextLost, setContextLost] = useState(false);
@@ -50,12 +50,17 @@ export function HeroTrophyShowcase() {
     () => false,
   );
 
-  // Let SSR/2D WebPs paint immediately (instant LCP), then mount the single shared WebGL turntable
+  // Start mounting single shared WebGL turntable on next frame (2D WebPs still paint immediately for LCP)
   useEffect(() => {
     if (!webglEligible || contextLost) return;
-    const timer = window.setTimeout(() => setMount3D(true), 140);
-    return () => window.clearTimeout(timer);
+    const raf = window.requestAnimationFrame(() => setMount3D(true));
+    return () => window.cancelAnimationFrame(raf);
   }, [webglEligible, contextLost]);
+
+  const setHover = useCallback((idx: number | null) => {
+    hoveredIndexRef.current = idx;
+    setHoveredIndex((prev) => (prev === idx ? prev : idx));
+  }, []);
 
   const handleFirstFrame = useCallback(() => {
     setCanvasReady(true);
@@ -75,12 +80,11 @@ export function HeroTrophyShowcase() {
 
   return (
     <section aria-label="Trophy tiers" className="mt-6 sm:mt-8">
-      {/* Shared stage container holding overhead volumetric beams, 2D instant fallback, and single WebGL canvas */}
       <div
         className="relative"
-        onMouseLeave={() => setHoveredIndex(null)}
+        onMouseLeave={() => setHover(null)}
       >
-        {/* Silky feathered overhead volumetric spotlight cones descending seamlessly from above */}
+        {/* Pure multi-stop radial volumetric spotlights: zero CSS blur/mask passes, instant 150ms GPU opacity fade */}
         <div
           className="pointer-events-none absolute inset-x-0 -top-12 bottom-0 z-0 grid grid-cols-5 px-4 sm:px-8"
           aria-hidden="true"
@@ -88,38 +92,21 @@ export function HeroTrophyShowcase() {
           {SHOWCASE_LINEUP.map((piece, idx) => {
             const active = hoveredIndex === idx;
             return (
-              <div key={`beam-${piece.kind}`} className="relative h-full w-full overflow-visible">
-                {/* Wide atmospheric outer cone — heavily blurred so zero hard diagonal edges appear */}
+              <div key={`beam-${piece.kind}`} className="relative h-full w-full">
+                {/* Wide silky atmospheric wash descending onto trophy */}
                 <div
-                  className="absolute inset-x-[-40%] -top-6 bottom-0 transition-opacity duration-350 ease-out"
+                  className="absolute inset-x-[-60%] -top-8 bottom-0 transition-opacity duration-150 ease-out will-change-[opacity]"
                   style={{
                     opacity: active ? 1 : 0,
-                    filter: 'blur(22px)',
-                    background: `radial-gradient(ellipse 46% 68% at 50% 42%, rgba(${piece.spotRgb}, 0.28) 0%, rgba(${piece.spotRgb}, 0.14) 42%, rgba(${piece.spotRgb}, 0.04) 72%, transparent 100%)`,
-                    maskImage: 'linear-gradient(180deg, transparent 0%, black 26%, black 82%, transparent 100%)',
-                    WebkitMaskImage: 'linear-gradient(180deg, transparent 0%, black 26%, black 82%, transparent 100%)',
+                    background: `radial-gradient(ellipse 46% 62% at 50% 54%, rgba(${piece.spotRgb}, 0.28) 0%, rgba(${piece.spotRgb}, 0.14) 28%, rgba(${piece.spotRgb}, 0.05) 56%, transparent 76%)`,
                   }}
                 />
-                {/* Focused descending inner light beam (blur wraps clipPath so diagonal edges feather cleanly!) */}
+                {/* Tighter luminous upper cone & body halo */}
                 <div
-                  className="pointer-events-none absolute inset-x-[-28%] -top-2 bottom-2 transition-opacity duration-300 ease-out"
-                  style={{ opacity: active ? 0.92 : 0, filter: 'blur(16px)' }}
-                >
-                  <div
-                    className="h-full w-full"
-                    style={{
-                      clipPath: 'polygon(36% 0%, 64% 0%, 94% 100%, 6% 100%)',
-                      background: `linear-gradient(180deg, transparent 0%, rgba(${piece.spotRgb}, 0.36) 20%, rgba(${piece.spotRgb}, 0.2) 56%, rgba(${piece.spotRgb}, 0.06) 88%, transparent 100%)`,
-                    }}
-                  />
-                </div>
-                {/* Warm core glow halo directly behind the trophy body */}
-                <div
-                  className="absolute inset-x-[-10%] bottom-4 top-[34%] transition-opacity duration-300 ease-out"
+                  className="absolute inset-x-[-28%] top-2 bottom-4 transition-opacity duration-150 ease-out will-change-[opacity]"
                   style={{
                     opacity: active ? 1 : 0,
-                    filter: 'blur(10px)',
-                    background: `radial-gradient(ellipse 48% 46% at 50% 58%, rgba(${piece.spotRgb}, 0.32) 0%, rgba(${piece.spotRgb}, 0.08) 58%, transparent 82%)`,
+                    background: `radial-gradient(ellipse 42% 52% at 50% 48%, rgba(${piece.spotRgb}, 0.26) 0%, rgba(${piece.spotRgb}, 0.11) 36%, rgba(${piece.spotRgb}, 0.03) 64%, transparent 80%)`,
                   }}
                 />
               </div>
@@ -127,9 +114,9 @@ export function HeroTrophyShowcase() {
           })}
         </div>
 
-        {/* Trophy stage plane aligned cleanly onto the top deck of ShelfLedge */}
-        <div className="relative z-10 -mb-[14px] h-[186px] w-full px-4 sm:-mb-[20px] sm:h-[224px] sm:px-8">
-          {/* Colored spotlight pools glowing directly onto the shelf deck beneath hovered trophy */}
+        {/* Trophy stage plane aligned cleanly onto the top deck of ShelfLedge across 360px–4K */}
+        <div className="relative z-10 -mb-[14px] h-[126px] w-full px-4 sm:-mb-[20px] sm:h-[224px] sm:px-8">
+          {/* Pure radial spotlight pools glowing directly onto the shelf deck beneath hovered trophy */}
           <div
             className="pointer-events-none absolute inset-x-4 bottom-[4px] z-0 grid grid-cols-5 sm:inset-x-8 sm:bottom-[8px]"
             aria-hidden="true"
@@ -139,11 +126,10 @@ export function HeroTrophyShowcase() {
               return (
                 <div key={`pool-${piece.kind}`} className="relative flex justify-center">
                   <div
-                    className="h-[16px] w-[78%] rounded-full transition-opacity duration-300 ease-out sm:h-[20px]"
+                    className="h-[22px] w-[88%] rounded-full transition-opacity duration-150 ease-out will-change-[opacity] sm:h-[26px]"
                     style={{
                       opacity: active ? 1 : 0,
-                      filter: 'blur(4px)',
-                      background: `radial-gradient(ellipse at center, rgba(${piece.spotRgb}, 0.72) 0%, rgba(${piece.spotRgb}, 0.24) 50%, transparent 78%)`,
+                      background: `radial-gradient(ellipse 50% 50% at 50% 50%, rgba(${piece.spotRgb}, 0.62) 0%, rgba(${piece.spotRgb}, 0.24) 36%, rgba(${piece.spotRgb}, 0.06) 66%, transparent 84%)`,
                     }}
                   />
                 </div>
@@ -159,7 +145,7 @@ export function HeroTrophyShowcase() {
             {SHOWCASE_LINEUP.map((piece, idx) => (
               <div key={`shd-${piece.kind}`} className="relative flex justify-center">
                 <div
-                  className={`trophy-contact-shadow h-[9px] w-[58%] transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:h-[12px] ${
+                  className={`trophy-contact-shadow h-[9px] w-[58%] transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:h-[12px] ${
                     hoveredIndex === idx ? 'scale-90 opacity-60' : 'scale-100 opacity-100'
                   }`}
                 />
@@ -182,7 +168,7 @@ export function HeroTrophyShowcase() {
                   height={220}
                   fetchPriority={piece.kind === 'sapphire' ? 'high' : undefined}
                   decoding={piece.kind === 'sapphire' ? 'sync' : 'async'}
-                  className={`aspect-square w-full max-w-[186px] object-contain object-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.4)] transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  className={`aspect-square w-full max-w-[186px] object-contain object-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.4)] transition-transform duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
                     hoveredIndex === idx ? '-translate-y-2' : 'translate-y-0'
                   }`}
                 />
@@ -200,7 +186,7 @@ export function HeroTrophyShowcase() {
             >
               <HeroTrophyCanvas
                 items={canvasItems}
-                hoveredIndex={hoveredIndex}
+                hoveredIndexRef={hoveredIndexRef}
                 onFirstFrame={handleFirstFrame}
                 onContextLost={handleContextLost}
               />
@@ -214,9 +200,11 @@ export function HeroTrophyShowcase() {
                 key={`hit-${piece.kind}`}
                 tabIndex={0}
                 aria-label={`${piece.label} (${piece.sub})`}
-                onMouseEnter={() => setHoveredIndex(idx)}
-                onFocus={() => setHoveredIndex(idx)}
-                onBlur={() => setHoveredIndex((prev) => (prev === idx ? null : prev))}
+                onMouseEnter={() => setHover(idx)}
+                onFocus={() => setHover(idx)}
+                onBlur={() => {
+                  if (hoveredIndexRef.current === idx) setHover(null);
+                }}
                 className="h-full w-full cursor-default bg-transparent focus-visible:outline-none"
               />
             ))}
@@ -232,20 +220,18 @@ export function HeroTrophyShowcase() {
               <div
                 key={`lbl-${piece.kind}`}
                 className="min-w-0 cursor-default select-none"
-                onMouseEnter={() => setHoveredIndex(idx)}
+                onMouseEnter={() => setHover(idx)}
               >
                 <span
-                  className={`block truncate font-medium transition duration-200 ${piece.color} ${
-                    active ? 'brightness-125' : ''
-                  }`}
+                  className={`block truncate font-medium transition-colors duration-150 ${piece.color}`}
                   style={
-                    active ? { textShadow: `0 0 14px rgba(${piece.spotRgb}, 0.55)` } : undefined
+                    active ? { textShadow: `0 0 14px rgba(${piece.spotRgb}, 0.6)` } : undefined
                   }
                 >
                   {piece.label}
                 </span>
                 <span
-                  className={`mt-0.5 hidden truncate text-[10px] transition duration-200 sm:block ${
+                  className={`mt-0.5 hidden truncate text-[10px] transition-colors duration-150 sm:block ${
                     active ? 'text-[#C4CAD4]' : 'text-[#838A96]'
                   }`}
                 >
