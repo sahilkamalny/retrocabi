@@ -98,12 +98,18 @@ const DEFAULT_FILTERS: FilterState = {
  * - Track: subtle hairline
  * - Base arc (all earned = casual + hardcore): crisp white (#E5E7EB)
  * - Overlaid arc (hardcore earned): RA warm amber-orange (#F5A623)
- * - Center text:
- *   - If both hardcore and casual-only unlocks exist -> "5% | 2%" (orange HC | white Casual)
- *   - If pure hardcore -> "12%" (orange)
- *   - If pure casual -> "12%" (white)
+ * - Center text (uses floor so 100% only shows at full mastery; always hc <= total):
+ *   - If both hardcore and casual-only unlocks exist -> "hc% | total%" (orange HC | white Casual/Total)
+ *   - If pure hardcore -> "hc%" (orange)
+ *   - If pure casual -> "total%" (white)
  *   - If 0% -> "0%" (muted)
  */
+function formatRingPct(rawPct: number, count: number): string {
+  if (count <= 0) return '0%';
+  if (rawPct < 1) return '<1%';
+  return `${Math.floor(rawPct)}%`;
+}
+
 function DualProgressRing({
   numAwarded,
   numAwardedHardcore,
@@ -113,12 +119,11 @@ function DualProgressRing({
   numAwardedHardcore: number;
   maxPossible: number;
 }) {
-  const casualOnly = Math.max(0, numAwarded - numAwardedHardcore);
-  const totalPct = maxPossible > 0 ? Math.min(100, (numAwarded / maxPossible) * 100) : 0;
+  const totalCount = Math.max(numAwarded, numAwardedHardcore);
+  const totalPct = maxPossible > 0 ? Math.min(100, (totalCount / maxPossible) * 100) : 0;
   const hcPct = maxPossible > 0 ? Math.min(100, (numAwardedHardcore / maxPossible) * 100) : 0;
-  const casualOnlyPct = maxPossible > 0 ? Math.min(100, (casualOnly / maxPossible) * 100) : 0;
-  const hasMixed = casualOnlyPct > 0 && hcPct > 0;
-  const size = hasMixed ? 62 : 50;
+  const hasMixed = numAwardedHardcore > 0 && totalCount > numAwardedHardcore;
+  const size = hasMixed ? 64 : 50;
   const stroke = 2.75;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -126,7 +131,15 @@ function DualProgressRing({
   const hcDash = c * (1 - hcPct / 100);
 
   return (
-    <div className="relative flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+    <div
+      className="relative flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size }}
+      title={
+        maxPossible > 0
+          ? `${numAwardedHardcore}/${maxPossible} Hardcore · ${totalCount}/${maxPossible} Casual (total)`
+          : undefined
+      }
+    >
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={stroke} />
         {totalPct > 0 && (
@@ -158,17 +171,17 @@ function DualProgressRing({
       </svg>
       {hasMixed ? (
         <span className="absolute flex items-center justify-center font-mono text-[8.5px] font-semibold leading-none tracking-tight tabular-nums">
-          <span className="text-[#F5A623]">{Math.round(hcPct)}%</span>
+          <span className="text-[#F5A623]">{formatRingPct(hcPct, numAwardedHardcore)}</span>
           <span className="mx-0.5 text-[#838A96]">|</span>
-          <span className="text-[#F2F3F5]">{Math.round(casualOnlyPct)}%</span>
+          <span className="text-[#F2F3F5]">{formatRingPct(totalPct, totalCount)}</span>
         </span>
       ) : hcPct > 0 ? (
         <span className="absolute font-mono text-[10px] font-semibold text-[#F5A623] tabular-nums">
-          {Math.round(hcPct)}%
+          {formatRingPct(hcPct, numAwardedHardcore)}
         </span>
       ) : totalPct > 0 ? (
         <span className="absolute font-mono text-[10px] font-semibold text-[#F2F3F5] tabular-nums">
-          {Math.round(totalPct)}%
+          {formatRingPct(totalPct, totalCount)}
         </span>
       ) : (
         <span className="absolute font-mono text-[10px] font-semibold text-[#838A96] tabular-nums">
@@ -1691,7 +1704,7 @@ export function ShelfClient({
                                           boxArtUrl={t.boxArtUrl}
                                           iconUrl={t.imageIcon}
                                           accentColor={t.accentColor}
-                                          className="flex h-[70px] w-[54px] shrink-0 shadow-[0_8px_14px_rgba(0,0,0,0.55)] transition duration-200 group-hover:-translate-y-0.5 sm:h-[96px] sm:w-[72px]"
+                                          className="flex h-[70px] w-[54px] shrink-0 shadow-[0_8px_14px_rgba(0,0,0,0.55)] transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-1.5 sm:h-[96px] sm:w-[72px]"
                                         />
                                         {displayKind && (
                                           <div className="relative flex h-[92px] w-[86px] shrink-0 items-end justify-center sm:h-[116px] sm:w-[110px]">

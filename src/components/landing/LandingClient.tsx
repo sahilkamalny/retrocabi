@@ -7,15 +7,7 @@ import { ArrowRight, LogOut, Search, X } from 'lucide-react';
 import { APP_CONFIG, isValidHandle } from '@/lib/config';
 import { Wordmark } from '@/components/ui/Wordmark';
 import { Footer } from '@/components/ui/Footer';
-import { ShelfLedge } from '@/components/ui/ShelfLedge';
-
-const LINEUP = [
-  { kind: 'bronze' as const, label: 'Bronze', sub: '0–5 pts', color: 'text-[#BE8357]' },
-  { kind: 'silver' as const, label: 'Silver', sub: '6–24 pts', color: 'text-[#BAC3CF]' },
-  { kind: 'gold' as const, label: 'Gold', sub: '25+ pts', color: 'text-[#DCB65D]' },
-  { kind: 'platinum' as const, label: 'Platinum', sub: '100% Casual', color: 'text-[#E8F1FF]' },
-  { kind: 'sapphire' as const, label: 'Sapphire', sub: '100% Hardcore', color: 'text-[#5499F0]' },
-];
+import { HeroTrophyShowcase } from './HeroTrophyShowcase';
 
 export function LandingClient({
   isDemoEnv,
@@ -109,8 +101,8 @@ export function LandingClient({
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-safe py-6 sm:py-8 lg:py-10">
-        <div className="max-w-2xl">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-safe py-4 sm:py-5 lg:py-6">
+        <div className="relative z-10 max-w-2xl">
           {isDemoEnv && (
             <p className="mb-5 font-mono text-xs text-[#A4AAB4]">
               Demo mode
@@ -179,41 +171,7 @@ export function LandingClient({
           </div>
         </div>
 
-        {/* All 5 unified round-base 3D chalice trophies standing on one floating gallery shelf */}
-        <section aria-label="Trophy tiers" className="mt-10 sm:mt-12">
-          <div className="relative z-10 -mb-[14px] grid grid-cols-5 items-end gap-1 px-4 sm:-mb-[16px] sm:gap-4 sm:px-8">
-            {LINEUP.map((piece) => (
-              <div key={piece.kind} className="relative flex flex-col items-center">
-                <div className="trophy-contact-shadow h-[9px] w-[58%] sm:h-[12px]" aria-hidden="true" />
-                <img
-                  src={`/trophies/${piece.kind}.webp`}
-                  alt={`${piece.label} trophy`}
-                  width={220}
-                  height={220}
-                  fetchPriority={piece.kind === 'sapphire' ? 'high' : undefined}
-                  decoding={piece.kind === 'sapphire' ? 'sync' : 'async'}
-                  className="relative z-10 aspect-square w-full max-w-[180px] object-contain object-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.4)]"
-                />
-              </div>
-            ))}
-          </div>
-          <ShelfLedge size="hero" />
-          <div className="-mt-1 grid grid-cols-5 gap-1 px-4 text-center text-[11px] sm:gap-4 sm:px-8 sm:text-xs">
-            {LINEUP.map((piece) => (
-              <div key={`lbl-${piece.kind}`} className="min-w-0">
-                <span className={`block truncate font-medium ${piece.color}`}>
-                  {piece.label}
-                </span>
-                <span className="mt-0.5 hidden truncate text-[10px] text-[#838A96] sm:block">
-                  {piece.sub}
-                </span>
-              </div>
-            ))}
-          </div>
-          <p className="mt-4 text-center text-[11px] text-[#838A96]">
-            Bronze, Silver &amp; Gold mark individual achievements · Platinum &amp; Sapphire mark 100% mastery.
-          </p>
-        </section>
+        <HeroTrophyShowcase />
       </main>
 
       <Footer />

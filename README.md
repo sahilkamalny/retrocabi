@@ -31,7 +31,7 @@
 ## Visual Showcase
 
 ### Trophy Shelf, Dual Progress Rings & Hover Tooltip
-Full-width window-virtualized shelves (`4` columns desktop, `3` tablet, `2` mobile; `useWindowVirtualizer` + `O(1)` indexing) defaulted to **`RA display order`** grouped by **`Console`** with whole-group intact pagination and draft-apply filters. Tabs: **`All`**, **`Mastered`** (`Silver`/`Gold` beaten stars + `Platinum` + `Sapphire`), **`Incomplete`** (highest earned `Bronze`/`Silver`/`Gold` trophy beside box art), owner-only **`Chasing`** (deduplicated & library-validated), and **`Progress`** (RetroAchievements-style dual circular rings showing **`hc% | casual%`** when mixed). Includes an opaque desktop Hover Tooltip, quick **`Pin`** (owner) + **`3D`** inspect modal, List View (cover art left, trophy right), and guest + owner **`Appearance`** themes.
+Full-width window-virtualized shelves (`4` columns desktop, `3` tablet, `2` mobile; `useWindowVirtualizer` + `O(1)` indexing) defaulted to **`RA display order`** grouped by **`Console`** with whole-group intact pagination and draft-apply filters. Tabs: **`All`**, **`Mastered`** (`Silver`/`Gold` beaten stars + `Platinum` + `Sapphire`), **`Incomplete`** (highest earned `Bronze`/`Silver`/`Gold` trophy beside box art), owner-only **`Chasing`** (deduplicated & library-validated), and **`Progress`** (RetroAchievements-style dual circular rings showing **`hc% | total%`** when mixed). Includes an opaque desktop Hover Tooltip, quick **`Pin`** (owner) + **`3D`** inspect modal, List View (cover art left, trophy right), and guest + owner **`Appearance`** themes.
 
 ![retrocabi.net shelf view with console-grouped continuous floating shelves and cover art](docs/screenshots/shelf.png)
 
