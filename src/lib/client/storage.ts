@@ -1,14 +1,14 @@
-import type { UserPreferences } from '@/lib/domain/types';
+import type { AccountPreferences, ShelfTheme, UserPreferences } from '@/lib/domain/types';
 
 const KEYS = {
-  prefs: 'retrocabi:prefs',
+  appearance: 'retrocabi:appearance',
   lastSeenPrefix: 'retrocabi:last-seen:',
 } as const;
 
 export const GUEST_DEFAULT_PREFS: UserPreferences = {
-  defaultSort: 'rarest',
+  defaultSort: 'display-order',
   defaultView: 'grid',
-  defaultGroup: 'none',
+  defaultGroup: 'console',
   defaultMode: 'all',
   achDefaultSort: 'default',
   chimeEnabled: false,
@@ -16,8 +16,6 @@ export const GUEST_DEFAULT_PREFS: UserPreferences = {
   chasingGameIds: [],
   showcase: {
     pinnedGameIds: [],
-    pinnedAchievements: [],
-    equippedTitle: null,
     theme: 'vault',
   },
 };
@@ -38,26 +36,59 @@ function safeSet(key: string, val: string): void {
   }
 }
 
-export function getGuestPreferences(): UserPreferences {
-  const raw = safeGet(KEYS.prefs);
-  if (!raw) return GUEST_DEFAULT_PREFS;
-  try {
-    const parsed = JSON.parse(raw) as Partial<UserPreferences>;
+export interface LocalAppearancePrefs {
+  theme: ShelfTheme;
+  chimeEnabled: boolean;
+  showMasteryNumbers: boolean;
+  defaultView: 'grid' | 'list';
+}
+
+export function getLocalAppearancePrefs(): LocalAppearancePrefs {
+  const raw = safeGet(KEYS.appearance);
+  if (!raw) {
     return {
-      ...GUEST_DEFAULT_PREFS,
-      ...parsed,
-      showcase: {
-        ...GUEST_DEFAULT_PREFS.showcase,
-        ...(parsed.showcase ?? {}),
-      },
+      theme: 'vault',
+      chimeEnabled: false,
+      showMasteryNumbers: true,
+      defaultView: 'grid',
+    };
+  }
+  try {
+    const parsed = JSON.parse(raw) as Partial<LocalAppearancePrefs>;
+    const theme: ShelfTheme =
+      parsed.theme === 'vault' || parsed.theme === 'obsidian' || parsed.theme === 'brass' || parsed.theme === 'frost'
+        ? parsed.theme
+        : 'vault';
+    return {
+      theme,
+      chimeEnabled: Boolean(parsed.chimeEnabled),
+      showMasteryNumbers: parsed.showMasteryNumbers !== false,
+      defaultView: parsed.defaultView === 'list' ? 'list' : 'grid',
     };
   } catch {
-    return GUEST_DEFAULT_PREFS;
+    return {
+      theme: 'vault',
+      chimeEnabled: false,
+      showMasteryNumbers: true,
+      defaultView: 'grid',
+    };
   }
 }
 
-export function saveGuestPreferences(prefs: UserPreferences): void {
-  safeSet(KEYS.prefs, JSON.stringify(prefs));
+export function saveLocalAppearancePrefs(next: LocalAppearancePrefs): void {
+  safeSet(KEYS.appearance, JSON.stringify(next));
+}
+
+export function toAccountPreferences(prefs: UserPreferences): AccountPreferences {
+  return {
+    chimeEnabled: prefs.chimeEnabled,
+    showMasteryNumbers: prefs.showMasteryNumbers,
+    chasingGameIds: Array.from(new Set(prefs.chasingGameIds)),
+    showcase: {
+      pinnedGameIds: Array.from(new Set(prefs.showcase.pinnedGameIds)),
+      theme: prefs.showcase.theme,
+    },
+  };
 }
 
 export function getLastSeenAwardedAt(ulid: string): string | null {

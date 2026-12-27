@@ -87,7 +87,8 @@ export async function GET(
   const icons = {
     sapphire: loadTrophyPngDataUri('sapphire'),
     platinum: loadTrophyPngDataUri('platinum'),
-    beaten: loadTrophyPngDataUri('beaten'),
+    'beaten-hardcore': loadTrophyPngDataUri('beaten-hardcore'),
+    'beaten-casual': loadTrophyPngDataUri('beaten-casual'),
   };
 
   const items = data.trophies.slice(0, 20);
@@ -148,8 +149,8 @@ export async function GET(
               {data.profile.username}
             </div>
             <div style={{ display: 'flex', fontSize: 16, color: '#A4AAB4', marginTop: 4 }}>
-              {data.profile.trophyCounts.sapphire} Sapphire · {data.profile.trophyCounts.platinum}{' '}
-              Platinum · {data.profile.trophyCounts.beaten} Beaten
+              {data.profile.trophyCounts.beatenCasual} Casual · {data.profile.trophyCounts.beatenHardcore}{' '}
+              Hardcore · {data.profile.trophyCounts.platinum} Platinum · {data.profile.trophyCounts.sapphire} Sapphire
             </div>
           </div>
           {showWatermark && (

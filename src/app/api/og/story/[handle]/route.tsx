@@ -80,9 +80,14 @@ export async function GET(
                 </div>
               ))}
             </div>
-          ) : c.beaten > 0 ? (
-            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: -22 }}>
-              <img src={loadTrophyPngDataUri('beaten')} width={340} height={340} alt="" />
+          ) : c.beatenHardcore > 0 || c.beatenCasual > 0 ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 320 }}>
+              <img
+                src={loadTrophyPngDataUri(c.beatenHardcore > 0 ? 'beaten-hardcore' : 'beaten-casual')}
+                width={260}
+                height={260}
+                alt=""
+              />
             </div>
           ) : (
             <div
@@ -147,23 +152,27 @@ export async function GET(
           <div
             style={{
               display: 'flex',
-              gap: 88,
+              gap: 64,
               marginTop: 84,
               borderTop: '1px solid rgba(255,255,255,0.1)',
               paddingTop: 52,
             }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <span style={{ fontSize: 66, fontWeight: 700, color: '#5499F0' }}>{c.sapphire}</span>
-              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Sapphire</span>
+              <span style={{ fontSize: 60, fontWeight: 700, color: '#BAC3CF' }}>{c.beatenCasual}</span>
+              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Casual</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <span style={{ fontSize: 66, fontWeight: 700, color: '#E8F1FF' }}>{c.platinum}</span>
+              <span style={{ fontSize: 60, fontWeight: 700, color: '#DCB65D' }}>{c.beatenHardcore}</span>
+              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Hardcore</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <span style={{ fontSize: 60, fontWeight: 700, color: '#E8F1FF' }}>{c.platinum}</span>
               <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Platinum</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <span style={{ fontSize: 66, fontWeight: 700, color: '#DCB65D' }}>{c.beaten}</span>
-              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Beaten</span>
+              <span style={{ fontSize: 60, fontWeight: 700, color: '#5499F0' }}>{c.sapphire}</span>
+              <span style={{ fontSize: 22, color: '#838A96', marginTop: 6 }}>Sapphire</span>
             </div>
           </div>
         </div>

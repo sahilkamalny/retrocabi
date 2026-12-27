@@ -9,7 +9,7 @@ const trophyCache = new Map<string, string>();
  * output file tracing scoped strictly to public/trophies/).
  */
 export function loadTrophyPngDataUri(
-  kind: 'sapphire' | 'platinum' | 'beaten' | 'gold' | 'silver' | 'bronze',
+  kind: 'sapphire' | 'platinum' | 'beaten-hardcore' | 'beaten-casual' | 'gold' | 'silver' | 'bronze',
 ): string {
   const cached = trophyCache.get(kind);
   if (cached) return cached;
@@ -22,8 +22,11 @@ export function loadTrophyPngDataUri(
     case 'platinum':
       buf = readFileSync(join(process.cwd(), 'public', 'trophies', 'platinum.png'));
       break;
-    case 'beaten':
-      buf = readFileSync(join(process.cwd(), 'public', 'trophies', 'beaten.png'));
+    case 'beaten-hardcore':
+      buf = readFileSync(join(process.cwd(), 'public', 'trophies', 'beaten-hardcore.png'));
+      break;
+    case 'beaten-casual':
+      buf = readFileSync(join(process.cwd(), 'public', 'trophies', 'beaten-casual.png'));
       break;
     case 'gold':
       buf = readFileSync(join(process.cwd(), 'public', 'trophies', 'gold.png'));

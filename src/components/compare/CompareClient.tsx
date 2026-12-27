@@ -13,7 +13,8 @@ import { shortConsoleName } from '@/components/ui/GameCoverTile';
 const KIND_COLOR: Record<TrophyKind, string> = {
   sapphire: 'text-[#5499F0]',
   platinum: 'text-[#E8F1FF]',
-  beaten: 'text-[#DCB65D]',
+  'beaten-hardcore': 'text-[#DCB65D]',
+  'beaten-casual': 'text-[#BAC3CF]',
 };
 
 function StatRow({
@@ -216,9 +217,10 @@ export function CompareClient({
               </div>
 
               <div className="divide-y divide-white/[0.05]">
-                <StatRow label="Sapphire" aVal={comparison.a.trophyCounts.sapphire} bVal={comparison.b.trophyCounts.sapphire} accentClass="text-[#5499F0]" />
+                <StatRow label="Casual" aVal={comparison.a.trophyCounts.beatenCasual} bVal={comparison.b.trophyCounts.beatenCasual} accentClass="text-[#BAC3CF]" />
+                <StatRow label="Hardcore" aVal={comparison.a.trophyCounts.beatenHardcore} bVal={comparison.b.trophyCounts.beatenHardcore} accentClass="text-[#DCB65D]" />
                 <StatRow label="Platinum" aVal={comparison.a.trophyCounts.platinum} bVal={comparison.b.trophyCounts.platinum} accentClass="text-[#E8F1FF]" />
-                <StatRow label="Beaten" aVal={comparison.a.trophyCounts.beaten} bVal={comparison.b.trophyCounts.beaten} accentClass="text-[#DCB65D]" />
+                <StatRow label="Sapphire" aVal={comparison.a.trophyCounts.sapphire} bVal={comparison.b.trophyCounts.sapphire} accentClass="text-[#5499F0]" />
                 <StatRow label="HC pts" aVal={comparison.a.hardcorePoints} bVal={comparison.b.hardcorePoints} />
                 <StatRow label="RetroPts" aVal={comparison.a.retroPoints} bVal={comparison.b.retroPoints} />
                 {comparison.a.completionPctHardcore !== null && comparison.b.completionPctHardcore !== null && (
@@ -256,10 +258,10 @@ export function CompareClient({
                         <p className="text-[11px] text-[#838A96]">{shortConsoleName(g.consoleName)}</p>
                       </div>
                       <span className={`font-mono tabular-nums ${g.aKind ? KIND_COLOR[g.aKind] : 'text-[#838A96]'}`}>
-                        {g.aKind ? g.aKind.replace('sapphire', 'saph').replace('platinum', 'plat').replace('beaten', 'beat') : `${g.aHardcore}/${g.maxPossible}`}
+                        {g.aKind ? g.aKind.replace('sapphire', 'saph').replace('platinum', 'plat').replace('beaten-hardcore', 'gold★').replace('beaten-casual', 'silv★') : `${g.aHardcore}/${g.maxPossible}`}
                       </span>
                       <span className={`font-mono tabular-nums ${g.bKind ? KIND_COLOR[g.bKind] : 'text-[#838A96]'}`}>
-                        {g.bKind ? g.bKind.replace('sapphire', 'saph').replace('platinum', 'plat').replace('beaten', 'beat') : `${g.bHardcore}/${g.maxPossible}`}
+                        {g.bKind ? g.bKind.replace('sapphire', 'saph').replace('platinum', 'plat').replace('beaten-hardcore', 'gold★').replace('beaten-casual', 'silv★') : `${g.bHardcore}/${g.maxPossible}`}
                       </span>
                       <span className="hidden text-right font-mono text-[11px] text-[#838A96] sm:block">
                         {g.leader === 'tie' ? 'Tie' : g.leader === 'a' ? comparison.a.username.slice(0, 6) : comparison.b.username.slice(0, 6)}

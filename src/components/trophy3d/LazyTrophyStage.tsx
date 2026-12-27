@@ -110,10 +110,11 @@ export function LazyTrophyStage({
 
       <ShelfLedge size="compact" />
 
-      <div className="-mt-1 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs text-[#838A96] tabular-nums">
+      {/* Fixed reserved caption height so toggling 2D <-> 3D never shifts flex/grid vertical centering */}
+      <div className="-mt-1 flex min-h-[44px] flex-wrap items-start justify-center gap-x-2.5 gap-y-1 pt-0.5 text-center text-xs text-[#838A96] tabular-nums">
         {live ? (
           <>
-            <span className="text-[#A4AAB4]">
+            <span className="leading-snug text-[#A4AAB4]">
               {canvasStatus === 'fallback'
                 ? 'Static preview (WebGL unavailable)'
                 : canvasReady
@@ -137,9 +138,9 @@ export function LazyTrophyStage({
                   ? 'text-[#5499F0]'
                   : kind === 'platinum'
                     ? 'text-[#E8F1FF]'
-                    : kind === 'beaten' || kind === 'gold'
+                    : kind === 'beaten-hardcore' || kind === 'gold'
                       ? 'text-[#DCB65D]'
-                      : kind === 'silver'
+                      : kind === 'beaten-casual' || kind === 'silver'
                         ? 'text-[#BAC3CF]'
                         : 'text-[#BE8357]'
               }`}

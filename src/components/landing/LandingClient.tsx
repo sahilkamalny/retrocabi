@@ -13,7 +13,6 @@ const LINEUP = [
   { kind: 'bronze' as const, label: 'Bronze', sub: '0–5 pts', color: 'text-[#BE8357]' },
   { kind: 'silver' as const, label: 'Silver', sub: '6–24 pts', color: 'text-[#BAC3CF]' },
   { kind: 'gold' as const, label: 'Gold', sub: '25+ pts', color: 'text-[#DCB65D]' },
-  { kind: 'beaten' as const, label: 'Beaten', sub: 'Gold star', color: 'text-[#DCB65D]' },
   { kind: 'platinum' as const, label: 'Platinum', sub: '100% Casual', color: 'text-[#E8F1FF]' },
   { kind: 'sapphire' as const, label: 'Sapphire', sub: '100% Hardcore', color: 'text-[#5499F0]' },
 ];
@@ -180,26 +179,26 @@ export function LandingClient({
           </div>
         </div>
 
-        {/* All 6 unified round-base 3D trophies standing on one floating gallery shelf */}
+        {/* All 5 unified round-base 3D chalice trophies standing on one floating gallery shelf */}
         <section aria-label="Trophy tiers" className="mt-10 sm:mt-12">
-          <div className="relative z-10 -mb-[14px] grid grid-cols-6 items-end gap-1 px-2 sm:-mb-[16px] sm:gap-3 sm:px-6">
+          <div className="relative z-10 -mb-[14px] grid grid-cols-5 items-end gap-1 px-4 sm:-mb-[16px] sm:gap-4 sm:px-8">
             {LINEUP.map((piece) => (
               <div key={piece.kind} className="relative flex flex-col items-center">
-                <div className="trophy-contact-shadow h-[8px] w-[58%] sm:h-[11px]" aria-hidden="true" />
+                <div className="trophy-contact-shadow h-[9px] w-[58%] sm:h-[12px]" aria-hidden="true" />
                 <img
                   src={`/trophies/${piece.kind}.webp`}
                   alt={`${piece.label} trophy`}
-                  width={200}
-                  height={200}
+                  width={220}
+                  height={220}
                   fetchPriority={piece.kind === 'sapphire' ? 'high' : undefined}
                   decoding={piece.kind === 'sapphire' ? 'sync' : 'async'}
-                  className="relative z-10 aspect-square w-full max-w-[164px] object-contain object-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.4)]"
+                  className="relative z-10 aspect-square w-full max-w-[180px] object-contain object-bottom drop-shadow-[0_6px_12px_rgba(0,0,0,0.4)]"
                 />
               </div>
             ))}
           </div>
           <ShelfLedge size="hero" />
-          <div className="-mt-1 grid grid-cols-6 gap-1 px-2 text-center text-[10px] sm:gap-3 sm:px-6 sm:text-xs">
+          <div className="-mt-1 grid grid-cols-5 gap-1 px-4 text-center text-[11px] sm:gap-4 sm:px-8 sm:text-xs">
             {LINEUP.map((piece) => (
               <div key={`lbl-${piece.kind}`} className="min-w-0">
                 <span className={`block truncate font-medium ${piece.color}`}>
@@ -212,7 +211,7 @@ export function LandingClient({
             ))}
           </div>
           <p className="mt-4 text-center text-[11px] text-[#838A96]">
-            Bronze, Silver &amp; Gold mark individual achievements · Gold star marks beaten games · Platinum &amp; Sapphire mark 100% mastery.
+            Bronze, Silver &amp; Gold mark individual achievements · Platinum &amp; Sapphire mark 100% mastery.
           </p>
         </section>
       </main>

@@ -20,10 +20,10 @@ test.describe('retrocabi.net core flows', () => {
     await page.goto('/u/VaultKeeper');
     await expect(page.getByText('Chrono Vault: Echoes of Time').first()).toBeVisible();
 
-    // Filter games (assert visible shelf button so mobile doesn't hit hidden sm:block cover label)
-    await page.getByLabel('Filter games on shelf').fill('Harbor');
+    // Search games (assert visible shelf button so mobile doesn't hit hidden sm:block cover label)
+    await page.getByLabel('Search games on shelf').fill('Harbor');
     await expect(page.getByRole('region', { name: 'Trophies' }).getByRole('button', { name: /^Harbor Courier,/i })).toBeVisible();
-    await page.getByLabel('Filter games on shelf').fill('');
+    await page.getByLabel('Search games on shelf').fill('');
 
     // Toggle list view
     await page.getByRole('button', { name: 'List view' }).click();

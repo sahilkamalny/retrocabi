@@ -205,9 +205,10 @@ export function FriendsClient({ signInEnabled }: { signInEnabled: boolean }) {
                         {!f.unavailable && (
                           <p className="mt-1 text-xs text-[#838A96] tabular-nums">
                             Lv {f.shelfLevel} · {f.hardcorePoints.toLocaleString()} pts ·{' '}
-                            <span className="text-[#5499F0]">{f.trophyCounts.sapphire}S</span>{' '}
+                            <span className="text-[#BAC3CF]">{f.trophyCounts.beatenCasual}C</span>{' '}
+                            <span className="text-[#DCB65D]">{f.trophyCounts.beatenHardcore}H</span>{' '}
                             <span className="text-[#E8F1FF]">{f.trophyCounts.platinum}P</span>{' '}
-                            <span className="text-[#DCB65D]">{f.trophyCounts.beaten}★</span>
+                            <span className="text-[#5499F0]">{f.trophyCounts.sapphire}S</span>
                           </p>
                         )}
                       </div>

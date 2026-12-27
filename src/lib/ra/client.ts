@@ -788,19 +788,25 @@ export async function getStatsForProfile(handle: string, daysBack = 365): Promis
     { ttlSec: 900 },
   );
 
-  const consoleAgg = new Map<string, { consoleName: string; count: number; sapphire: number; platinum: number; beaten: number }>();
-  const yearAgg = new Map<number, { year: number; count: number; sapphire: number; platinum: number; beaten: number }>();
+  const consoleAgg = new Map<string, { consoleName: string; count: number; sapphire: number; platinum: number; beatenHardcore: number; beatenCasual: number }>();
+  const yearAgg = new Map<number, { year: number; count: number; sapphire: number; platinum: number; beatenHardcore: number; beatenCasual: number }>();
   for (const t of shelf.trophies) {
     if (!t.trophyKind) continue;
-    const c = consoleAgg.get(t.consoleName) ?? { consoleName: t.consoleName, count: 0, sapphire: 0, platinum: 0, beaten: 0 };
+    const c = consoleAgg.get(t.consoleName) ?? { consoleName: t.consoleName, count: 0, sapphire: 0, platinum: 0, beatenHardcore: 0, beatenCasual: 0 };
     c.count += 1;
-    c[t.trophyKind] += 1;
+    if (t.trophyKind === 'sapphire') c.sapphire += 1;
+    else if (t.trophyKind === 'platinum') c.platinum += 1;
+    else if (t.trophyKind === 'beaten-hardcore') c.beatenHardcore += 1;
+    else if (t.trophyKind === 'beaten-casual') c.beatenCasual += 1;
     consoleAgg.set(t.consoleName, c);
 
     const yr = t.awardedAt ? new Date(t.awardedAt).getUTCFullYear() : new Date().getUTCFullYear();
-    const y = yearAgg.get(yr) ?? { year: yr, count: 0, sapphire: 0, platinum: 0, beaten: 0 };
+    const y = yearAgg.get(yr) ?? { year: yr, count: 0, sapphire: 0, platinum: 0, beatenHardcore: 0, beatenCasual: 0 };
     y.count += 1;
-    y[t.trophyKind] += 1;
+    if (t.trophyKind === 'sapphire') y.sapphire += 1;
+    else if (t.trophyKind === 'platinum') y.platinum += 1;
+    else if (t.trophyKind === 'beaten-hardcore') y.beatenHardcore += 1;
+    else if (t.trophyKind === 'beaten-casual') y.beatenCasual += 1;
     yearAgg.set(yr, y);
   }
 

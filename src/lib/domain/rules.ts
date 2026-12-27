@@ -77,12 +77,19 @@ export const TROPHY_META: Record<
     shapeName: 'Crystal halo chalice',
     finish: 'Prismatic crystal platinum',
   },
-  beaten: {
-    label: 'Beaten',
-    shortLabel: 'Beaten',
-    mode: null,
+  'beaten-hardcore': {
+    label: 'Beaten · Hardcore',
+    shortLabel: 'Hardcore',
+    mode: 'hardcore',
     shapeName: 'Gold star',
-    finish: 'Brushed gold star',
+    finish: 'Floating brushed gold star',
+  },
+  'beaten-casual': {
+    label: 'Beaten · Casual',
+    shortLabel: 'Casual',
+    mode: 'casual',
+    shapeName: 'Silver star',
+    finish: 'Floating satin silver star',
   },
 };
 
@@ -118,8 +125,9 @@ export function awardKindToTrophyKind(kind: ApiHighestAwardKind): TrophyKind {
     case 'completed':
       return 'platinum';
     case 'beaten-hardcore':
+      return 'beaten-hardcore';
     case 'beaten-softcore':
-      return 'beaten';
+      return 'beaten-casual';
   }
 }
 
@@ -492,7 +500,7 @@ export function buildShelfFromAwardsAndProgress(input: {
 
   // Also include beaten games (not yet Sapphire/Platinum mastered) in Unfinished
   for (const t of trophies) {
-    if (t.trophyKind === 'beaten' && t.maxPossible > 0) {
+    if ((t.trophyKind === 'beaten-hardcore' || t.trophyKind === 'beaten-casual') && t.maxPossible > 0) {
       const completionPct = computePercent(t.numAwarded, t.maxPossible) ?? 0;
       const hardcorePct = computePercent(t.numAwardedHardcore, t.maxPossible) ?? 0;
       unfinished.push({
@@ -527,11 +535,15 @@ export function buildShelfFromAwardsAndProgress(input: {
   const counts: TrophyCounts = {
     sapphire: 0,
     platinum: 0,
-    beaten: 0,
+    beatenHardcore: 0,
+    beatenCasual: 0,
     total: trophies.length,
   };
   for (const t of trophies) {
-    if (t.trophyKind) counts[t.trophyKind] += 1;
+    if (t.trophyKind === 'sapphire') counts.sapphire += 1;
+    else if (t.trophyKind === 'platinum') counts.platinum += 1;
+    else if (t.trophyKind === 'beaten-hardcore') counts.beatenHardcore += 1;
+    else if (t.trophyKind === 'beaten-casual') counts.beatenCasual += 1;
   }
 
   return { trophies, allGames, unfinished, counts, beatenHardcoreCount };
@@ -553,7 +565,7 @@ export function computeShelfLevel(
   beatenHardcoreCount?: number,
 ): ShelfLevel {
   const safePts = Math.max(0, Number.isFinite(hardcorePoints) ? hardcorePoints : 0);
-  const hcBeaten = beatenHardcoreCount ?? counts.beaten;
+  const hcBeaten = beatenHardcoreCount ?? counts.beatenHardcore;
   const xp = safePts / 120 + counts.sapphire * 35 + hcBeaten * 12;
   const rawLevel = Math.sqrt(xp);
   const level = Math.floor(rawLevel) + 1;
@@ -596,7 +608,7 @@ export function computeMilestones(trophies: ShelfTrophy[]): MilestoneEntry[] {
   }
 
   const beaten = chronological.filter(
-    (t) => t.trophyKind === 'sapphire' || (t.trophyKind === 'beaten' && t.mode === 'hardcore'),
+    (t) => t.trophyKind === 'sapphire' || t.trophyKind === 'beaten-hardcore',
   );
   for (const n of [1, 10, 25, 50, 100]) {
     const t = beaten[n - 1];
@@ -762,7 +774,8 @@ export function buildSnapshotFromShelf(
     retroPoints: shelf.profile.retroPoints,
     sapphire: shelf.profile.trophyCounts.sapphire,
     platinum: shelf.profile.trophyCounts.platinum,
-    beaten: shelf.profile.trophyCounts.beaten,
+    beatenHardcore: shelf.profile.trophyCounts.beatenHardcore,
+    beatenCasual: shelf.profile.trophyCounts.beatenCasual,
     earnedHc: shelf.profile.earnedAchievementsHardcore,
     earnedAll: shelf.profile.earnedAchievementsAll,
     capturedAt: now.toISOString(),
@@ -801,8 +814,8 @@ export function computeProgressDelta(
     1,
     Math.round((latestMs - Date.parse(`${baseline.snapshotDate}T00:00:00Z`)) / 86_400_000),
   );
-  const baseTotal = baseline.sapphire + baseline.platinum + baseline.beaten;
-  const latestTotal = latest.sapphire + latest.platinum + latest.beaten;
+  const baseTotal = baseline.sapphire + baseline.platinum + baseline.beatenHardcore + baseline.beatenCasual;
+  const latestTotal = latest.sapphire + latest.platinum + latest.beatenHardcore + latest.beatenCasual;
 
   return {
     latest,
@@ -816,7 +829,8 @@ export function computeProgressDelta(
       retroPoints: latest.retroPoints - baseline.retroPoints,
       sapphire: latest.sapphire - baseline.sapphire,
       platinum: latest.platinum - baseline.platinum,
-      beaten: latest.beaten - baseline.beaten,
+      beatenHardcore: latest.beatenHardcore - baseline.beatenHardcore,
+      beatenCasual: latest.beatenCasual - baseline.beatenCasual,
       totalTrophies: latestTotal - baseTotal,
       earnedHc: latest.earnedHc - baseline.earnedHc,
     },
@@ -824,9 +838,10 @@ export function computeProgressDelta(
 }
 
 const TROPHY_RANK: Record<TrophyKind, number> = {
-  sapphire: 3,
-  platinum: 2,
-  beaten: 1,
+  sapphire: 4,
+  platinum: 3,
+  'beaten-hardcore': 2,
+  'beaten-casual': 1,
 };
 
 /** Pure comparison between two public RetroAchievements shelves. */

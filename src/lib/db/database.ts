@@ -1,11 +1,11 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import type { ProgressSnapshot, UserPreferences, WatchlistEntry } from '@/lib/domain/types';
+import type { AccountPreferences, ProgressSnapshot, WatchlistEntry } from '@/lib/domain/types';
 
 export interface AccountRecord {
   ulid: string;
   pinnedHomeUlid: string | null;
-  preferences: UserPreferences;
+  preferences: AccountPreferences;
   lastSeenAwardedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -34,22 +34,37 @@ export interface SessionRecord {
   createdAt: string;
 }
 
-export const DEFAULT_USER_PREFERENCES: UserPreferences = {
-  defaultSort: 'rarest',
-  defaultView: 'grid',
-  defaultGroup: 'none',
-  defaultMode: 'all',
-  achDefaultSort: 'default',
+export const DEFAULT_USER_PREFERENCES: AccountPreferences = {
   chimeEnabled: false,
   showMasteryNumbers: true,
   chasingGameIds: [],
   showcase: {
     pinnedGameIds: [],
-    pinnedAchievements: [],
-    equippedTitle: null,
     theme: 'vault',
   },
 };
+
+function sanitizeAccountPreferences(raw: unknown): AccountPreferences {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const sc = obj.showcase && typeof obj.showcase === 'object' ? (obj.showcase as Record<string, unknown>) : {};
+  const rawTheme = sc.theme;
+  const theme =
+    rawTheme === 'vault' || rawTheme === 'obsidian' || rawTheme === 'brass' || rawTheme === 'frost'
+      ? rawTheme
+      : 'vault';
+  const pinnedGameIds = Array.isArray(sc.pinnedGameIds)
+    ? Array.from(new Set(sc.pinnedGameIds.filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x > 0)))
+    : [];
+  const chasingGameIds = Array.isArray(obj.chasingGameIds)
+    ? Array.from(new Set(obj.chasingGameIds.filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x > 0)))
+    : [];
+  return {
+    chimeEnabled: Boolean(obj.chimeEnabled),
+    showMasteryNumbers: obj.showMasteryNumbers !== false,
+    chasingGameIds,
+    showcase: { pinnedGameIds, theme },
+  };
+}
 
 export interface DurableDatabase {
   getAccount(ulid: string): Promise<AccountRecord | null>;
@@ -197,6 +212,17 @@ class SqliteDatabase implements DurableDatabase {
         INSERT INTO schema_migrations (version, applied_at) VALUES (3, '${new Date().toISOString()}');
       `);
     }
+    const v4 = this.db
+      .prepare('SELECT version FROM schema_migrations WHERE version = 4')
+      .get();
+    if (!v4) {
+      this.db.exec(`
+        ALTER TABLE progress_snapshots ADD COLUMN beaten_hardcore INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE progress_snapshots ADD COLUMN beaten_casual INTEGER NOT NULL DEFAULT 0;
+        UPDATE progress_snapshots SET beaten_hardcore = beaten WHERE beaten_hardcore = 0 AND beaten_casual = 0;
+        INSERT INTO schema_migrations (version, applied_at) VALUES (4, '${new Date().toISOString()}');
+      `);
+    }
   }
 
   async getAccount(ulid: string): Promise<AccountRecord | null> {
@@ -207,7 +233,7 @@ class SqliteDatabase implements DurableDatabase {
     return {
       ulid: String(row.ulid),
       pinnedHomeUlid: row.pinned_home_ulid ? String(row.pinned_home_ulid) : null,
-      preferences: JSON.parse(String(row.preferences_json)) as UserPreferences,
+      preferences: sanitizeAccountPreferences(JSON.parse(String(row.preferences_json))),
       lastSeenAwardedAt: row.last_seen_awarded_at ? String(row.last_seen_awarded_at) : null,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
@@ -357,8 +383,9 @@ class SqliteDatabase implements DurableDatabase {
       .prepare(`
         INSERT INTO progress_snapshots (
           ulid, snapshot_date, hardcore_points, casual_points, retro_points,
-          platinum, completed, gold, silver, sapphire, beaten, earned_hc, earned_all, captured_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          platinum, completed, gold, silver, sapphire, beaten, beaten_hardcore, beaten_casual,
+          earned_hc, earned_all, captured_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(ulid, snapshot_date) DO UPDATE SET
           hardcore_points = excluded.hardcore_points,
           casual_points = excluded.casual_points,
@@ -366,6 +393,8 @@ class SqliteDatabase implements DurableDatabase {
           platinum = excluded.platinum,
           sapphire = excluded.sapphire,
           beaten = excluded.beaten,
+          beaten_hardcore = excluded.beaten_hardcore,
+          beaten_casual = excluded.beaten_casual,
           earned_hc = excluded.earned_hc,
           earned_all = excluded.earned_all,
           captured_at = excluded.captured_at
@@ -381,7 +410,9 @@ class SqliteDatabase implements DurableDatabase {
         0,
         0,
         snapshot.sapphire,
-        snapshot.beaten,
+        snapshot.beatenHardcore + snapshot.beatenCasual,
+        snapshot.beatenHardcore,
+        snapshot.beatenCasual,
         snapshot.earnedHc,
         snapshot.earnedAll,
         snapshot.capturedAt,
@@ -399,7 +430,8 @@ class SqliteDatabase implements DurableDatabase {
       retroPoints: Number(r.retro_points),
       sapphire: Number(r.sapphire ?? 0),
       platinum: Number(r.platinum ?? 0),
-      beaten: Number(r.beaten ?? 0),
+      beatenHardcore: Number(r.beaten_hardcore ?? r.beaten ?? 0),
+      beatenCasual: Number(r.beaten_casual ?? 0),
       earnedHc: Number(r.earned_hc),
       earnedAll: Number(r.earned_all),
       capturedAt: String(r.captured_at),
@@ -555,6 +587,15 @@ class PostgresDatabase implements DurableDatabase {
         INSERT INTO schema_migrations (version, applied_at) VALUES (3, NOW()) ON CONFLICT DO NOTHING;
       `);
     }
+    const v4 = await pool.query('SELECT version FROM schema_migrations WHERE version = 4');
+    if (v4.rows.length === 0) {
+      await pool.query(`
+        ALTER TABLE progress_snapshots ADD COLUMN IF NOT EXISTS beaten_hardcore INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE progress_snapshots ADD COLUMN IF NOT EXISTS beaten_casual INTEGER NOT NULL DEFAULT 0;
+        UPDATE progress_snapshots SET beaten_hardcore = beaten WHERE beaten_hardcore = 0 AND beaten_casual = 0;
+        INSERT INTO schema_migrations (version, applied_at) VALUES (4, NOW()) ON CONFLICT DO NOTHING;
+      `);
+    }
     this.migrated = true;
     return pool;
   }
@@ -567,7 +608,7 @@ class PostgresDatabase implements DurableDatabase {
     return {
       ulid: r.ulid,
       pinnedHomeUlid: r.pinned_home_ulid,
-      preferences: r.preferences_json,
+      preferences: sanitizeAccountPreferences(r.preferences_json),
       lastSeenAwardedAt: r.last_seen_awarded_at ? new Date(r.last_seen_awarded_at).toISOString() : null,
       createdAt: new Date(r.created_at).toISOString(),
       updatedAt: new Date(r.updated_at).toISOString(),
@@ -702,8 +743,9 @@ class PostgresDatabase implements DurableDatabase {
     await pool.query(
       `INSERT INTO progress_snapshots (
         ulid, snapshot_date, hardcore_points, casual_points, retro_points,
-        platinum, completed, gold, silver, sapphire, beaten, earned_hc, earned_all, captured_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        platinum, completed, gold, silver, sapphire, beaten, beaten_hardcore, beaten_casual,
+        earned_hc, earned_all, captured_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
       ON CONFLICT (ulid, snapshot_date) DO UPDATE SET
         hardcore_points = EXCLUDED.hardcore_points,
         casual_points = EXCLUDED.casual_points,
@@ -711,6 +753,8 @@ class PostgresDatabase implements DurableDatabase {
         platinum = EXCLUDED.platinum,
         sapphire = EXCLUDED.sapphire,
         beaten = EXCLUDED.beaten,
+        beaten_hardcore = EXCLUDED.beaten_hardcore,
+        beaten_casual = EXCLUDED.beaten_casual,
         earned_hc = EXCLUDED.earned_hc,
         earned_all = EXCLUDED.earned_all,
         captured_at = EXCLUDED.captured_at`,
@@ -725,7 +769,9 @@ class PostgresDatabase implements DurableDatabase {
         0,
         0,
         snapshot.sapphire,
-        snapshot.beaten,
+        snapshot.beatenHardcore + snapshot.beatenCasual,
+        snapshot.beatenHardcore,
+        snapshot.beatenCasual,
         snapshot.earnedHc,
         snapshot.earnedAll,
         snapshot.capturedAt,
@@ -746,7 +792,8 @@ class PostgresDatabase implements DurableDatabase {
       retroPoints: Number(r.retro_points),
       sapphire: Number(r.sapphire ?? 0),
       platinum: Number(r.platinum ?? 0),
-      beaten: Number(r.beaten ?? 0),
+      beatenHardcore: Number(r.beaten_hardcore ?? r.beaten ?? 0),
+      beatenCasual: Number(r.beaten_casual ?? 0),
       earnedHc: Number(r.earned_hc),
       earnedAll: Number(r.earned_all),
       capturedAt: new Date(r.captured_at).toISOString(),

@@ -5,10 +5,30 @@ import { StatsClient } from '@/components/stats/StatsClient';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Stats Room & Trophy Log',
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ handle: string }>;
+}) {
+  const { handle } = await params;
+  const decoded = decodeURIComponent(handle ?? '').trim();
+  const ogImg = isValidHandle(decoded) ? `/api/og/mosaic/${encodeURIComponent(decoded)}` : undefined;
+  return {
+    title: isValidHandle(decoded) ? `${decoded} · Stats` : 'Stats Room & Trophy Log',
+    robots: { index: false, follow: false },
+    openGraph: ogImg
+      ? {
+          images: [{ url: ogImg, width: 1200, height: 900 }],
+        }
+      : undefined,
+    twitter: ogImg
+      ? {
+          card: 'summary_large_image' as const,
+          images: [ogImg],
+        }
+      : undefined,
+  };
+}
 
 export default async function StatsPage({
   params,

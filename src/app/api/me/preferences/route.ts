@@ -11,36 +11,17 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-const PreferencesSchema = z.object({
-  defaultSort: z.enum(['recent', 'display-order', 'rarest', 'title', 'console']),
-  defaultView: z.enum(['grid', 'list']),
-  defaultGroup: z.enum(['none', 'console', 'year']),
-  defaultMode: z.enum(['all', 'hardcore', 'casual']),
-  achDefaultSort: z.enum(['default', 'unearned-first', 'rarest', 'points']),
+/**
+ * Only durable owner account preferences are persisted to the database.
+ * Filter/sort/group state stays strictly client-side and is never stored server-side.
+ * Highlighted achievements have been removed.
+ */
+const AccountPreferencesSchema = z.object({
   chimeEnabled: z.boolean(),
   showMasteryNumbers: z.boolean(),
   chasingGameIds: z.array(z.number().int().positive()).max(100),
   showcase: z.object({
     pinnedGameIds: z.array(z.number().int().positive()).max(APP_CONFIG.maxSharePins),
-    pinnedAchievements: z
-      .array(
-        z.object({
-          gameId: z.number().int().positive(),
-          achievementId: z.number().int().positive(),
-          title: z.string().max(120).optional(),
-          gameTitle: z.string().max(120).optional(),
-          badgeUrl: z.string().max(240).nullable().optional(),
-          note: z.string().max(APP_CONFIG.maxShowcaseNoteLen).optional(),
-        }),
-      )
-      .max(APP_CONFIG.maxSharePins),
-    equippedTitle: z
-      .object({
-        gameId: z.number().int().positive(),
-        achievementId: z.number().int().positive(),
-        label: z.string().min(1).max(120),
-      })
-      .nullable(),
     theme: z.enum(['vault', 'obsidian', 'brass', 'frost']),
   }),
 });
@@ -59,7 +40,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid CSRF token.' }, { status: 403, headers: privateNoStoreHeaders() });
   }
   const body = (await req.json().catch(() => null)) as { preferences?: unknown; lastSeenAwardedAt?: string | null } | null;
-  const parsed = PreferencesSchema.safeParse(body?.preferences);
+  const parsed = AccountPreferencesSchema.safeParse(body?.preferences);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid preferences payload.' }, { status: 400, headers: privateNoStoreHeaders() });
   }
@@ -67,15 +48,24 @@ export async function PATCH(req: NextRequest) {
   if (!account) {
     return NextResponse.json({ error: 'Account not found.' }, { status: 404, headers: privateNoStoreHeaders() });
   }
+  const cleaned = {
+    chimeEnabled: parsed.data.chimeEnabled,
+    showMasteryNumbers: parsed.data.showMasteryNumbers,
+    chasingGameIds: Array.from(new Set(parsed.data.chasingGameIds)),
+    showcase: {
+      pinnedGameIds: Array.from(new Set(parsed.data.showcase.pinnedGameIds)).slice(0, APP_CONFIG.maxSharePins),
+      theme: parsed.data.showcase.theme,
+    },
+  };
   const nowIso = new Date().toISOString();
   await db.upsertAccount({
     ...account,
-    preferences: parsed.data,
+    preferences: cleaned,
     lastSeenAwardedAt:
       typeof body?.lastSeenAwardedAt === 'string' && !Number.isNaN(Date.parse(body.lastSeenAwardedAt))
         ? body.lastSeenAwardedAt
         : account.lastSeenAwardedAt,
     updatedAt: nowIso,
   });
-  return NextResponse.json({ ok: true, preferences: parsed.data }, { headers: privateNoStoreHeaders() });
+  return NextResponse.json({ ok: true, preferences: cleaned }, { headers: privateNoStoreHeaders() });
 }

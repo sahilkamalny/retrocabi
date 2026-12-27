@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retrocabi-static-v3';
+const CACHE_NAME = 'retrocabi-static-v4';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -7,7 +7,8 @@ const PRECACHE_URLS = [
   '/trophies/bronze.webp',
   '/trophies/silver.webp',
   '/trophies/gold.webp',
-  '/trophies/beaten.webp',
+  '/trophies/beaten-casual.webp',
+  '/trophies/beaten-hardcore.webp',
   '/trophies/platinum.webp',
   '/trophies/sapphire.webp',
 ];

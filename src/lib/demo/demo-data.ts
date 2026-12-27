@@ -784,17 +784,6 @@ export function buildDemoProfileShelf(handle: string): ProfileShelfPayload {
       ? null
       : {
           pinnedGameIds: enrichedTrophies.slice(0, 3).map((t) => t.gameId),
-          pinnedAchievements: [
-            {
-              gameId: 1001,
-              achievementId: 100105,
-              title: 'Zero-Save Timekeeper',
-              gameTitle: 'Chrono Vault: Echoes of Time',
-              note: 'First no-save clear under 45 minutes.',
-              badgeUrl: null,
-            },
-          ],
-          equippedTitle: { gameId: 1001, achievementId: 100105, label: 'Zero-Save Timekeeper' },
           theme: 'vault',
         },
     fetchedAt: new Date().toISOString(),
@@ -856,9 +845,11 @@ export function buildDemoGameDetail(gameId: number): GameDetailPayload {
       ? 'sapphire'
       : seed.award === 'completed'
         ? 'platinum'
-        : seed.award === 'beaten-hardcore' || seed.award === 'beaten-softcore'
-          ? 'beaten'
-          : null;
+        : seed.award === 'beaten-hardcore'
+          ? 'beaten-hardcore'
+          : seed.award === 'beaten-softcore'
+            ? 'beaten-casual'
+            : null;
 
   const setUpdated =
     (seed.award === 'mastered' && seed.numAwardedHardcore < seed.maxPossible) ||
@@ -931,20 +922,26 @@ export function buildDemoGameDetail(gameId: number): GameDetailPayload {
 
 export function buildDemoStats(handle: string): StatsPayload {
   const shelf = buildDemoProfileShelf(handle);
-  const consoleAgg = new Map<string, { consoleName: string; count: number; sapphire: number; platinum: number; beaten: number }>();
-  const yearAgg = new Map<number, { year: number; count: number; sapphire: number; platinum: number; beaten: number }>();
+  const consoleAgg = new Map<string, { consoleName: string; count: number; sapphire: number; platinum: number; beatenHardcore: number; beatenCasual: number }>();
+  const yearAgg = new Map<number, { year: number; count: number; sapphire: number; platinum: number; beatenHardcore: number; beatenCasual: number }>();
 
   for (const t of shelf.trophies) {
     if (!t.trophyKind) continue;
-    const c = consoleAgg.get(t.consoleName) ?? { consoleName: t.consoleName, count: 0, sapphire: 0, platinum: 0, beaten: 0 };
+    const c = consoleAgg.get(t.consoleName) ?? { consoleName: t.consoleName, count: 0, sapphire: 0, platinum: 0, beatenHardcore: 0, beatenCasual: 0 };
     c.count += 1;
-    c[t.trophyKind] += 1;
+    if (t.trophyKind === 'sapphire') c.sapphire += 1;
+    else if (t.trophyKind === 'platinum') c.platinum += 1;
+    else if (t.trophyKind === 'beaten-hardcore') c.beatenHardcore += 1;
+    else if (t.trophyKind === 'beaten-casual') c.beatenCasual += 1;
     consoleAgg.set(t.consoleName, c);
 
     const yr = t.awardedAt ? new Date(t.awardedAt).getUTCFullYear() : 2026;
-    const y = yearAgg.get(yr) ?? { year: yr, count: 0, sapphire: 0, platinum: 0, beaten: 0 };
+    const y = yearAgg.get(yr) ?? { year: yr, count: 0, sapphire: 0, platinum: 0, beatenHardcore: 0, beatenCasual: 0 };
     y.count += 1;
-    y[t.trophyKind] += 1;
+    if (t.trophyKind === 'sapphire') y.sapphire += 1;
+    else if (t.trophyKind === 'platinum') y.platinum += 1;
+    else if (t.trophyKind === 'beaten-hardcore') y.beatenHardcore += 1;
+    else if (t.trophyKind === 'beaten-casual') y.beatenCasual += 1;
     yearAgg.set(yr, y);
   }
 

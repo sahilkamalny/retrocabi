@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Star, X } from 'lucide-react';
+import { ArrowRight, Pin, Star, X } from 'lucide-react';
 import type { ShelfTrophy } from '@/lib/domain/types';
 import { formatDurationCompact } from '@/lib/domain/rules';
 import { LazyTrophyStage } from '@/components/trophy3d/LazyTrophyStage';
@@ -12,7 +12,9 @@ interface FocusSheetProps {
   trophy: ShelfTrophy | null;
   handle: string;
   canManage: boolean; // True ONLY for the signed-in profile owner
+  isPinned: boolean;
   isChasing: boolean;
+  onTogglePin: (gameId: number) => void;
   onToggleChase: (gameId: number) => void;
   showMasteryNumber: boolean;
   onClose: () => void;
@@ -22,7 +24,9 @@ export function FocusSheet({
   trophy,
   handle,
   canManage,
+  isPinned,
   isChasing,
+  onTogglePin,
   onToggleChase,
   showMasteryNumber,
   onClose,
@@ -181,18 +185,32 @@ export function FocusSheet({
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
           {canManage && (
-            <button
-              type="button"
-              onClick={() => onToggleChase(trophy.gameId)}
-              aria-label={isChasing ? 'Remove from chasing' : 'Add to chasing'}
-              className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition ${
-                isChasing
-                  ? 'border-[#DCB65D]/50 text-[#DCB65D]'
-                  : 'border-white/[0.12] text-[#A4AAB4]'
-              }`}
-            >
-              <Star className={`h-4.5 w-4.5 ${isChasing ? 'fill-current' : ''}`} />
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => onTogglePin(trophy.gameId)}
+                aria-label={isPinned ? 'Unpin game' : 'Pin game'}
+                className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition ${
+                  isPinned
+                    ? 'border-[#9FB6DA]/50 text-[#F2F3F5]'
+                    : 'border-white/[0.12] text-[#A4AAB4]'
+                }`}
+              >
+                <Pin className="h-4.5 w-4.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleChase(trophy.gameId)}
+                aria-label={isChasing ? 'Remove from chasing' : 'Add to chasing'}
+                className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition ${
+                  isChasing
+                    ? 'border-[#DCB65D]/50 text-[#DCB65D]'
+                    : 'border-white/[0.12] text-[#A4AAB4]'
+                }`}
+              >
+                <Star className={`h-4.5 w-4.5 ${isChasing ? 'fill-current' : ''}`} />
+              </button>
+            </>
           )}
         </div>
       </div>

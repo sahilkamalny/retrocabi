@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInMemoryTestDatabase, DEFAULT_USER_PREFERENCES } from './database';
 
-describe('database v3 schema: snapshots and watchlist', () => {
+describe('database v4 schema: snapshots, watchlist, and account-only preferences', () => {
   it('stores daily progress snapshots idempotently and cascades deletion on opt-out', async () => {
     const db = createInMemoryTestDatabase();
     const owner = '01JTEST0000000000000OWNER1';
@@ -10,7 +10,7 @@ describe('database v3 schema: snapshots and watchlist', () => {
 
     await db.upsertAccount({
       ulid: owner,
-      pinnedHomeUlid: owner,
+      pinnedHomeUlid: null,
       preferences: DEFAULT_USER_PREFERENCES,
       lastSeenAwardedAt: null,
       createdAt: now,
@@ -24,7 +24,8 @@ describe('database v3 schema: snapshots and watchlist', () => {
       retroPoints: 2500,
       sapphire: 2,
       platinum: 1,
-      beaten: 4,
+      beatenHardcore: 3,
+      beatenCasual: 1,
       earnedHc: 50,
       earnedAll: 60,
       capturedAt: '2026-11-26T12:00:00.000Z',
@@ -38,7 +39,8 @@ describe('database v3 schema: snapshots and watchlist', () => {
       retroPoints: 2800,
       sapphire: 3,
       platinum: 1,
-      beaten: 4,
+      beatenHardcore: 4,
+      beatenCasual: 2,
       earnedHc: 60,
       earnedAll: 70,
       capturedAt: '2026-11-26T18:00:00.000Z',
@@ -48,6 +50,8 @@ describe('database v3 schema: snapshots and watchlist', () => {
     expect(snaps).toHaveLength(1);
     expect(snaps[0]?.hardcorePoints).toBe(1200);
     expect(snaps[0]?.sapphire).toBe(3);
+    expect(snaps[0]?.beatenHardcore).toBe(4);
+    expect(snaps[0]?.beatenCasual).toBe(2);
 
     await db.upsertWatchlistEntry(owner, {
       friendUlid: friend,

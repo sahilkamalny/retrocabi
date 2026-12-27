@@ -225,7 +225,7 @@ describe('shelf building, dedup, hidden & event filtering, set-updated', () => {
     expect(result.trophies[0]?.setUpdated).toBe(true);
     expect(result.trophies[0]?.masteryIndex).toBe(1);
     expect(result.trophies[0]?.imageIcon).toBe('https://media.retroachievements.org/Images/001.png');
-    expect(result.counts).toEqual({ sapphire: 1, platinum: 0, beaten: 0, total: 1 });
+    expect(result.counts).toEqual({ sapphire: 1, platinum: 0, beatenHardcore: 0, beatenCasual: 0, total: 1 });
     // All played visible games include awarded game 10 + started game 20, never hidden 777
     expect(result.allGames.map((g) => g.gameId).sort((a, b) => a - b)).toEqual([10, 20]);
     // Hidden game 777 must NEVER appear in trophies OR unfinished
@@ -242,7 +242,7 @@ describe('shelf building, dedup, hidden & event filtering, set-updated', () => {
       consoleId: 1,
       consoleName: 'NES',
       imageIcon: null,
-      trophyKind: 'beaten' as const,
+      trophyKind: 'beaten-hardcore' as const,
       apiAwardKind: 'beaten-hardcore' as const,
       mode: 'hardcore' as const,
       trophyLabel: 'Beaten · Hardcore',
@@ -266,7 +266,7 @@ describe('shelf building, dedup, hidden & event filtering, set-updated', () => {
 
 describe('level, milestones, streaks, achievements & completion totals', () => {
   it('computes shelf level and milestones cleanly', () => {
-    const lvl = computeShelfLevel(12000, { sapphire: 10, platinum: 2, beaten: 6, total: 18 }, 5);
+    const lvl = computeShelfLevel(12000, { sapphire: 10, platinum: 2, beatenHardcore: 5, beatenCasual: 1, total: 18 }, 5);
     expect(lvl.level).toBeGreaterThan(10);
     expect(lvl.formulaLabel).toContain('hardcorePoints');
 
@@ -389,7 +389,8 @@ describe('progress snapshots & player compare', () => {
         retroPoints: 2000,
         sapphire: 2,
         platinum: 1,
-        beaten: 1,
+        beatenHardcore: 1,
+        beatenCasual: 0,
         earnedHc: 50,
         earnedAll: 50,
         capturedAt: '2026-12-26T00:00:00Z',
@@ -405,7 +406,8 @@ describe('progress snapshots & player compare', () => {
         retroPoints: 3000,
         sapphire: 4,
         platinum: 1,
-        beaten: 2,
+        beatenHardcore: 2,
+        beatenCasual: 1,
         earnedHc: 78,
         earnedAll: 80,
         capturedAt: '2026-12-26T00:00:00Z',
@@ -417,7 +419,8 @@ describe('progress snapshots & player compare', () => {
         retroPoints: 2100,
         sapphire: 2,
         platinum: 1,
-        beaten: 1,
+        beatenHardcore: 1,
+        beatenCasual: 0,
         earnedHc: 50,
         earnedAll: 52,
         capturedAt: '2026-11-26T00:00:00Z',
@@ -425,9 +428,10 @@ describe('progress snapshots & player compare', () => {
     ]);
     expect(pair.delta?.daysSpan).toBe(30);
     expect(pair.delta?.sapphire).toBe(2);
-    expect(pair.delta?.beaten).toBe(1);
+    expect(pair.delta?.beatenHardcore).toBe(1);
+    expect(pair.delta?.beatenCasual).toBe(1);
     expect(pair.delta?.hardcorePoints).toBe(340);
-    expect(pair.delta?.totalTrophies).toBe(3);
+    expect(pair.delta?.totalTrophies).toBe(4);
   });
 
   it('compares two demo shelves honestly with shared and unique Platinums', () => {

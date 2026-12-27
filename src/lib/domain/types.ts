@@ -12,7 +12,8 @@ export type MasteryTrophyKind =
 
 export type TrophyKind =
   | MasteryTrophyKind
-  | 'beaten'; // Game beaten (gold star emblem — casual or hardcore)
+  | 'beaten-hardcore' // Game beaten in Hardcore (floating 3D gold star)
+  | 'beaten-casual'; // Game beaten in Casual (floating 3D silver star)
 
 export type AchievementTier = 'bronze' | 'silver' | 'gold';
 
@@ -97,7 +98,8 @@ export interface MasteryRarity {
 export interface TrophyCounts {
   sapphire: number; // 100% Hardcore
   platinum: number; // 100% Casual
-  beaten: number; // Beaten (gold star — casual or hardcore)
+  beatenHardcore: number; // Beaten Hardcore (gold star)
+  beatenCasual: number; // Beaten Casual (silver star)
   total: number;
 }
 
@@ -260,8 +262,8 @@ export interface StatsPayload {
   hardcoreSharePct: number;
   longestStreakDays: number;
   currentStreakDays: number;
-  byConsole: Array<{ consoleName: string; count: number; sapphire: number; platinum: number; beaten: number }>;
-  byYear: Array<{ year: number; count: number; sapphire: number; platinum: number; beaten: number }>;
+  byConsole: Array<{ consoleName: string; count: number; sapphire: number; platinum: number; beatenHardcore: number; beatenCasual: number }>;
+  byYear: Array<{ year: number; count: number; sapphire: number; platinum: number; beatenHardcore: number; beatenCasual: number }>;
   activityDays: Array<{ date: string; count: number }>;
   hardestUnlocks: UnlockLogEntry[];
   trophyLog: UnlockLogEntry[];
@@ -270,19 +272,8 @@ export interface StatsPayload {
 
 export type ShelfTheme = 'vault' | 'obsidian' | 'brass' | 'frost';
 
-export interface PinnedAchievementItem {
-  gameId: number;
-  achievementId: number;
-  title?: string;
-  gameTitle?: string;
-  badgeUrl?: string | null;
-  note?: string;
-}
-
 export interface OwnerShowcase {
   pinnedGameIds: number[];
-  pinnedAchievements: PinnedAchievementItem[];
-  equippedTitle: { gameId: number; achievementId: number; label: string } | null;
   theme: ShelfTheme;
 }
 
@@ -293,7 +284,8 @@ export interface ProgressSnapshot {
   retroPoints: number;
   sapphire: number;
   platinum: number;
-  beaten: number;
+  beatenHardcore: number;
+  beatenCasual: number;
   earnedHc: number;
   earnedAll: number;
   capturedAt: string;
@@ -308,7 +300,8 @@ export interface ProgressDelta {
   retroPoints: number;
   sapphire: number;
   platinum: number;
-  beaten: number;
+  beatenHardcore: number;
+  beatenCasual: number;
   totalTrophies: number;
   earnedHc: number;
 }
@@ -359,14 +352,18 @@ export interface ComparePayload {
   bUniqueMasteries: ShelfTrophy[];
 }
 
-export interface UserPreferences {
-  defaultSort: 'recent' | 'display-order' | 'rarest' | 'title' | 'console';
-  defaultView: 'grid' | 'list';
-  defaultGroup: 'none' | 'console' | 'year';
-  defaultMode: 'all' | 'hardcore' | 'casual';
-  achDefaultSort: 'default' | 'unearned-first' | 'rarest' | 'points';
+/** Account-persisted owner preferences (filter/sort/group state is intentionally NOT persisted to DB). */
+export interface AccountPreferences {
   chimeEnabled: boolean;
   showMasteryNumbers: boolean;
   chasingGameIds: number[];
   showcase: OwnerShowcase;
+}
+
+export interface UserPreferences extends AccountPreferences {
+  defaultSort: 'display-order' | 'recent' | 'title' | 'console';
+  defaultView: 'grid' | 'list';
+  defaultGroup: 'console' | 'year' | 'none';
+  defaultMode: 'all' | 'hardcore' | 'casual';
+  achDefaultSort: 'default' | 'locked-first' | 'rarest' | 'points';
 }

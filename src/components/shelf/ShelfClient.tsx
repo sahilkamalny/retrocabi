@@ -28,7 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
-  PinnedAchievementItem,
+  AccountPreferences,
   ProfileShelfPayload,
   ProgressDelta,
   ShelfTheme,
@@ -37,11 +37,12 @@ import type {
 } from '@/lib/domain/types';
 import { computePercent, formatDurationCompact, sortByDisplayOrder } from '@/lib/domain/rules';
 import {
-  getGuestPreferences,
   getLastSeenAwardedAt,
+  getLocalAppearancePrefs,
   GUEST_DEFAULT_PREFS,
-  saveGuestPreferences,
+  saveLocalAppearancePrefs,
   setLastSeenAwardedAt,
+  toAccountPreferences,
 } from '@/lib/client/storage';
 import { playTrophyChime } from '@/lib/client/chime';
 import { useGamepadNav } from '@/lib/client/useGamepadNav';
@@ -52,13 +53,13 @@ import { Footer } from '@/components/ui/Footer';
 import { LocalTime } from '@/components/ui/LocalTime';
 import { ShelfLedge } from '@/components/ui/ShelfLedge';
 import { GameCoverTile, shortConsoleName } from '@/components/ui/GameCoverTile';
-import { GoldStarIcon, TrophyKindChip } from '@/components/ui/TrophyBadgeIcon';
+import { GoldStarIcon, SilverStarIcon } from '@/components/ui/TrophyBadgeIcon';
 import { useAnnounce } from '@/components/ui/LiveAnnouncer';
 import { LazyTrophyStage } from '@/components/trophy3d/LazyTrophyStage';
 import { FocusSheet } from './FocusSheet';
 
 type ShelfTab = 'all' | 'mastered' | 'incomplete' | 'chasing' | 'progress';
-type TrophyFilterKind = 'all' | 'sapphire' | 'platinum' | 'beaten';
+type TrophyFilterKind = 'all' | 'beaten-casual' | 'beaten-hardcore' | 'platinum' | 'sapphire';
 const GAMES_PER_PAGE = 24;
 const FOCUS_RESTORE_KEY = 'retrocabi:last-focus:';
 
@@ -76,43 +77,59 @@ interface ShelfClientProps {
   signInEnabled: boolean;
 }
 
+interface FilterState {
+  sort: UserPreferences['defaultSort'];
+  mode: UserPreferences['defaultMode'];
+  group: UserPreferences['defaultGroup'];
+  consoleId: string;
+  recentOnly: boolean;
+}
+
+const DEFAULT_FILTERS: FilterState = {
+  sort: 'display-order',
+  mode: 'all',
+  group: 'console',
+  consoleId: 'all',
+  recentOnly: false,
+};
+
 /**
  * Dual-ring RetroAchievements-style circular progress indicator:
  * - Track: subtle hairline
- * - Base arc (casual/all earned): crisp white (#E5E7EB)
+ * - Base arc (all earned = casual + hardcore): crisp white (#E5E7EB)
  * - Overlaid arc (hardcore earned): RA warm amber-orange (#F5A623)
- * - Center %: orange if hcPct > 0 && hcPct >= casualPct, white if casualPct > 0, muted at 0%
+ * - Center text:
+ *   - If both casual-only and hardcore unlocks exist -> "5% | 12%" (white | orange)
+ *   - If pure hardcore -> "12%" (orange)
+ *   - If pure casual -> "12%" (white)
+ *   - If 0% -> "0%" (muted)
  */
 function DualProgressRing({
-  casualPct,
-  hardcorePct,
-  size = 50,
-  stroke = 2.75,
+  numAwarded,
+  numAwardedHardcore,
+  maxPossible,
 }: {
-  casualPct: number;
-  hardcorePct: number;
-  size?: number;
-  stroke?: number;
+  numAwarded: number;
+  numAwardedHardcore: number;
+  maxPossible: number;
 }) {
+  const casualOnly = Math.max(0, numAwarded - numAwardedHardcore);
+  const totalPct = maxPossible > 0 ? Math.min(100, (numAwarded / maxPossible) * 100) : 0;
+  const hcPct = maxPossible > 0 ? Math.min(100, (numAwardedHardcore / maxPossible) * 100) : 0;
+  const casualOnlyPct = maxPossible > 0 ? Math.min(100, (casualOnly / maxPossible) * 100) : 0;
+  const hasMixed = casualOnlyPct > 0 && hcPct > 0;
+  const size = hasMixed ? 62 : 50;
+  const stroke = 2.75;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const clampedCasual = Math.max(0, Math.min(100, casualPct));
-  const clampedHc = Math.max(0, Math.min(100, hardcorePct));
-  const casualDash = c * (1 - clampedCasual / 100);
-  const hcDash = c * (1 - clampedHc / 100);
-  const isHcDominant = clampedHc > 0 && clampedHc >= clampedCasual;
-  const displayPct = Math.round(isHcDominant ? clampedHc : clampedCasual);
-  const textColor = isHcDominant
-    ? 'text-[#F5A623]'
-    : clampedCasual > 0
-      ? 'text-[#F2F3F5]'
-      : 'text-[#838A96]';
+  const totalDash = c * (1 - totalPct / 100);
+  const hcDash = c * (1 - hcPct / 100);
 
   return (
     <div className="relative flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={stroke} />
-        {clampedCasual > 0 && (
+        {totalPct > 0 && (
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -122,10 +139,10 @@ function DualProgressRing({
             strokeWidth={stroke}
             strokeLinecap="round"
             strokeDasharray={c}
-            strokeDashoffset={casualDash}
+            strokeDashoffset={totalDash}
           />
         )}
-        {clampedHc > 0 && (
+        {hcPct > 0 && (
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -139,9 +156,25 @@ function DualProgressRing({
           />
         )}
       </svg>
-      <span className={`absolute font-mono text-[10px] font-semibold tabular-nums ${textColor}`}>
-        {displayPct}%
-      </span>
+      {hasMixed ? (
+        <span className="absolute flex items-center justify-center font-mono text-[8.5px] font-semibold leading-none tracking-tight tabular-nums">
+          <span className="text-[#F2F3F5]">{Math.round(casualOnlyPct)}%</span>
+          <span className="mx-0.5 text-[#838A96]">|</span>
+          <span className="text-[#F5A623]">{Math.round(hcPct)}%</span>
+        </span>
+      ) : hcPct > 0 ? (
+        <span className="absolute font-mono text-[10px] font-semibold text-[#F5A623] tabular-nums">
+          {Math.round(hcPct)}%
+        </span>
+      ) : totalPct > 0 ? (
+        <span className="absolute font-mono text-[10px] font-semibold text-[#F2F3F5] tabular-nums">
+          {Math.round(totalPct)}%
+        </span>
+      ) : (
+        <span className="absolute font-mono text-[10px] font-semibold text-[#838A96] tabular-nums">
+          0%
+        </span>
+      )}
     </div>
   );
 }
@@ -158,10 +191,30 @@ function getDisplayTrophyLabel(t: ShelfTrophy): string {
   return t.trophyLabel;
 }
 
+function getCompactAccoladeText(t: ShelfTrophy): { label: string; color: string } {
+  if (t.trophyKind === 'sapphire') return { label: 'Sapphire', color: 'text-[#5499F0]' };
+  if (t.trophyKind === 'platinum') return { label: 'Platinum', color: 'text-[#E8F1FF]' };
+  if (t.trophyKind === 'beaten-hardcore') return { label: 'Hardcore', color: 'text-[#DCB65D]' };
+  if (t.trophyKind === 'beaten-casual') return { label: 'Casual', color: 'text-[#BAC3CF]' };
+  if (t.highestEarnedTier === 'gold') return { label: 'Gold tier', color: 'text-[#DCB65D]' };
+  if (t.highestEarnedTier === 'silver') return { label: 'Silver tier', color: 'text-[#BAC3CF]' };
+  if (t.highestEarnedTier === 'bronze') return { label: 'Bronze tier', color: 'text-[#BE8357]' };
+  return { label: 'Played', color: 'text-[#838A96]' };
+}
+
 function getMonogram(username: string): string {
   const caps = username.match(/[A-Z]/g);
   if (caps && caps.length >= 2) return `${caps[0]}${caps[1]}`;
   return username.slice(0, 2).toUpperCase();
+}
+
+function getGroupKey(t: ShelfTrophy, group: UserPreferences['defaultGroup']): string {
+  if (group === 'console') return t.consoleName;
+  if (group === 'year') {
+    const dt = t.awardedAt ?? t.mostRecentAwardedDate;
+    return dt ? String(new Date(dt).getUTCFullYear()) : 'In progress';
+  }
+  return '';
 }
 
 export function ShelfClient({
@@ -175,18 +228,25 @@ export function ShelfClient({
   const { profile } = initialData;
 
   const [trophies, setTrophies] = useState<ShelfTrophy[]>(initialData.allGames);
+  const trophiesRef = useRef<ShelfTrophy[]>(initialData.allGames);
+  useEffect(() => {
+    trophiesRef.current = trophies;
+  }, [trophies]);
+
   const [page, setPage] = useState(1);
   const [rankInfo, setRankInfo] = useState<{ rank: number | null; totalRanked: number | null }>({
     rank: profile.rank,
     totalRanked: profile.totalRanked,
   });
-  // Deterministic default on SSR to avoid hydration mismatches
+
+  // Account-synced visual/owner preferences (NO filter/sort/group state is persisted to DB!)
   const [prefs, setPrefs] = useState<UserPreferences>(GUEST_DEFAULT_PREFS);
+  // Session-only filter state (defaults: RA display order + Grouped by Console!)
+  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
+  const [draftFilters, setDraftFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [tab, setTab] = useState<ShelfTab>(initialData.trophies.length === 0 ? 'progress' : 'all');
   const [searchTerm, setSearchTerm] = useState('');
   const [kindFilter, setKindFilter] = useState<TrophyFilterKind>('all');
-  const [consoleFilter, setConsoleFilter] = useState<string>('all');
-  const [recentlyActiveOnly, setRecentlyActiveOnly] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [headerSearch, setHeaderSearch] = useState('');
@@ -210,9 +270,12 @@ export function ShelfClient({
   const [nowMs, setNowMs] = useState(0);
   const [scrollMargin, setScrollMargin] = useState(0);
   const [isDesktop, setIsDesktop] = useState(true);
+  const [localThemeTouched, setLocalThemeTouched] = useState(false);
 
   const enrichedRef = useRef<Set<number>>(new Set());
-  const boxArtQueuedRef = useRef<Set<number>>(new Set());
+  const doneArtRef = useRef<Set<number>>(new Set());
+  const doneTierRef = useRef<Set<number>>(new Set());
+  const inFlightEnrichRef = useRef<Set<number>>(new Set());
   const lastFocusedTriggerRef = useRef<HTMLElement | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -228,7 +291,17 @@ export function ShelfClient({
   useEffect(() => {
     const hydrateTimer = window.setTimeout(() => {
       setNowMs(Date.now());
-      setPrefs(getGuestPreferences());
+      const localApp = getLocalAppearancePrefs();
+      setPrefs((prev) => ({
+        ...prev,
+        defaultView: localApp.defaultView,
+        chimeEnabled: localApp.chimeEnabled,
+        showMasteryNumbers: localApp.showMasteryNumbers,
+        showcase: {
+          ...prev.showcase,
+          theme: localApp.theme,
+        },
+      }));
 
       const latest = initialData.trophies.reduce<string | null>(
         (max, t) => (!max || (t.awardedAt ?? '') > max ? t.awardedAt : max),
@@ -248,22 +321,22 @@ export function ShelfClient({
     if (signInEnabled && document.cookie.split(';').some((c) => c.trim() === 'rc_signed_in=1')) {
       fetch('/api/me', { credentials: 'same-origin' })
         .then((r) => (r.ok ? r.json() : null))
-        .then((me: { ulid?: string; csrfToken?: string; preferences?: UserPreferences } | null) => {
+        .then((me: { ulid?: string; csrfToken?: string; preferences?: Partial<AccountPreferences> } | null) => {
           if (me?.ulid) {
             setSignedInUser(me.ulid);
             if (me.csrfToken) setCsrfToken(me.csrfToken);
             const isOwner = me.ulid.toUpperCase() === profile.ulid.toUpperCase();
             if (me.preferences && isOwner) {
-              setPrefs({
-                ...GUEST_DEFAULT_PREFS,
-                ...me.preferences,
-                chasingGameIds: Array.from(new Set(me.preferences.chasingGameIds ?? [])),
+              setPrefs((prev) => ({
+                ...prev,
+                chimeEnabled: Boolean(me.preferences!.chimeEnabled),
+                showMasteryNumbers: me.preferences!.showMasteryNumbers !== false,
+                chasingGameIds: Array.from(new Set(me.preferences!.chasingGameIds ?? [])),
                 showcase: {
-                  ...GUEST_DEFAULT_PREFS.showcase,
-                  ...(me.preferences.showcase ?? {}),
-                  pinnedGameIds: Array.from(new Set(me.preferences.showcase?.pinnedGameIds ?? [])),
+                  pinnedGameIds: Array.from(new Set(me.preferences!.showcase?.pinnedGameIds ?? [])),
+                  theme: me.preferences!.showcase?.theme ?? prev.showcase.theme,
                 },
-              });
+              }));
             }
             if (isOwner && me.csrfToken && !profile.isDemo) {
               fetch('/api/me/snapshots', {
@@ -307,7 +380,6 @@ export function ShelfClient({
     return () => ctrl.abort();
   }, [profile.isDemo, profile.rank, profile.ulid]);
 
-  // Dismiss tooltip on scroll so it never drifts away from its tile
   useEffect(() => {
     if (!hoveredTooltip) return;
     const clear = () => setHoveredTooltip(null);
@@ -315,27 +387,45 @@ export function ShelfClient({
     return () => window.removeEventListener('scroll', clear);
   }, [hoveredTooltip]);
 
-  // Pure state updater — never call announce() inside setPrefs!
+  // Persist account-level items (theme/chime/mastery#/chasing/pins) to DB ONLY for signed-in owner.
+  // Filter/sort/group preferences are NEVER persisted to the database!
   const updatePrefs = useCallback(
     (updater: (prev: UserPreferences) => UserPreferences) => {
       setPrefs((prev) => {
         const next = updater(prev);
-        saveGuestPreferences(next);
-        if (signedInUser && csrfToken) {
+        saveLocalAppearancePrefs({
+          theme: next.showcase.theme,
+          chimeEnabled: next.chimeEnabled,
+          showMasteryNumbers: next.showMasteryNumbers,
+          defaultView: next.defaultView,
+        });
+        if (signedInUser && csrfToken && signedInUser.toUpperCase() === profile.ulid.toUpperCase()) {
           fetch('/api/me/preferences', {
             method: 'PATCH',
             headers: {
               'Content-Type': 'application/json',
               'x-csrf-token': csrfToken,
             },
-            body: JSON.stringify({ preferences: next }),
+            body: JSON.stringify({ preferences: toAccountPreferences(next) }),
           }).catch(() => {});
         }
         return next;
       });
     },
-    [csrfToken, signedInUser],
+    [csrfToken, profile.ulid, signedInUser],
   );
+
+  const openFilterModal = () => {
+    setDraftFilters(filters);
+    setFilterOpen(true);
+  };
+
+  const applyDraftFilters = () => {
+    setFilters(draftFilters);
+    setPage(1);
+    setFilterOpen(false);
+    announce('Filters updated.');
+  };
 
   const allGamesById = useMemo(() => {
     const map = new Map<number, ShelfTrophy>();
@@ -343,7 +433,6 @@ export function ShelfClient({
     return map;
   }, [trophies]);
 
-  // Strictly deduplicated list of owned games the owner is chasing (ZERO duplicates, ZERO non-owned ghosts)
   const ownedChasingIds = useMemo(
     () => Array.from(new Set(prefs.chasingGameIds)).filter((id) => allGamesById.has(id)),
     [allGamesById, prefs.chasingGameIds],
@@ -351,7 +440,6 @@ export function ShelfClient({
 
   const effectiveTab: ShelfTab = tab === 'chasing' && !isProfileOwner ? 'all' : tab;
 
-  // Mastered includes Sapphire, Platinum, AND Beaten (Gold Star)!
   const masteredCount = useMemo(
     () => trophies.filter((t) => t.trophyKind !== null).length,
     [trophies],
@@ -361,7 +449,7 @@ export function ShelfClient({
     [trophies],
   );
 
-  // Progress tab: ALL played games with maxPossible > 0, sorted highest -> lowest completion %
+  // Progress tab: ALL played games with maxPossible > 0, sorted highest -> lowest %
   const progressGames = useMemo(() => {
     const list = trophies
       .filter((t) => t.maxPossible > 0)
@@ -398,9 +486,9 @@ export function ShelfClient({
       if (effectiveTab === 'mastered' && t.trophyKind === null) return false;
       if (effectiveTab === 'incomplete' && t.trophyKind !== null) return false;
       if (kindFilter !== 'all' && t.trophyKind !== kindFilter) return false;
-      if (prefs.defaultMode !== 'all' && t.mode !== prefs.defaultMode) return false;
-      if (consoleFilter !== 'all' && String(t.consoleId) !== consoleFilter) return false;
-      if (recentlyActiveOnly && ninetyDaysAgo > 0) {
+      if (filters.mode !== 'all' && t.mode !== filters.mode) return false;
+      if (filters.consoleId !== 'all' && String(t.consoleId) !== filters.consoleId) return false;
+      if (filters.recentOnly && ninetyDaysAgo > 0) {
         const ms = Date.parse(t.mostRecentAwardedDate ?? t.awardedAt ?? '');
         if (!Number.isFinite(ms) || ms < ninetyDaysAgo) return false;
       }
@@ -412,19 +500,13 @@ export function ShelfClient({
     });
 
     const sorted = [...list];
-    switch (prefs.defaultSort) {
-      case 'display-order':
-        sorted.sort(sortByDisplayOrder);
-        break;
-      case 'rarest':
-        sorted.sort((a, b) => {
-          const aPct = a.rarity?.hardcoreMasteryPct ?? 999;
-          const bPct = b.rarity?.hardcoreMasteryPct ?? 999;
-          if (aPct !== bPct) return aPct - bPct;
-          const aProg = a.maxPossible > 0 ? a.numAwardedHardcore / a.maxPossible : 0;
-          const bProg = b.maxPossible > 0 ? b.numAwardedHardcore / b.maxPossible : 0;
-          return aProg - bProg || a.title.localeCompare(b.title);
-        });
+    switch (filters.sort) {
+      case 'recent':
+        sorted.sort(
+          (a, b) =>
+            (b.awardedAt ?? b.mostRecentAwardedDate ?? '').localeCompare(a.awardedAt ?? a.mostRecentAwardedDate ?? '') ||
+            a.title.localeCompare(b.title),
+        );
         break;
       case 'title':
         sorted.sort((a, b) => a.title.localeCompare(b.title));
@@ -433,21 +515,60 @@ export function ShelfClient({
         sorted.sort((a, b) => a.consoleName.localeCompare(b.consoleName) || a.title.localeCompare(b.title));
         break;
       default:
-        sorted.sort(
-          (a, b) =>
-            (b.awardedAt ?? b.mostRecentAwardedDate ?? '').localeCompare(a.awardedAt ?? a.mostRecentAwardedDate ?? '') ||
-            a.title.localeCompare(b.title),
-        );
+        sorted.sort(sortByDisplayOrder);
     }
     return sorted;
-  }, [consoleFilter, effectiveTab, kindFilter, nowMs, prefs.defaultMode, prefs.defaultSort, recentlyActiveOnly, searchTerm, trophies]);
+  }, [effectiveTab, filters.consoleId, filters.mode, filters.recentOnly, filters.sort, kindFilter, nowMs, searchTerm, trophies]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredTrophies.length / GAMES_PER_PAGE));
+  // Smart pagination:
+  // - When group === 'none': flat 24 games/page
+  // - When group === 'console' or 'year': pack WHOLE complete groups per page so no section splits across pages!
+  const filterGroup = filters.group;
+  const groupedPages = useMemo<ShelfTrophy[][]>(() => {
+    if (filteredTrophies.length === 0) return [[]];
+    if (filterGroup === 'none') {
+      const out: ShelfTrophy[][] = [];
+      for (let i = 0; i < filteredTrophies.length; i += GAMES_PER_PAGE) {
+        out.push(filteredTrophies.slice(i, i + GAMES_PER_PAGE));
+      }
+      return out;
+    }
+
+    const bucketMap = new Map<string, ShelfTrophy[]>();
+    for (const t of filteredTrophies) {
+      const key = getGroupKey(t, filterGroup);
+      const arr = bucketMap.get(key) ?? [];
+      arr.push(t);
+      bucketMap.set(key, arr);
+    }
+    const orderedKeys = [...bucketMap.keys()].sort((a, b) =>
+      filterGroup === 'year' ? b.localeCompare(a) : a.localeCompare(b),
+    );
+
+    const pages: ShelfTrophy[][] = [];
+    let current: ShelfTrophy[] = [];
+    for (const k of orderedKeys) {
+      const bucket = bucketMap.get(k) ?? [];
+      if (current.length > 0 && current.length + bucket.length > GAMES_PER_PAGE) {
+        pages.push(current);
+        current = [];
+      }
+      current = [...current, ...bucket];
+      if (bucket.length >= GAMES_PER_PAGE) {
+        pages.push(current);
+        current = [];
+      }
+    }
+    if (current.length > 0) pages.push(current);
+    return pages.length > 0 ? pages : [[]];
+  }, [filteredTrophies, filterGroup]);
+
+  const totalPages = groupedPages.length;
   const safePage = Math.min(page, totalPages);
-  const pagedTrophies = useMemo(() => {
-    const start = (safePage - 1) * GAMES_PER_PAGE;
-    return filteredTrophies.slice(start, start + GAMES_PER_PAGE);
-  }, [filteredTrophies, safePage]);
+  const pagedTrophies = useMemo(
+    () => groupedPages[safePage - 1] ?? [],
+    [groupedPages, safePage],
+  );
 
   const indexByGameId = useMemo(() => {
     const map = new Map<number, number>();
@@ -465,15 +586,10 @@ export function ShelfClient({
     return initialData.ownerShowcase?.pinnedGameIds ?? [];
   }, [initialData.ownerShowcase, isProfileOwner, prefs.showcase.pinnedGameIds, previewPinGameIds]);
 
-  const showcaseAchievements = useMemo<PinnedAchievementItem[]>(() => {
-    if (isProfileOwner) return prefs.showcase.pinnedAchievements;
-    return initialData.ownerShowcase?.pinnedAchievements ?? [];
-  }, [initialData.ownerShowcase, isProfileOwner, prefs.showcase.pinnedAchievements]);
-
-  const activeTheme: ShelfTheme =
-    isProfileOwner || profile.isDemo || !initialData.ownerShowcase?.theme
-      ? prefs.showcase.theme
-      : initialData.ownerShowcase.theme;
+  // Guest/non-owner visitors can ALWAYS preview shelf appearance immediately in their browser!
+  const activeTheme: ShelfTheme = localThemeTouched || isProfileOwner || profile.isDemo || !initialData.ownerShowcase?.theme
+    ? prefs.showcase.theme
+    : initialData.ownerShowcase.theme;
 
   const showcaseTrophies = useMemo(() => {
     return showcaseIds
@@ -497,7 +613,7 @@ export function ShelfClient({
     [allGamesById, sheetGameId],
   );
 
-  // Debounced (260ms) lazy enrichment for hovered tile (rarity + median time)
+  // Debounced lazy enrichment for hovered tile (rarity + median time)
   useEffect(() => {
     if (!hoveredTrophy || profile.isDemo || enrichedRef.current.has(hoveredTrophy.gameId)) return;
     const ctrl = new AbortController();
@@ -532,7 +648,7 @@ export function ShelfClient({
     };
   }, [hoveredTrophy, profile.isDemo]);
 
-  // Full-width gallery columns: 4 desktop, 3 tablet, 2 mobile!
+  // Full-width gallery columns: 4 desktop, 3 tablet, 2 mobile
   const [cols, setCols] = useState(4);
   useEffect(() => {
     const updateCols = () => {
@@ -546,9 +662,8 @@ export function ShelfClient({
     return () => window.removeEventListener('resize', updateCols);
   }, [prefs.defaultView]);
 
-  const defaultGroup = prefs.defaultGroup;
   const rows = useMemo(() => {
-    if (defaultGroup === 'none') {
+    if (filterGroup === 'none') {
       const out: Array<{ type: 'row'; items: ShelfTrophy[]; key: string }> = [];
       for (let i = 0; i < pagedTrophies.length; i += cols) {
         const slice = pagedTrophies.slice(i, i + cols);
@@ -559,19 +674,14 @@ export function ShelfClient({
 
     const groups = new Map<string, ShelfTrophy[]>();
     for (const t of pagedTrophies) {
-      const gKey =
-        defaultGroup === 'console'
-          ? t.consoleName
-          : (t.awardedAt ?? t.mostRecentAwardedDate)
-            ? String(new Date((t.awardedAt ?? t.mostRecentAwardedDate)!).getUTCFullYear())
-            : 'In progress';
+      const gKey = getGroupKey(t, filterGroup);
       const arr = groups.get(gKey) ?? [];
       arr.push(t);
       groups.set(gKey, arr);
     }
 
     const sortedKeys = [...groups.keys()].sort((a, b) =>
-      defaultGroup === 'year' ? b.localeCompare(a) : a.localeCompare(b),
+      filterGroup === 'year' ? b.localeCompare(a) : a.localeCompare(b),
     );
     const out: Array<
       | { type: 'header'; label: string; count: number; key: string }
@@ -586,7 +696,7 @@ export function ShelfClient({
       }
     }
     return out;
-  }, [cols, pagedTrophies, defaultGroup]);
+  }, [cols, filterGroup, pagedTrophies]);
 
   useEffect(() => {
     const measure = () => {
@@ -600,7 +710,7 @@ export function ShelfClient({
       window.removeEventListener('resize', measure);
       observer?.disconnect();
     };
-  }, [effectiveTab, showcaseTrophies.length, newAwardsCeremony.length]);
+  }, [effectiveTab, showcaseTrophies.length, newAwardsCeremony.length, safePage]);
 
   const virtualizer = useWindowVirtualizer({
     count: rows.length,
@@ -614,7 +724,8 @@ export function ShelfClient({
     scrollMargin,
   });
 
-  // Load real RA box art + highestEarnedTier (for non-awarded started games with numAwarded > 0)
+  // FIXED: Reliable enrichment queue for ALL visible games on the current page.
+  // Reads from trophiesRef so resolving one response NEVER aborts sibling in-flight fetches!
   const visibleRowIds = virtualizer
     .getVirtualItems()
     .flatMap((v) => {
@@ -625,75 +736,79 @@ export function ShelfClient({
 
   useEffect(() => {
     if (profile.isDemo || !visibleRowIds) return;
-    if (boxArtQueuedRef.current.size >= 48) return;
-    const ids = visibleRowIds
-      .split(',')
-      .map(Number)
-      .filter((id) => Number.isFinite(id) && id > 0 && !boxArtQueuedRef.current.has(id));
-    if (ids.length === 0) return;
+    const ids = Array.from(new Set(visibleRowIds.split(',').map(Number).filter((id) => Number.isFinite(id) && id > 0)));
+    const snapshotMap = new Map(trophiesRef.current.map((t) => [t.gameId, t]));
 
-    const queue = ids
-      .map((id) => allGamesById.get(id))
-      .filter((item): item is ShelfTrophy => {
-        if (!item) return false;
-        const needsArt = !item.boxArtUrl;
-        const needsTier = !item.trophyKind && item.numAwarded > 0 && item.highestEarnedTier === undefined;
-        return needsArt || needsTier;
-      })
-      .slice(0, 12);
+    const queue = ids.filter((id) => {
+      if (inFlightEnrichRef.current.has(id)) return false;
+      const item = snapshotMap.get(id);
+      if (!item) return false;
+      const needsArt = !item.boxArtUrl && !doneArtRef.current.has(id);
+      const needsTier = !item.trophyKind && item.numAwarded > 0 && item.highestEarnedTier === undefined && !doneTierRef.current.has(id);
+      return needsArt || needsTier;
+    });
+
     if (queue.length === 0) return;
 
-    const ctrl = new AbortController();
-    let active = true;
-    queue.forEach((item) => boxArtQueuedRef.current.add(item.gameId));
+    let cancelled = false;
+    const worker = async () => {
+      while (!cancelled && queue.length > 0) {
+        const gameId = queue.shift();
+        if (!gameId || inFlightEnrichRef.current.has(gameId)) continue;
+        const currentItem = trophiesRef.current.find((t) => t.gameId === gameId);
+        if (!currentItem) continue;
+        const needsTier =
+          !currentItem.trophyKind &&
+          currentItem.numAwarded > 0 &&
+          currentItem.highestEarnedTier === undefined &&
+          !doneTierRef.current.has(gameId);
 
-    const timer = window.setTimeout(() => {
-      const worker = async () => {
-        while (active && queue.length > 0) {
-          const item = queue.shift();
-          if (!item) break;
-          const needsTier = !item.trophyKind && item.numAwarded > 0 && item.highestEarnedTier === undefined;
-          const query = needsTier
-            ? `/api/game/${item.gameId}/enrich?lite=1&handle=${encodeURIComponent(profile.ulid)}`
-            : `/api/game/${item.gameId}/enrich?lite=1`;
-          try {
-            const r = await fetch(query, { signal: ctrl.signal });
-            if (!r.ok) continue;
-            const lite: {
-              boxArtUrl?: string | null;
-              accentColor?: string | null;
-              highestEarnedTier?: ShelfTrophy['highestEarnedTier'];
-            } = await r.json();
-            if (!active) continue;
-            setTrophies((prev) =>
-              prev.map((row) =>
-                row.gameId === item.gameId
-                  ? {
-                      ...row,
-                      boxArtUrl: lite.boxArtUrl ?? row.boxArtUrl,
-                      accentColor: lite.accentColor ?? row.accentColor,
-                      highestEarnedTier:
-                        lite.highestEarnedTier !== undefined
-                          ? lite.highestEarnedTier
-                          : row.highestEarnedTier,
-                    }
-                  : row,
-              ),
-            );
-          } catch {
-            boxArtQueuedRef.current.delete(item.gameId);
+        inFlightEnrichRef.current.add(gameId);
+        const query = needsTier
+          ? `/api/game/${gameId}/enrich?lite=1&handle=${encodeURIComponent(profile.ulid)}`
+          : `/api/game/${gameId}/enrich?lite=1`;
+        try {
+          const r = await fetch(query);
+          if (!r.ok) continue;
+          const lite: {
+            boxArtUrl?: string | null;
+            accentColor?: string | null;
+            highestEarnedTier?: ShelfTrophy['highestEarnedTier'];
+          } = await r.json();
+          doneArtRef.current.add(gameId);
+          if (needsTier && lite.highestEarnedTier !== undefined) {
+            doneTierRef.current.add(gameId);
           }
+          if (cancelled) continue;
+          setTrophies((prev) =>
+            prev.map((row) =>
+              row.gameId === gameId
+                ? {
+                    ...row,
+                    boxArtUrl: lite.boxArtUrl ?? row.boxArtUrl,
+                    accentColor: lite.accentColor ?? row.accentColor,
+                    highestEarnedTier:
+                      lite.highestEarnedTier !== undefined
+                        ? lite.highestEarnedTier
+                        : row.highestEarnedTier,
+                  }
+                : row,
+            ),
+          );
+        } catch {
+          // leave unmarked so user retry / revisit can refetch
+        } finally {
+          inFlightEnrichRef.current.delete(gameId);
         }
-      };
-      void Promise.all([worker(), worker()]);
-    }, 150);
+      }
+    };
+
+    void Promise.all([worker(), worker(), worker()]);
 
     return () => {
-      active = false;
-      window.clearTimeout(timer);
-      ctrl.abort();
+      cancelled = true;
     };
-  }, [allGamesById, profile.isDemo, profile.ulid, visibleRowIds]);
+  }, [profile.isDemo, profile.ulid, visibleRowIds]);
 
   const moveSelection = useCallback(
     (delta: number) => {
@@ -741,7 +856,6 @@ export function ShelfClient({
     },
   });
 
-  // Owner-only chase toggle — strictly checks owned library (allGamesById) & announces outside setPrefs
   const handleToggleChase = (gameId: number) => {
     if (!isProfileOwner || !allGamesById.has(gameId)) return;
     const exists = ownedChasingIds.includes(gameId);
@@ -755,7 +869,6 @@ export function ShelfClient({
     announce(exists ? 'Removed from chasing.' : 'Added to chasing.');
   };
 
-  // Owner-only pin toggle — announces outside setPrefs (fixes LiveAnnouncerProvider React crash!)
   const handleTogglePin = (gameId: number) => {
     if (!isProfileOwner || !allGamesById.has(gameId)) return;
     const basePins = Array.from(new Set(prefs.showcase.pinnedGameIds));
@@ -779,52 +892,6 @@ export function ShelfClient({
       if (target < 0 || target >= next.length) return prev;
       [next[index], next[target]] = [next[target]!, next[index]!];
       return { ...prev, showcase: { ...prev.showcase, pinnedGameIds: next } };
-    });
-  };
-
-  const handleMovePinAch = (index: number, delta: -1 | 1) => {
-    if (!isProfileOwner) return;
-    updatePrefs((prev) => {
-      const source = prev.showcase.pinnedAchievements.length > 0 ? prev.showcase.pinnedAchievements : showcaseAchievements;
-      const next = [...source];
-      const target = index + delta;
-      if (target < 0 || target >= next.length) return prev;
-      [next[index], next[target]] = [next[target]!, next[index]!];
-      return { ...prev, showcase: { ...prev.showcase, pinnedAchievements: next } };
-    });
-  };
-
-  const handleUpdateAchNote = (achId: number, gameId: number, note: string) => {
-    if (!isProfileOwner) return;
-    updatePrefs((prev) => {
-      const source = prev.showcase.pinnedAchievements.length > 0 ? prev.showcase.pinnedAchievements : showcaseAchievements;
-      return {
-        ...prev,
-        showcase: {
-          ...prev.showcase,
-          pinnedAchievements: source.map((item) =>
-            item.achievementId === achId && item.gameId === gameId
-              ? { ...item, note: note.slice(0, APP_CONFIG.maxShowcaseNoteLen) }
-              : item,
-          ),
-        },
-      };
-    });
-  };
-
-  const handleRemovePinAch = (achId: number, gameId: number) => {
-    if (!isProfileOwner) return;
-    updatePrefs((prev) => {
-      const source = prev.showcase.pinnedAchievements.length > 0 ? prev.showcase.pinnedAchievements : showcaseAchievements;
-      return {
-        ...prev,
-        showcase: {
-          ...prev.showcase,
-          pinnedAchievements: source.filter(
-            (item) => !(item.achievementId === achId && item.gameId === gameId),
-          ),
-        },
-      };
     });
   };
 
@@ -861,7 +928,7 @@ export function ShelfClient({
         body: JSON.stringify({ everywhere: false }),
       });
     } catch {
-      // ignore network error; clear client indicator
+      // ignore network error
     }
     setSignedInUser(null);
     announce('Signed out.');
@@ -906,7 +973,6 @@ export function ShelfClient({
     requestAnimationFrame(() => lastFocusedTriggerRef.current?.focus());
   }, []);
 
-  // Viewport-clamped floating tooltip coordinates on desktop
   const tooltipStyle = useMemo<React.CSSProperties | null>(() => {
     if (!hoveredTooltip || !isDesktop) return null;
     const { rect } = hoveredTooltip;
@@ -935,9 +1001,22 @@ export function ShelfClient({
 
   const showShelfToolbar = effectiveTab === 'all' || effectiveTab === 'mastered' || effectiveTab === 'incomplete';
 
+  // Exact requested profile counter order: Casual (silver star), Hardcore (gold star), Platinum, Sapphire
+  const summaryCounters: Array<{
+    kind: Exclude<TrophyFilterKind, 'all'>;
+    count: number;
+    label: string;
+    color: string;
+    star?: 'silver' | 'gold';
+  }> = [
+    { kind: 'beaten-casual', count: profile.trophyCounts.beatenCasual, label: 'Casual', color: 'text-[#BAC3CF]', star: 'silver' },
+    { kind: 'beaten-hardcore', count: profile.trophyCounts.beatenHardcore, label: 'Hardcore', color: 'text-[#DCB65D]', star: 'gold' },
+    { kind: 'platinum', count: profile.trophyCounts.platinum, label: 'Platinum', color: 'text-[#E8F1FF]' },
+    { kind: 'sapphire', count: profile.trophyCounts.sapphire, label: 'Sapphire', color: 'text-[#5499F0]' },
+  ];
+
   return (
     <div data-shelf-theme={activeTheme} className="shelf-theme-root flex min-h-dvh flex-col">
-      {/* Quiet sticky header */}
       <header className="overlay-glass sticky top-0 z-30 border-b border-white/[0.08] px-safe pt-safe">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -1046,7 +1125,6 @@ export function ShelfClient({
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-safe pt-5 pb-24 lg:pt-10 lg:pb-16">
-        {/* Status notices */}
         {(profile.isStale || profile.isRateLimitedFallback) && (
           <p className="mb-6 border-l-2 border-[#DCB65D] pl-3 text-xs text-[#DCB65D]">
             {profile.isRateLimitedFallback ? 'Rate limited — ' : 'Cached — '}
@@ -1074,7 +1152,7 @@ export function ShelfClient({
           </section>
         )}
 
-        {/* Open, borderless Profile Header */}
+        {/* Open Profile Header */}
         <section className="border-b border-white/[0.08] pb-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="flex items-start gap-4">
@@ -1135,12 +1213,6 @@ export function ShelfClient({
                     </p>
                   )}
 
-                {initialData.ownerShowcase?.equippedTitle?.label && (
-                  <p className="mt-0.5 text-xs text-[#9FB6DA]">
-                    {initialData.ownerShowcase.equippedTitle.label}
-                  </p>
-                )}
-
                 {profile.motto && !/^retrocabi-[0-9A-F]{4}-[0-9A-F]{4}$/i.test(profile.motto.trim()) && (
                   <p className="mt-2 max-w-xl text-sm text-[#A4AAB4] [overflow-wrap:anywhere]">
                     {profile.motto}
@@ -1171,13 +1243,9 @@ export function ShelfClient({
               </div>
             </div>
 
-            {/* Quiet typographic mastery & beaten counts (click to filter; dim inactive) */}
+            {/* Requested order: Casual (silver star), Hardcore (gold star), Platinum, Sapphire */}
             <div className="flex flex-wrap items-center gap-6 sm:gap-8 tabular-nums">
-              {[
-                { kind: 'sapphire' as const, count: profile.trophyCounts.sapphire, label: 'Sapphire', color: 'text-[#5499F0]' },
-                { kind: 'platinum' as const, count: profile.trophyCounts.platinum, label: 'Platinum', color: 'text-[#E8F1FF]' },
-                { kind: 'beaten' as const, count: profile.trophyCounts.beaten, label: 'Beaten', color: 'text-[#DCB65D]' },
-              ].map((c) => {
+              {summaryCounters.map((c) => {
                 const isSelected = kindFilter === c.kind;
                 const dimmed = kindFilter !== 'all' && !isSelected;
                 return (
@@ -1194,7 +1262,8 @@ export function ShelfClient({
                     }`}
                   >
                     <p className={`inline-flex items-center gap-1.5 text-xl font-semibold tracking-[-0.02em] ${c.color}`}>
-                      {c.kind === 'beaten' && <GoldStarIcon className="h-4 w-4" />}
+                      {c.star === 'silver' && <SilverStarIcon className="h-4 w-4" />}
+                      {c.star === 'gold' && <GoldStarIcon className="h-4 w-4" />}
                       {c.count}
                     </p>
                     <p className="text-[11px] text-[#838A96]">{c.label}</p>
@@ -1205,8 +1274,8 @@ export function ShelfClient({
           </div>
         </section>
 
-        {/* Quiet Showcase row (pinned games + highlighted achievements — owner-editable only!) */}
-        {(showcaseTrophies.length > 0 || showcaseAchievements.length > 0) && (
+        {/* Pinned Games Showcase (games only — Highlights removed!) */}
+        {showcaseTrophies.length > 0 && (
           <section aria-label="Pinned showcase" className="border-b border-white/[0.08] py-4 lg:py-6">
             <div className="flex items-center justify-between gap-3">
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#838A96]">
@@ -1224,142 +1293,80 @@ export function ShelfClient({
               )}
             </div>
 
-            {showcaseTrophies.length > 0 && (
-              <div className="mt-3 flex gap-6 overflow-x-auto pb-1 pr-6 snap-x snap-mandatory [mask-image:linear-gradient(90deg,#000_88%,transparent)] lg:[mask-image:none] lg:pr-0">
-                {showcaseTrophies.map((t, idx) => {
-                  const displayKind = getDisplayTrophyKind(t);
-                  return (
-                    <div key={`pin-${t.gameId}`} className="snap-start flex shrink-0 items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => openGamePage(t.gameId)}
-                        className="group flex cursor-pointer items-center gap-2.5 text-left"
-                      >
-                        {displayKind ? (
-                          <img
-                            src={`/trophies/${displayKind}.webp`}
-                            alt=""
-                            width={40}
-                            height={40}
-                            className="h-10 w-10 shrink-0 object-contain object-bottom transition group-hover:-translate-y-0.5 lg:h-11 lg:w-11"
-                          />
-                        ) : null}
-                        <div className="min-w-0">
-                          <p className="max-w-[190px] truncate text-sm font-medium text-[#F2F3F5] group-hover:underline underline-offset-4 sm:max-w-[260px] lg:max-w-none">
-                            {t.title}
-                          </p>
-                          <p className="text-xs text-[#838A96]">{shortConsoleName(t.consoleName)}</p>
-                        </div>
-                      </button>
-                      {isProfileOwner && editingShowcase && (
-                        <div className="flex items-center gap-1 text-[#838A96]">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => handleMovePinGame(idx, -1)}
-                            aria-label={`Move ${t.title} left`}
-                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#F2F3F5] disabled:opacity-30"
-                          >
-                            <ArrowLeft className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === showcaseTrophies.length - 1}
-                            onClick={() => handleMovePinGame(idx, 1)}
-                            aria-label={`Move ${t.title} right`}
-                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#F2F3F5] disabled:opacity-30"
-                          >
-                            <ArrowRight className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleTogglePin(t.gameId)}
-                            aria-label={`Unpin ${t.title}`}
-                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#E58A8A]"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </div>
+            <div className="mt-3 flex gap-6 overflow-x-auto pb-1 pr-6 snap-x snap-mandatory [mask-image:linear-gradient(90deg,#000_88%,transparent)] lg:[mask-image:none] lg:pr-0">
+              {showcaseTrophies.map((t, idx) => {
+                const displayKind = getDisplayTrophyKind(t);
+                return (
+                  <div key={`pin-${t.gameId}`} className="snap-start flex shrink-0 items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openGamePage(t.gameId)}
+                      className="group flex cursor-pointer items-center gap-2.5 text-left"
+                    >
+                      {displayKind ? (
+                        <img
+                          src={`/trophies/${displayKind}.webp`}
+                          alt=""
+                          width={40}
+                          height={40}
+                          className="h-10 w-10 shrink-0 object-contain object-bottom transition group-hover:-translate-y-0.5 lg:h-11 lg:w-11"
+                        />
+                      ) : (
+                        <GameCoverTile
+                          title={t.title}
+                          consoleName={t.consoleName}
+                          boxArtUrl={t.boxArtUrl}
+                          iconUrl={t.imageIcon}
+                          accentColor={t.accentColor}
+                          className="h-10 w-8 shrink-0"
+                        />
                       )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {showcaseAchievements.length > 0 && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {showcaseAchievements.map((ach, idx) => (
-                  <div
-                    key={`pach-${ach.gameId}-${ach.achievementId}`}
-                    className="rounded-lg border border-white/[0.08] bg-[#17191D] p-3"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <Link
-                        href={`/u/${encodeURIComponent(routeHandle)}/game/${ach.gameId}`}
-                        className="min-w-0 flex-1 hover:underline"
-                      >
-                        <p className="truncate text-xs font-semibold text-[#F2F3F5]">
-                          {ach.title ?? `Achievement #${ach.achievementId}`}
+                      <div className="min-w-0">
+                        <p className="max-w-[190px] truncate text-sm font-medium text-[#F2F3F5] group-hover:underline underline-offset-4 sm:max-w-[260px] lg:max-w-none">
+                          {t.title}
                         </p>
-                        {ach.gameTitle && (
-                          <p className="truncate text-[11px] text-[#838A96]">{ach.gameTitle}</p>
-                        )}
-                      </Link>
-                      {isProfileOwner && editingShowcase && (
-                        <div className="flex shrink-0 items-center gap-1 text-[#838A96]">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => handleMovePinAch(idx, -1)}
-                            aria-label="Move highlight earlier"
-                            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded border border-white/[0.1] disabled:opacity-30"
-                          >
-                            <ArrowLeft className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === showcaseAchievements.length - 1}
-                            onClick={() => handleMovePinAch(idx, 1)}
-                            aria-label="Move highlight later"
-                            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded border border-white/[0.1] disabled:opacity-30"
-                          >
-                            <ArrowRight className="h-3 w-3" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemovePinAch(ach.achievementId, ach.gameId)}
-                            aria-label="Remove highlight"
-                            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#E58A8A]"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                    {isProfileOwner && editingShowcase ? (
-                      <input
-                        type="text"
-                        value={ach.note ?? ''}
-                        maxLength={APP_CONFIG.maxShowcaseNoteLen}
-                        onChange={(e) => handleUpdateAchNote(ach.achievementId, ach.gameId, e.target.value)}
-                        placeholder="Add a short caption…"
-                        aria-label="Edit highlight caption"
-                        className="mt-2 h-8 w-full rounded border border-white/[0.12] bg-[#111214] px-2 text-xs text-[#F2F3F5] placeholder:text-[#838A96]"
-                      />
-                    ) : ach.note ? (
-                      <p className="mt-1.5 text-xs text-[#A4AAB4] [overflow-wrap:anywhere]">{ach.note}</p>
-                    ) : null}
+                        <p className="text-xs text-[#838A96]">{shortConsoleName(t.consoleName)}</p>
+                      </div>
+                    </button>
+                    {isProfileOwner && editingShowcase && (
+                      <div className="flex items-center gap-1 text-[#838A96]">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMovePinGame(idx, -1)}
+                          aria-label={`Move ${t.title} left`}
+                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#F2F3F5] disabled:opacity-30"
+                        >
+                          <ArrowLeft className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === showcaseTrophies.length - 1}
+                          onClick={() => handleMovePinGame(idx, 1)}
+                          aria-label={`Move ${t.title} right`}
+                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#F2F3F5] disabled:opacity-30"
+                        >
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePin(t.gameId)}
+                          aria-label={`Unpin ${t.title}`}
+                          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-white/[0.1] hover:text-[#E58A8A]"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    )}
                   </div>
-                ))}
-              </div>
-            )}
+                );
+              })}
+            </div>
           </section>
         )}
 
         {/* Full-Width Shelf Section */}
         <section aria-label="Shelf" className="mt-6 lg:mt-8">
-          {/* Underline tab bar + Filter + dedicated Appearance popover */}
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3 lg:mb-8 lg:gap-4">
             <div role="tablist" aria-label="Sections" className="flex flex-wrap items-center gap-5 sm:gap-6">
               {tabItems.map((item) => (
@@ -1396,8 +1403,8 @@ export function ShelfClient({
                         setPage(1);
                         setSearchTerm(e.target.value);
                       }}
-                      placeholder="Filter"
-                      aria-label="Filter games on shelf"
+                      placeholder="Search"
+                      aria-label="Search games on shelf"
                       className="h-9 w-full rounded-lg border border-white/[0.08] bg-[#17191D] pl-8 pr-2.5 text-[16px] sm:text-xs text-[#F2F3F5] placeholder:text-[#838A96] focus:border-[#9FB6DA] focus:outline-none"
                     />
                   </div>
@@ -1429,7 +1436,7 @@ export function ShelfClient({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setFilterOpen(true)}
+                    onClick={openFilterModal}
                     aria-label="Sort and filter"
                     className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#17191D] px-3 text-xs font-medium text-[#A4AAB4] transition hover:text-[#F2F3F5]"
                   >
@@ -1472,22 +1479,22 @@ export function ShelfClient({
                   </p>
                   <p className="mt-1.5 text-sm text-[#838A96]">
                     {effectiveTab === 'mastered'
-                      ? 'Beat a game (Gold star) or reach 100% in Casual (Platinum) or Hardcore (Sapphire).'
+                      ? 'Beat a game (Silver/Gold star) or reach 100% in Casual (Platinum) or Hardcore (Sapphire).'
                       : effectiveTab === 'incomplete'
                         ? 'Nothing left unmastered on this shelf.'
                         : trophies.length === 0
                           ? 'Check Progress once you unlock achievements on RetroAchievements.'
                           : 'Try clearing a filter.'}
                   </p>
-                  {(searchTerm || kindFilter !== 'all' || consoleFilter !== 'all' || recentlyActiveOnly) && (
+                  {(searchTerm || kindFilter !== 'all' || filters.consoleId !== 'all' || filters.recentOnly || filters.mode !== 'all') && (
                     <button
                       type="button"
                       onClick={() => {
                         setSearchTerm('');
                         setKindFilter('all');
-                        setConsoleFilter('all');
-                        setRecentlyActiveOnly(false);
-                        updatePrefs((p) => ({ ...p, defaultMode: 'all' }));
+                        setFilters(DEFAULT_FILTERS);
+                        setDraftFilters(DEFAULT_FILTERS);
+                        setPage(1);
                       }}
                       className="mt-5 min-h-10 cursor-pointer rounded-lg border border-white/[0.14] px-4 text-xs font-medium text-[#F2F3F5] hover:bg-white/[0.05]"
                     >
@@ -1522,9 +1529,11 @@ export function ShelfClient({
                           style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${top}px)` }}
                         >
                           {prefs.defaultView === 'list' ? (
+                            /* List view: ALWAYS keep cover art on the LEFT; put highest trophy on the RIGHT beside status label! */
                             <div className="divide-y divide-white/[0.06] border-b border-white/[0.06]">
                               {row.items.map((t) => {
                                 const displayKind = getDisplayTrophyKind(t);
+                                const accolade = getCompactAccoladeText(t);
                                 const isFocused = focusedGameId === t.gameId;
                                 const pos = (indexByGameId.get(t.gameId) ?? 0) + 1;
                                 return (
@@ -1547,24 +1556,14 @@ export function ShelfClient({
                                       isFocused ? 'bg-[#17191D]' : 'hover:bg-[#17191D]/60'
                                     }`}
                                   >
-                                    {displayKind ? (
-                                      <img
-                                        src={`/trophies/${displayKind}.webp`}
-                                        alt=""
-                                        width={40}
-                                        height={40}
-                                        className="h-10 w-10 shrink-0 object-contain object-bottom"
-                                      />
-                                    ) : (
-                                      <GameCoverTile
-                                        title={t.title}
-                                        consoleName={t.consoleName}
-                                        boxArtUrl={t.boxArtUrl}
-                                        iconUrl={t.imageIcon}
-                                        accentColor={t.accentColor}
-                                        className="h-10 w-8 shrink-0"
-                                      />
-                                    )}
+                                    <GameCoverTile
+                                      title={t.title}
+                                      consoleName={t.consoleName}
+                                      boxArtUrl={t.boxArtUrl}
+                                      iconUrl={t.imageIcon}
+                                      accentColor={t.accentColor}
+                                      className="h-11 w-9 shrink-0"
+                                    />
                                     <div className="min-w-0 flex-1">
                                       <p className="truncate text-sm font-medium text-[#F2F3F5]">{t.title}</p>
                                       <p className="mt-0.5 text-xs text-[#838A96]">
@@ -1574,8 +1573,19 @@ export function ShelfClient({
                                         {t.setUpdated && ' · Updated'}
                                       </p>
                                     </div>
-                                    <div className="hidden shrink-0 sm:block">
-                                      <TrophyKindChip kind={t.trophyKind} mode={t.mode} compact />
+                                    <div className="flex shrink-0 items-center gap-2">
+                                      {displayKind && (
+                                        <img
+                                          src={`/trophies/${displayKind}.webp`}
+                                          alt=""
+                                          width={28}
+                                          height={28}
+                                          className="h-7 w-7 shrink-0 object-contain object-center"
+                                        />
+                                      )}
+                                      <span className={`hidden text-[11px] font-medium whitespace-nowrap sm:inline ${accolade.color}`}>
+                                        {accolade.label}
+                                      </span>
                                     </div>
                                     {prefs.showMasteryNumbers && t.masteryIndex && (
                                       <span className="shrink-0 font-mono text-xs text-[#838A96]">#{t.masteryIndex}</span>
@@ -1585,7 +1595,6 @@ export function ShelfClient({
                               })}
                             </div>
                           ) : (
-                            /* Full-width continuous wall-mounted gallery shelf */
                             <div className="pb-10">
                               <div
                                 className="relative z-10 -mb-[10px] grid gap-x-4 px-3 sm:gap-x-7 sm:px-6"
@@ -1593,6 +1602,7 @@ export function ShelfClient({
                               >
                                 {row.items.map((t) => {
                                   const displayKind = getDisplayTrophyKind(t);
+                                  const isPinned = prefs.showcase.pinnedGameIds.includes(t.gameId);
                                   const isFocused = focusedGameId === t.gameId;
                                   const pos = (indexByGameId.get(t.gameId) ?? 0) + 1;
                                   return (
@@ -1605,20 +1615,42 @@ export function ShelfClient({
                                       }}
                                       onMouseLeave={() => setHoveredTooltip(null)}
                                     >
-                                      {displayKind && (
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setHoveredTooltip(null);
-                                            setInspect3dGameId(t.gameId);
-                                          }}
-                                          aria-label={`Inspect ${t.title} in 3D`}
-                                          title="Inspect 3D trophy"
-                                          className="absolute right-1 top-1 z-20 hidden h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-white/[0.12] bg-[#17191D]/90 text-[#A4AAB4] opacity-0 transition hover:text-[#F2F3F5] group-hover:opacity-100 focus-visible:opacity-100 lg:inline-flex"
-                                        >
-                                          <Rotate3d className="h-3.5 w-3.5" aria-hidden="true" />
-                                        </button>
+                                      {(displayKind || isProfileOwner) && (
+                                        <div className="absolute right-1 top-1 z-20 hidden items-center gap-1 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 lg:flex">
+                                          {isProfileOwner && (
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleTogglePin(t.gameId);
+                                              }}
+                                              aria-label={isPinned ? `Unpin ${t.title}` : `Pin ${t.title}`}
+                                              title={isPinned ? 'Unpin from showcase' : 'Pin to showcase'}
+                                              className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border bg-[#17191D]/90 transition ${
+                                                isPinned
+                                                  ? 'border-[#9FB6DA]/50 text-[#F2F3F5]'
+                                                  : 'border-white/[0.12] text-[#A4AAB4] hover:text-[#F2F3F5]'
+                                              }`}
+                                            >
+                                              <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+                                            </button>
+                                          )}
+                                          {displayKind && (
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                setHoveredTooltip(null);
+                                                setInspect3dGameId(t.gameId);
+                                              }}
+                                              aria-label={`Inspect ${t.title} in 3D`}
+                                              title="Inspect 3D trophy"
+                                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-white/[0.12] bg-[#17191D]/90 text-[#A4AAB4] transition hover:text-[#F2F3F5]"
+                                            >
+                                              <Rotate3d className="h-3.5 w-3.5" aria-hidden="true" />
+                                            </button>
+                                          )}
+                                        </div>
                                       )}
                                       <button
                                         type="button"
@@ -1649,7 +1681,14 @@ export function ShelfClient({
                                         />
                                         {displayKind && (
                                           <div className="relative flex h-[92px] w-[86px] shrink-0 items-end justify-center sm:h-[116px] sm:w-[110px]">
-                                            <div className="trophy-contact-shadow h-[9px] w-[60%] sm:h-[10px]" aria-hidden="true" />
+                                            <div
+                                              className={`trophy-contact-shadow ${
+                                                displayKind === 'beaten-hardcore' || displayKind === 'beaten-casual'
+                                                  ? 'h-[8px] w-[48%]'
+                                                  : 'h-[9px] w-[60%] sm:h-[10px]'
+                                              }`}
+                                              aria-hidden="true"
+                                            />
                                             <img
                                               src={`/trophies/${displayKind}.webp`}
                                               alt=""
@@ -1723,7 +1762,8 @@ export function ShelfClient({
                     Prev
                   </button>
                   <span className="text-[#838A96]">
-                    Page <strong className="text-[#F2F3F5]">{safePage}</strong> of {totalPages} · {filteredTrophies.length} games
+                    Page <strong className="text-[#F2F3F5]">{safePage}</strong> of {totalPages}
+                    {filters.group !== 'none' ? ' · grouped intact' : ` · ${filteredTrophies.length} games`}
                   </span>
                   <button
                     type="button"
@@ -1742,7 +1782,6 @@ export function ShelfClient({
             </>
           )}
 
-          {/* Progress Tab: ALL played games ordered highest -> lowest % with RA-style dual circle rings */}
           {effectiveTab === 'progress' && (
             <div>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1781,14 +1820,20 @@ export function ShelfClient({
                     const displayKind = getDisplayTrophyKind(g);
                     return (
                       <div key={g.gameId} className="flex items-center gap-4 py-3.5">
-                        <DualProgressRing casualPct={g.completionPct} hardcorePct={g.hardcorePct} />
+                        <div className="flex w-[62px] shrink-0 items-center justify-center">
+                          <DualProgressRing
+                            numAwarded={g.numAwarded}
+                            numAwardedHardcore={g.numAwardedHardcore}
+                            maxPossible={g.maxPossible}
+                          />
+                        </div>
                         {displayKind ? (
                           <img
                             src={`/trophies/${displayKind}.webp`}
                             alt=""
                             width={30}
                             height={30}
-                            className="hidden h-8 w-8 shrink-0 object-contain object-bottom sm:block"
+                            className="hidden h-8 w-8 shrink-0 object-contain object-center sm:block"
                           />
                         ) : (
                           <div className="hidden h-8 w-8 shrink-0 sm:block" aria-hidden="true" />
@@ -1827,7 +1872,6 @@ export function ShelfClient({
             </div>
           )}
 
-          {/* Chasing Tab: OWNER ONLY, strictly deduplicated & verified against owned library */}
           {effectiveTab === 'chasing' && isProfileOwner && (
             <div className="divide-y divide-white/[0.08]">
               {ownedChasingIds.length === 0 ? (
@@ -1838,20 +1882,24 @@ export function ShelfClient({
                 ownedChasingIds.map((id) => {
                   const g = allGamesById.get(id);
                   if (!g) return null;
-                  const casualPct = computePercent(g.numAwarded, g.maxPossible) ?? 0;
-                  const hcPct = computePercent(g.numAwardedHardcore, g.maxPossible) ?? 0;
                   const remaining = Math.max(0, g.maxPossible - g.numAwardedHardcore);
                   const displayKind = getDisplayTrophyKind(g);
                   return (
                     <div key={`ch-${g.gameId}`} className="flex items-center gap-4 py-4">
-                      <DualProgressRing casualPct={casualPct} hardcorePct={hcPct} />
+                      <div className="flex w-[62px] shrink-0 items-center justify-center">
+                        <DualProgressRing
+                          numAwarded={g.numAwarded}
+                          numAwardedHardcore={g.numAwardedHardcore}
+                          maxPossible={g.maxPossible}
+                        />
+                      </div>
                       {displayKind ? (
                         <img
                           src={`/trophies/${displayKind}.webp`}
                           alt=""
                           width={32}
                           height={32}
-                          className="hidden h-8 w-8 shrink-0 object-contain object-bottom sm:block"
+                          className="hidden h-8 w-8 shrink-0 object-contain object-center sm:block"
                         />
                       ) : null}
                       <div className="min-w-0 flex-1">
@@ -1884,7 +1932,6 @@ export function ShelfClient({
         </section>
       </main>
 
-      {/* Desktop floating aesthetic Hover Tooltip (no permanent left column!) */}
       {hoveredTrophy && tooltipStyle && (
         <div
           role="tooltip"
@@ -1911,9 +1958,9 @@ export function ShelfClient({
                     ? 'text-[#5499F0]'
                     : hoveredTrophy.trophyKind === 'platinum'
                       ? 'text-[#E8F1FF]'
-                      : hoveredTrophy.trophyKind === 'beaten' || hoveredTrophy.highestEarnedTier === 'gold'
+                      : hoveredTrophy.trophyKind === 'beaten-hardcore' || hoveredTrophy.highestEarnedTier === 'gold'
                         ? 'text-[#DCB65D]'
-                        : hoveredTrophy.highestEarnedTier === 'silver'
+                        : hoveredTrophy.trophyKind === 'beaten-casual' || hoveredTrophy.highestEarnedTier === 'silver'
                           ? 'text-[#BAC3CF]'
                           : hoveredTrophy.highestEarnedTier === 'bronze'
                             ? 'text-[#BE8357]'
@@ -1964,7 +2011,6 @@ export function ShelfClient({
         </div>
       )}
 
-      {/* Quick 3D Trophy Inspect Modal (Desktop) */}
       {inspect3dTrophy && getDisplayTrophyKind(inspect3dTrophy) && (
         <div
           role="dialog"
@@ -2038,7 +2084,6 @@ export function ShelfClient({
         </div>
       )}
 
-      {/* Mobile thumb-zone bar */}
       <nav
         aria-label="Quick controls"
         className="mobile-bottom-bar overlay-glass fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.08] px-2 pt-2 pb-safe lg:hidden"
@@ -2050,7 +2095,7 @@ export function ShelfClient({
           </Link>
           <button
             type="button"
-            onClick={() => setFilterOpen(true)}
+            onClick={openFilterModal}
             className="flex min-h-11 cursor-pointer flex-col items-center justify-center gap-0.5 hover:text-[#F2F3F5]"
           >
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -2082,7 +2127,7 @@ export function ShelfClient({
         </div>
       </nav>
 
-      {/* Dedicated Visual Preferences / Appearance Sheet */}
+      {/* Appearance Popover (works immediately for BOTH guests & signed-in owners!) */}
       {appearanceOpen && (
         <div
           role="dialog"
@@ -2118,12 +2163,13 @@ export function ShelfClient({
                       key={opt.id}
                       type="button"
                       aria-pressed={selected}
-                      onClick={() =>
+                      onClick={() => {
+                        setLocalThemeTouched(true);
                         updatePrefs((p) => ({
                           ...p,
                           showcase: { ...p.showcase, theme: opt.id },
-                        }))
-                      }
+                        }));
+                      }}
                       className={`cursor-pointer overflow-hidden rounded-lg border text-left transition ${
                         selected
                           ? 'border-[#9FB6DA] bg-[#1E2127]'
@@ -2143,19 +2189,22 @@ export function ShelfClient({
               </div>
               {!isProfileOwner && signInEnabled && (
                 <p className="mt-2.5 text-[11px] text-[#838A96]">
-                  Saved in this browser. Sign in to sync your shelf material across devices.
+                  Applied locally in this browser. Sign in to save it to your account.
                 </p>
               )}
             </div>
 
-            <div className="mt-5 space-y-2 border-t border-white/[0.08] pt-4">
-              <label className="flex min-h-9 cursor-pointer items-center justify-between text-xs text-[#A4AAB4]">
-                <span>Show mastery numbers (#)</span>
+            <div className="mt-5 space-y-2.5 border-t border-white/[0.08] pt-4">
+              <label className="flex min-h-9 cursor-pointer items-center justify-between gap-3 text-xs text-[#A4AAB4]">
+                <span>
+                  Show mastery numbers (#)
+                  <span className="block text-[10px] text-[#838A96]">Displays #1, #2… on 100% Platinum &amp; Sapphire masteries</span>
+                </span>
                 <input
                   type="checkbox"
                   checked={prefs.showMasteryNumbers}
                   onChange={(e) => updatePrefs((p) => ({ ...p, showMasteryNumbers: e.target.checked }))}
-                  className="h-4 w-4 accent-[#F2F3F5]"
+                  className="h-4 w-4 shrink-0 accent-[#F2F3F5]"
                 />
               </label>
               <label className="flex min-h-9 cursor-pointer items-center justify-between text-xs text-[#A4AAB4]">
@@ -2168,7 +2217,7 @@ export function ShelfClient({
                     updatePrefs((p) => ({ ...p, chimeEnabled: checked }));
                     if (checked) playTrophyChime('platinum');
                   }}
-                  className="h-4 w-4 accent-[#F2F3F5]"
+                  className="h-4 w-4 shrink-0 accent-[#F2F3F5]"
                 />
               </label>
             </div>
@@ -2186,7 +2235,7 @@ export function ShelfClient({
         </div>
       )}
 
-      {/* Sort & Filter Sheet (data filters only — shelf material moved to Appearance) */}
+      {/* Sort & Filter Sheet — Draft state ONLY applies when clicking Done! Never persisted to DB! */}
       {filterOpen && (
         <div
           role="dialog"
@@ -2217,13 +2266,15 @@ export function ShelfClient({
                 <label htmlFor="sort-select" className="mb-1.5 block text-xs text-[#838A96]">Sort</label>
                 <select
                   id="sort-select"
-                  value={prefs.defaultSort}
-                  onChange={(e) => updatePrefs((p) => ({ ...p, defaultSort: e.target.value as UserPreferences['defaultSort'] }))}
-                  className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] sm:text-xs text-[#F2F3F5]"
+                  value={draftFilters.sort}
+                  onChange={(e) => {
+                    setDraftFilters((d) => ({ ...d, sort: e.target.value as UserPreferences['defaultSort'] }));
+                    e.currentTarget.blur();
+                  }}
+                  className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] text-[#F2F3F5] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#9FB6DA] sm:text-xs"
                 >
-                  <option value="recent">Recent</option>
                   <option value="display-order">RA display order</option>
-                  <option value="rarest">Rarest</option>
+                  <option value="recent">Recent</option>
                   <option value="title">Title</option>
                   <option value="console">Console</option>
                 </select>
@@ -2233,9 +2284,12 @@ export function ShelfClient({
                   <label htmlFor="mode-select" className="mb-1.5 block text-xs text-[#838A96]">Mode</label>
                   <select
                     id="mode-select"
-                    value={prefs.defaultMode}
-                    onChange={(e) => updatePrefs((p) => ({ ...p, defaultMode: e.target.value as UserPreferences['defaultMode'] }))}
-                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] sm:text-xs text-[#F2F3F5]"
+                    value={draftFilters.mode}
+                    onChange={(e) => {
+                      setDraftFilters((d) => ({ ...d, mode: e.target.value as UserPreferences['defaultMode'] }));
+                      e.currentTarget.blur();
+                    }}
+                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] text-[#F2F3F5] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#9FB6DA] sm:text-xs"
                   >
                     <option value="all">All</option>
                     <option value="hardcore">Hardcore</option>
@@ -2246,13 +2300,16 @@ export function ShelfClient({
                   <label htmlFor="group-select" className="mb-1.5 block text-xs text-[#838A96]">Group</label>
                   <select
                     id="group-select"
-                    value={prefs.defaultGroup}
-                    onChange={(e) => updatePrefs((p) => ({ ...p, defaultGroup: e.target.value as UserPreferences['defaultGroup'] }))}
-                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] sm:text-xs text-[#F2F3F5]"
+                    value={draftFilters.group}
+                    onChange={(e) => {
+                      setDraftFilters((d) => ({ ...d, group: e.target.value as UserPreferences['defaultGroup'] }));
+                      e.currentTarget.blur();
+                    }}
+                    className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] text-[#F2F3F5] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#9FB6DA] sm:text-xs"
                   >
-                    <option value="none">None</option>
                     <option value="console">Console</option>
                     <option value="year">Year</option>
+                    <option value="none">None</option>
                   </select>
                 </div>
               </div>
@@ -2260,14 +2317,17 @@ export function ShelfClient({
                 <label htmlFor="console-select" className="mb-1.5 block text-xs text-[#838A96]">Console</label>
                 <select
                   id="console-select"
-                  value={consoleFilter}
-                  onChange={(e) => setConsoleFilter(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] sm:text-xs text-[#F2F3F5]"
+                  value={draftFilters.consoleId}
+                  onChange={(e) => {
+                    setDraftFilters((d) => ({ ...d, consoleId: e.target.value }));
+                    e.currentTarget.blur();
+                  }}
+                  className="h-10 w-full rounded-lg border border-white/[0.1] bg-[#111214] px-3 text-[16px] text-[#F2F3F5] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#9FB6DA] sm:text-xs"
                 >
-                  <option value="all">All ({initialData.consoles.length})</option>
+                  <option value="all">All</option>
                   {initialData.consoles.map((c) => (
                     <option key={c.id} value={String(c.id)}>
-                      {c.name} ({c.count})
+                      {c.name}
                     </option>
                   ))}
                 </select>
@@ -2275,7 +2335,12 @@ export function ShelfClient({
               <div className="space-y-2 border-t border-white/[0.08] pt-3">
                 <label className="flex min-h-9 cursor-pointer items-center justify-between text-xs text-[#A4AAB4]">
                   <span>Active in last 90 days</span>
-                  <input type="checkbox" checked={recentlyActiveOnly} onChange={(e) => setRecentlyActiveOnly(e.target.checked)} className="h-4 w-4 accent-[#F2F3F5]" />
+                  <input
+                    type="checkbox"
+                    checked={draftFilters.recentOnly}
+                    onChange={(e) => setDraftFilters((d) => ({ ...d, recentOnly: e.target.checked }))}
+                    className="h-4 w-4 accent-[#F2F3F5]"
+                  />
                 </label>
               </div>
             </div>
@@ -2283,26 +2348,17 @@ export function ShelfClient({
             <div className="mt-5 flex gap-2.5">
               <button
                 type="button"
-                onClick={() => {
-                  setKindFilter('all');
-                  setConsoleFilter('all');
-                  setRecentlyActiveOnly(false);
-                  setSearchTerm('');
-                  updatePrefs((p) => ({ ...p, defaultMode: 'all', defaultGroup: 'none', defaultSort: 'rarest' }));
-                }}
+                onClick={() => setDraftFilters(DEFAULT_FILTERS)}
                 className="min-h-10 flex-1 cursor-pointer rounded-lg border border-white/[0.1] text-xs font-medium text-[#A4AAB4]"
               >
                 Reset
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setFilterOpen(false);
-                  announce(`${filteredTrophies.length} games`);
-                }}
+                onClick={applyDraftFilters}
                 className="min-h-10 flex-1 cursor-pointer rounded-lg bg-[#F2F3F5] text-xs font-semibold text-[#111214]"
               >
-                Done ({filteredTrophies.length})
+                Done
               </button>
             </div>
           </div>
@@ -2313,7 +2369,9 @@ export function ShelfClient({
         trophy={sheetTrophy}
         handle={routeHandle}
         canManage={isProfileOwner}
+        isPinned={sheetTrophy ? prefs.showcase.pinnedGameIds.includes(sheetTrophy.gameId) : false}
         isChasing={sheetTrophy ? ownedChasingIds.includes(sheetTrophy.gameId) : false}
+        onTogglePin={handleTogglePin}
         onToggleChase={handleToggleChase}
         showMasteryNumber={prefs.showMasteryNumbers}
         onClose={closeSheet}

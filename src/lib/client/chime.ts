@@ -6,7 +6,7 @@ let sharedCtx: AudioContext | null = null;
  * Original synthesized vault glass chime — warm pentatonic chord, zero external audio assets.
  * Only plays when explicitly enabled by the visitor and after a user gesture.
  */
-export function playTrophyChime(kind: 'sapphire' | 'platinum' | 'beaten' = 'sapphire'): void {
+export function playTrophyChime(kind: 'sapphire' | 'platinum' | 'beaten-hardcore' | 'beaten-casual' = 'sapphire'): void {
   if (typeof window === 'undefined') return;
   try {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;

@@ -86,18 +86,22 @@ export async function GET(
               {data.profile.hardcorePoints.toLocaleString()} HC pts ·{' '}
               {data.profile.retroPoints.toLocaleString()} RetroPts
             </div>
-            <div style={{ display: 'flex', gap: 44, marginTop: 40 }}>
+            <div style={{ display: 'flex', gap: 34, marginTop: 40 }}>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 40, fontWeight: 700, color: '#5499F0' }}>{c.sapphire}</span>
-                <span style={{ fontSize: 15, color: '#838A96' }}>Sapphire</span>
+                <span style={{ fontSize: 38, fontWeight: 700, color: '#BAC3CF' }}>{c.beatenCasual}</span>
+                <span style={{ fontSize: 15, color: '#838A96' }}>Casual</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 40, fontWeight: 700, color: '#E8F1FF' }}>{c.platinum}</span>
+                <span style={{ fontSize: 38, fontWeight: 700, color: '#DCB65D' }}>{c.beatenHardcore}</span>
+                <span style={{ fontSize: 15, color: '#838A96' }}>Hardcore</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: 38, fontWeight: 700, color: '#E8F1FF' }}>{c.platinum}</span>
                 <span style={{ fontSize: 15, color: '#838A96' }}>Platinum</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 40, fontWeight: 700, color: '#DCB65D' }}>{c.beaten}</span>
-                <span style={{ fontSize: 15, color: '#838A96' }}>Beaten</span>
+                <span style={{ fontSize: 38, fontWeight: 700, color: '#5499F0' }}>{c.sapphire}</span>
+                <span style={{ fontSize: 15, color: '#838A96' }}>Sapphire</span>
               </div>
             </div>
           </div>
@@ -126,9 +130,14 @@ export async function GET(
                   </div>
                 ))}
               </div>
-            ) : c.beaten > 0 ? (
-              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: -14 }}>
-                <img src={loadTrophyPngDataUri('beaten')} width={216} height={216} alt="" />
+            ) : c.beatenHardcore > 0 || c.beatenCasual > 0 ? (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 210 }}>
+                <img
+                  src={loadTrophyPngDataUri(c.beatenHardcore > 0 ? 'beaten-hardcore' : 'beaten-casual')}
+                  width={180}
+                  height={180}
+                  alt=""
+                />
               </div>
             ) : (
               <div
